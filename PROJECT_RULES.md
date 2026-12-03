@@ -1,358 +1,99 @@
 # PROJECT RULES — NATIVE iPHONE APP
 
-## 1. PROJECT PURPOSE
-
-This project is a native iPhone application.
-
-The application is being developed specifically for Apple's iOS platform and will be built, compiled, tested and distributed using Xcode.
-
-The official implementation must use:
-
-- Swift
-- SwiftUI
-- Xcode
-- Native iOS frameworks and APIs whenever appropriate
-- GitHub for version control
-
-This is NOT a web application.
-
-Do NOT design or implement the application as a website, web app, PWA or cross-platform web project.
-
-Do NOT use web technologies as the foundation of the application.
-
-The final product is a native iPhone application.
-
-The code produced for this project must be intended to be opened, compiled, tested and maintained directly in Xcode.
-
-Cloud Code is being used as the development/coding environment, but the final codebase is an Xcode project written in Swift and SwiftUI.
-
-The application should be built as a real production-oriented product, not merely as a prototype or demonstration.
-
-The codebase must remain modular, maintainable, scalable, reliable and easy to understand.
-
----
-
-## 2. NATIVE iOS DEVELOPMENT
-
-All architectural and implementation decisions must consider that this application will run natively on iPhone.
-
-Prefer Apple's native technologies and frameworks whenever appropriate.
-
-Use Swift and SwiftUI as the primary development technologies.
-
-Code must be structured for:
-
-- Xcode builds;
-- iPhone Simulator;
-- physical iPhone testing;
-- Apple's native iOS APIs;
-- App Store distribution requirements.
-
-Do not optimize the project for Android, web or other platforms unless explicitly requested.
-
-Do not introduce unnecessary abstractions or dependencies merely to support other platforms.
-
-The application must behave and feel like a proper native iPhone application.
-
----
-
-## 3. CORE DEVELOPMENT PRINCIPLE
-
-This project must prioritize:
-
-1. Correctness
-2. Performance
-3. Reliability
-4. Maintainability
-5. Simplicity
-6. Excellent user experience
-
-The application should feel fast, responsive, fluid and polished.
-
-Performance is a first-class requirement, not an optional optimization to be addressed later.
-
-Always prefer:
-
-- simple solutions;
-- efficient implementations;
-- clear architecture;
-- minimal necessary code;
-- fast response times;
-- low unnecessary memory usage;
-- low unnecessary CPU usage;
-- reliable behavior;
-- maintainability;
-- scalability.
-
-Do not add complexity unless it provides a real and justified benefit.
-
-The goal is not to have the fewest possible lines of code.
-
-The goal is:
-
-"Use the simplest and most efficient implementation that correctly solves the problem while maintaining excellent performance, reliability, security and maintainability."
-
-The application should not merely work.
-
-It should feel very good to use.
-
----
-
-## 4. INSPECT BEFORE MODIFYING
-
-Before modifying existing code:
-
-1. Inspect the relevant project structure.
-2. Identify the files, models, views, services and components related to the task.
-3. Understand the current implementation and behavior.
-4. Identify dependencies and possible side effects.
-5. Reuse existing components and logic whenever appropriate.
-6. Do not duplicate functionality that already exists.
-7. Do not assume how the existing code works without inspecting it.
-
-Never modify code based only on assumptions.
-
----
-
-## 5. SCOPE CONTROL
-
-Only implement the functionality explicitly approved for the current task.
-
-Do NOT make unrelated:
-
-- refactors;
-- redesigns;
-- renamings;
-- reorganizations;
-- architecture changes;
-- performance changes;
-- dependency changes;
-- UI changes.
-
-If an unrelated improvement is discovered:
-
-1. Do not implement it automatically.
-2. Report it as a separate suggestion.
-3. Wait for explicit approval.
-
-Never turn a small bug fix into an unrelated refactoring.
-
----
-
-## 6. APPROVAL BEFORE CODE CHANGES
-
-Before modifying, creating, deleting, moving or refactoring code, explain:
-
-- what will be changed;
-- which files will be affected;
-- why the change is necessary;
-- how the change will work;
-- which existing functionality could be affected;
-- how unrelated functionality will be protected;
-- what tests will be performed.
-
-Then STOP and wait for explicit approval.
-
-Do not modify the code before approval.
-
----
-
-## 7. PERFORMANCE AND OPTIMIZATION
-
-Performance is extremely important for this project.
-
-The application should be as fast, responsive and efficient as reasonably possible.
-
-Always consider performance during implementation, not only after the feature is finished.
-
-Avoid:
-
-- unnecessary code;
-- unnecessary calculations;
-- unnecessary state;
-- unnecessary state updates;
-- unnecessary view recomputation;
-- unnecessary rendering;
-- unnecessary object creation;
-- unnecessary memory usage;
-- unnecessary CPU usage;
-- unnecessary database operations;
-- unnecessary network requests;
-- unnecessary disk operations;
-- unnecessary dependencies;
-- duplicated processing;
-- blocking the main thread;
-- inefficient loops or data processing;
-- avoidable delays;
-- unnecessary animations or expensive visual effects.
-
-Prefer efficient native Swift and SwiftUI solutions whenever appropriate.
-
-Keep expensive operations away from the main UI thread when necessary.
-
-Use lazy loading, caching, batching, memoization, asynchronous processing or other optimization techniques when they provide a real performance benefit and do not unnecessarily complicate the architecture.
-
-Do not sacrifice correctness, reliability, security or maintainability merely to reduce code size.
-
-Do not introduce premature optimizations without a reasonable technical justification.
-
-After implementation, review the affected code for avoidable performance problems.
-
-Consider:
-
-- app startup performance;
-- screen transition performance;
-- scrolling performance;
-- UI responsiveness;
-- memory usage;
-- CPU usage;
-- database/query efficiency;
-- network efficiency;
-- battery impact;
-- rendering performance.
-
-The objective is not simply for the application to work.
-
-The objective is for the application to feel fast, fluid and highly responsive during real-world iPhone use.
-
----
-
-## 8. DATA AND ARCHITECTURE
-
-Keep responsibilities clearly separated.
-
-Where appropriate, separate:
-
-- UI;
-- models;
-- business logic;
-- persistence;
-- services;
-- networking;
-- external integrations.
-
-Keep planned workout data separate from performed workout/session data.
-
-Historical data must not be accidentally deleted when modifying or deleting current/planned data.
-
-Use stable unique identifiers and explicit relationships between entities.
-
-Architecture should remain suitable for future Firebase integration.
-
----
-
-## 9. USER EXPERIENCE
-
-Every screen follows `DESIGN.md` and the approved prototype.
-
-The application should prioritize:
-
-- simplicity;
-- speed;
-- clarity;
-- intuitive navigation;
-- minimal unnecessary interactions.
-
-Always consider:
-
-- loading states;
-- empty states;
-- error states;
-- success feedback;
-- confirmation for destructive actions;
-- invalid input;
-- interrupted flows;
-- offline/connection problems when relevant.
-
-Do not add UI elements simply because they are common in other applications.
-
-Every element should have a clear purpose.
-
-The user should be able to perform common workout actions quickly, especially during an active workout.
-
----
-
-## 10. ERROR HANDLING
-
-Do not silently ignore errors.
-
-Errors should:
-
-- be detected;
-- be handled appropriately;
-- provide useful feedback when relevant;
-- avoid crashing the application;
-- preserve existing valid data whenever possible.
-
-Do not hide problems simply to make a test appear successful.
-
----
-
-## 11. TESTING REQUIREMENTS
-
-After every implementation, test all relevant functionality.
-
-At minimum, verify:
-
-- navigation;
-- creation;
-- editing;
-- deletion;
-- persistence;
-- loading states;
-- empty states;
-- error states;
-- data relationships;
-- integrations;
-- edge cases;
-- invalid input;
-- interrupted flows;
-- affected existing functionality.
-
-Test the complete user flow, not only the individual code component.
-
-Compilation alone does NOT mean the task is complete.
-
----
-
-## 12. REGRESSION PREVENTION
-
-Before considering a task complete:
-
-1. Verify the new functionality.
-2. Verify the existing functionality directly affected by the change.
-3. Check for regressions.
-4. Review the modified code.
-5. Resolve relevant warnings and errors.
-6. Re-run the relevant tests after fixes.
-
-Never assume that fixing one problem cannot affect another feature.
-
----
-
-## 13. GIT AND VERSION CONTROL
-
-Keep the project version-controlled with GitHub.
-
-Use clear commits for meaningful completed changes.
-
-Do not intentionally leave the repository in a broken state after completing a task.
-
-Keep the project history understandable.
-
----
-
-## 14. DEPENDENCIES
-
-Avoid unnecessary third-party dependencies.
-
-Before adding a dependency:
-
-- determine whether native Swift/SwiftUI functionality can solve the problem;
-- determine whether an existing project dependency already provides the functionality;
-- consider maintenance and long-term compatibility.
-
-Only add dependencies when there is a clear benefit.
+## Regras gerais (as antigas seções 1 a 14, 16 e 17, com os números de antes)
+
+**1. Propósito**
+- O projeto é um app nativo de iPhone, feito para o iOS, construído, compilado, testado e distribuído pelo Xcode.
+- A implementação oficial usa Swift, SwiftUI, Xcode, os frameworks e as APIs nativos do iOS quando couber, e o GitHub para versionar.
+- Não é app web: nada de site, web app, PWA ou projeto web multiplataforma, nem tecnologia web como base do app.
+- O código é feito para ser aberto, compilado, testado e mantido direto no Xcode; o Claude Code na nuvem é só o ambiente de desenvolvimento, e o código final é um projeto Xcode em Swift e SwiftUI.
+- É um produto de verdade, feito para produção, não um protótipo nem uma demonstração.
+- O código é modular, fácil de manter, escalável, confiável e fácil de entender.
+
+**2. iOS nativo**
+- Toda decisão de arquitetura e de implementação considera que o app roda nativo no iPhone.
+- Preferir as tecnologias e os frameworks nativos da Apple quando couber, com Swift e SwiftUI como base.
+- O código serve ao build no Xcode, ao Simulador, ao teste no iPhone de verdade, às APIs nativas do iOS e às exigências de distribuição da App Store.
+- Nada de otimizar para Android, web ou outras plataformas sem pedido explícito, nem de abstrações ou dependências só para elas.
+- O app se comporta e parece um app nativo de iPhone.
+
+**3. Princípio central**
+- Prioridades, nesta ordem: correção, desempenho, confiabilidade, facilidade de manutenção, simplicidade e uma ótima experiência de uso.
+- O app é rápido, responsivo, fluido e caprichado; desempenho é requisito desde o começo, não otimização para depois.
+- Preferir soluções simples, implementações eficientes, arquitetura clara, só o código necessário, respostas rápidas, pouco uso de memória e de CPU, comportamento confiável, manutenção fácil e escala.
+- Nada de complexidade sem ganho real e justificado.
+- O objetivo não é o menor número de linhas, e sim a implementação mais simples e eficiente que resolve o problema corretamente, com ótimo desempenho, confiabilidade, segurança e manutenção.
+- Não basta funcionar: o app tem de ser muito bom de usar.
+
+**4. Inspecionar antes de mudar**
+- Antes de mudar código existente: ver a estrutura do projeto; achar os arquivos, modelos, telas, serviços e componentes da tarefa; entender como funciona hoje; achar as dependências e os efeitos colaterais.
+- Reaproveitar os componentes e a lógica que já existem quando couber, sem duplicar o que já existe.
+- Nunca presumir como o código funciona sem ver, nem mudar código só por suposição.
+
+**5. Escopo**
+- Só fazer o que foi aprovado para a tarefa da vez.
+- Nada sem relação com a tarefa: refatorações, redesenhos, renomeações, reorganizações, mudanças de arquitetura, de desempenho, de dependências ou de interface.
+- Uma melhoria sem relação achada no caminho não é feita: vira uma sugestão separada e espera a aprovação explícita.
+- Uma correção pequena nunca vira uma refatoração sem relação.
+
+**6. Aprovação antes de mudar o código**
+- Antes de criar, mudar, apagar, mover ou refatorar código, explicar: o que muda; quais arquivos; por que é preciso; como vai funcionar; o que já existe e pode ser afetado; como o resto fica protegido; e quais testes serão feitos.
+- Depois, parar e esperar a aprovação explícita; nada muda no código antes dela.
+
+**7. Desempenho**
+- Desempenho é muito importante: o app é tão rápido, responsivo e eficiente quanto der, e isso se pensa durante a implementação, não só depois.
+- Evitar o desnecessário: código, cálculos, estado e atualizações de estado, recálculo e desenho de telas, criação de objetos, memória, CPU, operações de banco, de rede e de disco, dependências, processamento repetido, laços e processamento de dados ineficientes, esperas evitáveis, animações e efeitos visuais caros; nunca travar a thread principal.
+- Preferir soluções nativas e eficientes em Swift e SwiftUI, e tirar da thread principal o que for caro, quando preciso.
+- Carregar sob demanda, guardar em cache, agrupar, memorizar ou processar em segundo plano quando o ganho é real e a arquitetura não fica complicada à toa.
+- Não sacrificar correção, confiabilidade, segurança ou manutenção só para ter menos código, nem otimizar antes da hora sem uma justificativa técnica razoável.
+- Depois de implementar, revisar o código afetado atrás de problemas de desempenho evitáveis: abertura do app, transições, rolagem, resposta da interface, memória, CPU, banco e consultas, rede, bateria e desenho na tela.
+- O objetivo é o app parecer rápido, fluido e muito responsivo no uso real no iPhone.
+
+**8. Dados e arquitetura**
+- Responsabilidades bem separadas, quando couber: interface, modelos, regras de negócio, persistência, serviços, rede e integrações externas.
+- Os dados do treino planejado ficam separados dos dados do treino feito (sessões).
+- Mudar ou apagar dados atuais ou planejados nunca apaga o histórico por acidente.
+- Identificadores únicos e estáveis, e relações explícitas entre as entidades.
+- A arquitetura continua pronta para uma futura integração com o Firebase.
+
+**9. Experiência de uso**
+- Toda tela segue o DESIGN.md e o protótipo aprovado.
+- Prioridades: simplicidade, rapidez, clareza, navegação intuitiva e o mínimo de interações desnecessárias.
+- Sempre considerar: carregando, vazio, erro, retorno de sucesso, confirmação de ações destrutivas, entrada inválida, fluxo interrompido e, quando importar, falta de conexão.
+- Nada de elemento só porque outros apps têm: cada um tem um propósito claro.
+- As ações comuns do treino são rápidas, principalmente durante o treino em andamento.
+
+**10. Erros**
+- Nenhum erro é ignorado em silêncio.
+- Erros são detectados e tratados, dão retorno útil quando importa, não travam o app e preservam os dados válidos sempre que possível.
+- Nunca esconder um problema para um teste parecer certo.
+
+**11. Testes**
+- Depois de cada implementação, testar tudo o que importa: no mínimo navegação, criação, edição, exclusão, persistência, carregando, vazio, erro, relações entre os dados, integrações, casos-limite, entrada inválida, fluxos interrompidos e o que já existia e foi afetado.
+- Testar o fluxo completo da pessoa, não só o componente.
+- Compilar não quer dizer que a tarefa acabou.
+
+**12. Regressões**
+- Antes de concluir: conferir o que é novo e o que já existia e foi afetado, procurar regressões, revisar o código mudado, resolver os avisos e erros que importam e rodar de novo os testes que importam depois das correções.
+- Nunca presumir que corrigir um problema não afeta outra função.
+
+**13. Git**
+- O projeto fica versionado no GitHub, com commits claros para cada mudança concluída que importa e um histórico fácil de entender.
+- Nunca deixar o repositório quebrado de propósito ao concluir uma tarefa.
+
+**14. Dependências**
+- Evitar dependências de terceiros desnecessárias.
+- Antes de incluir uma: ver se o Swift ou o SwiftUI nativo resolve, se uma dependência que o projeto já tem resolve, e pensar na manutenção e na compatibilidade a longo prazo; só incluir com ganho claro.
+
+**16. Futuro e manutenção**
+- O projeto continua fácil de manter e de evoluir, sem acoplamento desnecessário, com componentes reaproveitáveis e bem definidos.
+- As regras de negócio ficam independentes das telas sempre que der.
+- O app pode integrar depois com o Firebase, o StoreKit, os serviços da App Store e outras funções nativas do iOS.
+- Nada de dependência desnecessária de ferramentas de desenvolvimento ou de ambientes temporários.
+
+**17. Quando uma tarefa está concluída**
+- Só quando: o que foi aprovado está feito; o código foi revisado; o código desnecessário saiu; os erros que importam foram tratados; os fluxos afetados foram testados; o que já existia foi conferido contra regressões; e não resta nenhum problema crítico conhecido.
+- Nunca dizer que acabou só porque o código foi escrito ou compilou.
 
 ---
 
@@ -374,43 +115,6 @@ Vale desde já e principalmente na conta, na sincronização e na assinatura (pl
 12. Plano de resposta a incidente pronto antes do lançamento: conter, trocar as chaves, registrar e avisar quem precisa, no prazo da lei.
 
 Quando uma exigência de segurança não puder ser atendida, não contorne em silêncio: explique o risco e peça orientação.
-
----
-
-## 16. FUTURE MIGRATION AND MAINTAINABILITY
-
-The project must remain easy to maintain and evolve.
-
-Avoid unnecessary coupling between components.
-
-Prefer reusable and clearly defined components.
-
-Keep business logic independent from specific UI implementations whenever practical.
-
-The application may later integrate with:
-
-- Firebase;
-- StoreKit;
-- App Store services;
-- additional native iOS functionality.
-
-Do not create unnecessary dependencies on development tools or temporary environments.
-
----
-
-## 17. COMPLETION STANDARD
-
-A task is complete only when:
-
-- the approved functionality has been implemented;
-- the relevant code has been reviewed;
-- unnecessary code has been removed;
-- relevant errors have been addressed;
-- the affected flows have been tested;
-- existing functionality has been checked for regressions;
-- no known critical issue remains.
-
-Never report a task as complete simply because the code was written or compiled.
 
 ---
 
@@ -450,7 +154,7 @@ Repositório público
 - Os commits usam um e-mail noreply (o do ambiente do Claude serve), nunca um e-mail pessoal.
 
 Conversas e economia
-- Cada etapa começa com /clear na mesma conversa do Code (nunca uma conversa nova); dentro da etapa, sem /clear. Ao começar, leia o CLAUDE.md, o PROJECT_RULES.md, o DESIGN.md e o ROTEIRO.md, e confira o main e o último PR. Não precisa ler conversas antigas.
+- Cada etapa começa com /clear na mesma conversa do Code (nunca uma conversa nova); dentro da etapa, sem /clear. Ao começar, leia o CLAUDE.md e o PROJECT_RULES.md; do ROTEIRO.md, a etapa da vez, os Acabamentos e as Pendências; do DESIGN.md, os títulos e só as seções das telas da etapa; e confira o main e o último PR. Não precisa ler conversas antigas.
 - Leia só o necessário: busque antes de abrir arquivos grandes, leia os trechos que importam e não releia um arquivo que não mudou.
 - Do log do CI, extraia só o erro e as linhas em volta, sem trazer o log inteiro para a conversa.
 - Espere o CI terminar sem consultar o estado a cada minuto: um único acompanhamento até o fim, com prazo maior que o CI inteiro. Se a espera acabar antes do CI, avise em uma linha em vez de ficar em silêncio.
