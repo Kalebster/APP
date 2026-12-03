@@ -1,7 +1,7 @@
 {
   "about": [
     "Referências do protótipo (design/prototipo.html) para comparar com os screenshots do CI: o workflow 'Referências do protótipo' (.github/workflows/prototype-references.yml) abre o protótipo no WebKit do macOS, com a SF Pro do sistema, e salva uma imagem por entrada, com o nome do screenshot do CI que ela representa.",
-    "Cada imagem tem o tamanho dos screenshots do CI (iPhone 17, 402 × 874 pt em escala 3): o protótipo começa no fim da área segura de cima (62 pt) e a área segura de baixo vale 34 pt.",
+    "Cada imagem tem o tamanho dos screenshots do CI (iPhone 17, 402 × 874 pt em escala 3): o protótipo começa no fim da área segura de cima (62 pt) e a área segura de baixo vale 34 pt. Uma entrada pode ter a sua própria 'screen', só com o que muda, como as do job das larguras do CI: o iPhone 13 mini (375 × 812 pt, área segura de cima de 50 pt) e o iPhone 16 Plus (430 × 932 pt, 59 pt), com a largura no fim do nome.",
     "Cada entrada abre o protótipo no endereço 'url' e segue os passos, tocando nos mesmos botões que uma pessoa tocaria. Passos: click (seletor CSS e, se houver mais de um, 'index'), reveal (rola até o elemento), focus, type (seletor e texto), select (seletor e valor), scroll (número ou 'bottom'), scrollIn (seletor e número ou 'bottom'), wait (ms) e do (uma sequência de 'sequences'). Depois de cada passo o renderizador espera 'stepWait' ms.",
     "Os dados do protótipo são exemplos e diferem dos dados dos testes: a comparação é de medidas, posições, fontes e cores.",
     "Sem referência (o protótipo não tem o equivalente): Histórico (4, 27, 37), Ajustes (5-settings), tela de erro (5-persistence-error), texto grande (29, 47, 59, 60, 61, 62, 66, 67, 74, 81, 116) e o teclado (48). Do detalhe do exercício, só os 5 estados (108 a 112) têm referência: a folha Tipos de máquina (113), o gráfico com um treino escolhido (114), o histórico rolado (115) e o detalhe aberto pelo treino (117) não têm."
@@ -65,6 +65,21 @@
       { "click": "[data-act=\"pk-add\"]" },
       { "wait": 2700 },
       { "scroll": 0 }
+    ],
+    "serie-do-segundo-sem-aviso": [
+      { "click": "[data-act=\"check\"][data-ex=\"1\"][data-set=\"0\"]" },
+      { "wait": 600 },
+      { "click": ".sheet [data-act=\"notif-no\"]" },
+      { "wait": 2700 }
+    ],
+    "substituir-no-editor": [
+      { "click": "[data-act=\"ex-menu\"]", "index": 0 },
+      { "click": ".ios-wrap [data-act=\"swap-open\"]" }
+    ],
+    "substituir-com-serie-feita": [
+      { "do": "serie-do-segundo-sem-aviso" },
+      { "click": "[data-act=\"ex-menu-s\"]", "index": 1 },
+      { "click": ".ios-wrap [data-act=\"swap-open\"]" }
     ]
   },
   "references": [
@@ -339,6 +354,68 @@
     ] },
     { "name": "130-add-to-workout", "url": "#exercicio", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": "[data-act=\"exd-add\"]" }] },
     { "name": "131-build-workout-picker", "url": "#lista-base", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": "[data-act=\"ex-build\"]" }] },
-    { "name": "132-exercise-form-discard", "url": "#novo-exercicio", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "type": ["#xfn", "Puxada Nova"] }, { "click": "[data-act=\"xf-cancel\"]" }] }
+    { "name": "132-exercise-form-discard", "url": "#novo-exercicio", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "type": ["#xfn", "Puxada Nova"] }, { "click": "[data-act=\"xf-cancel\"]" }] },
+    { "name": "134-editor-exercise-menu", "url": "#editar", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": "[data-act=\"ex-menu\"]", "index": 0 }] },
+    { "name": "135-session-exercise-menu", "url": "#treino", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": "[data-act=\"ex-menu-s\"]", "index": 0 }] },
+    { "name": "136-session-exercise-menu-done", "url": "#treino", "steps": [
+      { "click": "[data-act=\"proto-app\"]" },
+      { "do": "serie-do-segundo-sem-aviso" },
+      { "click": "[data-act=\"ex-menu-s\"]", "index": 1 }
+    ] },
+    { "name": "137-swap-picker", "url": "#editar", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "do": "substituir-no-editor" }] },
+    { "name": "138-swap-picker-session-done", "url": "#treino", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "do": "substituir-com-serie-feita" }] },
+    { "name": "139-swap-choice-current", "url": "#editar", "steps": [
+      { "click": "[data-act=\"proto-app\"]" },
+      { "do": "substituir-no-editor" },
+      { "type": ["#pq", "supino reto"] },
+      { "click": ".pk-item", "index": 0 }
+    ] },
+    { "name": "140-swap-choice-in-workout", "url": "#editar", "steps": [
+      { "click": "[data-act=\"proto-app\"]" },
+      { "do": "substituir-no-editor" },
+      { "type": ["#pq", "supino inclinado"] },
+      { "click": ".pk-item", "index": 0 },
+      { "click": ".sheet [data-act=\"vk-eq\"][data-v=\"Halteres\"]" }
+    ] },
+    { "name": "141-swap-toast", "url": "#editar", "steps": [
+      { "click": "[data-act=\"proto-app\"]" },
+      { "do": "substituir-no-editor" },
+      { "type": ["#pq", "supino inclinado"] },
+      { "click": ".pk-item", "index": 0 },
+      { "click": ".sheet [data-act=\"vk-eq\"][data-v=\"Barra\"]" },
+      { "click": ".sheet [data-act=\"vk-pick\"]" }
+    ] },
+    { "name": "142-swap-session-split", "url": "#treino", "steps": [
+      { "click": "[data-act=\"proto-app\"]" },
+      { "do": "substituir-com-serie-feita" },
+      { "type": ["#pq", "supino reto"] },
+      { "click": ".pk-item", "index": 0 },
+      { "click": ".sheet [data-act=\"vk-eq\"][data-v=\"Halteres\"]" },
+      { "click": ".sheet [data-act=\"vk-pick\"]" }
+    ] },
+    { "name": "143-exercises-muscles", "url": "#exercicios", "steps": [{ "click": "[data-act=\"proto-app\"]" }] },
+    { "name": "143-exercises-muscles-375", "url": "#exercicios", "screen": { "width": 375, "height": 812, "safeTop": 50 }, "steps": [{ "click": "[data-act=\"proto-app\"]" }] },
+    { "name": "143-exercises-muscles-430", "url": "#exercicios", "screen": { "width": 430, "height": 932, "safeTop": 59 }, "steps": [{ "click": "[data-act=\"proto-app\"]" }] },
+    { "name": "144-exercises-muscles-chest", "url": "#exercicios", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": ".js-groups [data-g=\"Peito\"]" }] },
+    { "name": "144-exercises-muscles-chest-375", "url": "#exercicios", "screen": { "width": 375, "height": 812, "safeTop": 50 }, "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": ".js-groups [data-g=\"Peito\"]" }] },
+    { "name": "144-exercises-muscles-chest-430", "url": "#exercicios", "screen": { "width": 430, "height": 932, "safeTop": 59 }, "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": ".js-groups [data-g=\"Peito\"]" }] },
+    { "name": "145-picker-muscles", "url": "#lista-base", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": "[data-act=\"ex-build\"]" }] },
+    { "name": "145-picker-muscles-375", "url": "#lista-base", "screen": { "width": 375, "height": 812, "safeTop": 50 }, "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": "[data-act=\"ex-build\"]" }] },
+    { "name": "145-picker-muscles-430", "url": "#lista-base", "screen": { "width": 430, "height": 932, "safeTop": 59 }, "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": "[data-act=\"ex-build\"]" }] },
+    { "name": "146-picker-muscles-chest", "url": "#lista-base", "steps": [
+      { "click": "[data-act=\"proto-app\"]" },
+      { "click": "[data-act=\"ex-build\"]" },
+      { "click": ".js-pk-groups [data-g=\"Peito\"]" }
+    ] },
+    { "name": "146-picker-muscles-chest-375", "url": "#lista-base", "screen": { "width": 375, "height": 812, "safeTop": 50 }, "steps": [
+      { "click": "[data-act=\"proto-app\"]" },
+      { "click": "[data-act=\"ex-build\"]" },
+      { "click": ".js-pk-groups [data-g=\"Peito\"]" }
+    ] },
+    { "name": "146-picker-muscles-chest-430", "url": "#lista-base", "screen": { "width": 430, "height": 932, "safeTop": 59 }, "steps": [
+      { "click": "[data-act=\"proto-app\"]" },
+      { "click": "[data-act=\"ex-build\"]" },
+      { "click": ".js-pk-groups [data-g=\"Peito\"]" }
+    ] }
   ]
 }

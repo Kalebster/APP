@@ -141,6 +141,7 @@ final class ExerciseSwapUITests: IronFlowUITestCase {
         XCTAssertTrue(waitForProgress("0 de 12 séries", in: app), "Progress: \(element("session.progress", in: app).label)")
 
         // With a set done: the item says so, and the new exercise takes only the sets left.
+        XCTAssertTrue(waitForToastToLeave(in: app), "The notice did not leave")
         checks(in: app).element(boundBy: 3).tap()
         XCTAssertTrue(checks(in: app).element(boundBy: 3).isSelected, "Set of Supino Inclinado not checked")
         app.buttons["Opções de Supino Inclinado (Halter)"].tap()

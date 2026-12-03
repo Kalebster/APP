@@ -56,9 +56,12 @@ final class MusclesUITests: IronFlowUITestCase {
                 XCTAssertEqual(gap, 0, accuracy: 0.5, "The touch areas of lines \(index) and \(index + 1) overlap or are apart", file: file, line: line)
             }
         }
+        // Where the search starts tells the top safe area of the screen, for the prototype's reference.
+        let search = app.textFields["\(prefix).search"]
         recordMeasurement(
             "Medição: grupos de \(prefix) em \(Int(width)) pt",
-            "\(chips.count) grupos em \(lines.count) linhas; entre as linhas (toque) \(gaps.joined(separator: ", ")) pt"
+            "\(chips.count) grupos em \(lines.count) linhas; entre as linhas (toque) \(gaps.joined(separator: ", ")) pt; "
+                + "busca em y \(String(format: "%.1f", search.frame.minY)), Todos em y \(String(format: "%.1f", chips[0].frame.minY + 6))"
         )
 
         // The equipment, in one row that scrolls sideways.

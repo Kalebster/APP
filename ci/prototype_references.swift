@@ -3,8 +3,9 @@
 // the CI screenshots, to compare them with. Used only by the manual workflow "Referências do protótipo"
 // (.github/workflows/prototype-references.yml); it is not part of the app and needs nothing but macOS.
 //
-// The page is 402 points wide and as tall as the screen below the top safe area: the image starts there, on
-// a black status bar area, as the screenshots are compared. The prototype file is never changed: the copy
+// The page is as wide as the screen (402 points, the iPhone 17, unless an entry names another screen, as
+// those of the CI job of the screen widths do) and as tall as it below the top safe area: the image starts
+// there, on a black status bar area, as the screenshots are compared. The prototype file is never changed: the copy
 // that is loaded is read as UTF-8, gets the iPhone 17 safe areas in place of env() (0 at the top, since the
 // image already starts below it, and 34 at the bottom), has no browser margin around the page (as in the
 // artifact viewer), hides the prototype's notes and test buttons, and has no animations, so an image never
@@ -74,7 +75,7 @@ private struct RenderError: Error, CustomStringConvertible {
     let description: String
 }
 
-/// The screen the images stand for, from the JSON.
+/// The screen the images stand for, from the JSON: the one of every image, or another of one entry.
 private struct Screen {
     let width: Double
     let height: Double
@@ -82,16 +83,17 @@ private struct Screen {
     let safeBottom: Double
     let scale: Double
 
-    init(_ json: [String: Any]) throws {
-        func value(_ key: String) throws -> Double {
-            guard let number = json[key] as? NSNumber else { throw RenderError(description: "screen.\(key) missing") }
-            return number.doubleValue
+    init(_ json: [String: Any], base: Screen? = nil) throws {
+        func value(_ key: String, _ fallback: Double?) throws -> Double {
+            if let number = json[key] as? NSNumber { return number.doubleValue }
+            guard let fallback else { throw RenderError(description: "screen.\(key) missing") }
+            return fallback
         }
-        width = try value("width")
-        height = try value("height")
-        safeTop = try value("safeTop")
-        safeBottom = try value("safeBottom")
-        scale = try value("scale")
+        width = try value("width", base?.width)
+        height = try value("height", base?.height)
+        safeTop = try value("safeTop", base?.safeTop)
+        safeBottom = try value("safeBottom", base?.safeBottom)
+        scale = try value("scale", base?.scale)
     }
 }
 
@@ -142,7 +144,13 @@ private struct Renderer {
         }
     }
 
-    func render(name: String, url fragment: String, steps: [[String: Any]]) async throws {
+    /// The image `name`, on `screen` when the entry names a screen of its own.
+    func render(name: String, url fragment: String, steps: [[String: Any]], screen: Screen? = nil) async throws {
+        let screen = screen ?? self.screen
+        // The page holds the bottom safe area of the screen of every image (see `run`).
+        guard screen.safeBottom == self.screen.safeBottom else {
+            throw RenderError(description: "\(name): a screen with another bottom safe area is not supported")
+        }
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.add(blockNetwork)
         configuration.websiteDataStore = .nonPersistent()
@@ -199,11 +207,11 @@ private struct Renderer {
                 }
             }
         }
-        try save(image, as: output.appendingPathComponent(name + ".png"))
+        try save(image, as: output.appendingPathComponent(name + ".png"), screen: screen)
     }
 
     /// The page below the top safe area of a black screen of the size of the screenshots, in sRGB.
-    func save(_ image: NSImage, as file: URL) throws {
+    func save(_ image: NSImage, as file: URL, screen: Screen) throws {
         let width = Int(screen.width * screen.scale)
         let height = Int(screen.height * screen.scale)
         let pageHeight = Int((screen.height - screen.safeTop) * screen.scale)
@@ -306,7 +314,8 @@ private func run(arguments: [String]) async -> Int32 {
                 try await renderer.render(
                     name: name,
                     url: reference["url"] as? String ?? "",
-                    steps: reference["steps"] as? [[String: Any]] ?? []
+                    steps: reference["steps"] as? [[String: Any]] ?? [],
+                    screen: try (reference["screen"] as? [String: Any]).map { try Screen($0, base: screen) }
                 )
             } catch {
                 print("::error::\(name): \(error)")

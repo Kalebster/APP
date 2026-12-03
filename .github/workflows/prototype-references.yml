@@ -3,7 +3,8 @@ name: Referências do protótipo
 # Started by hand only. Opens the approved prototype (design/prototipo.html) in the macOS WebKit, the
 # engine of Safari, where the system font is the real SF Pro, and saves one image for each CI screenshot
 # that has an equivalent in the prototype (ci/prototype-references.json): the size of the screenshots
-# (iPhone 17, 402 points wide at scale 3), with the prototype starting at the end of the top safe area.
+# (iPhone 17, 402 points wide at scale 3, or the screen an entry names, as those of the CI job of the
+# screen widths), with the prototype starting at the end of the top safe area.
 # The images stay with the run and go to the prototipo/ folder of the ci-prototipo branch, which holds
 # only these images and is replaced on every run, as ci-screenshots is. The CI of the stages (ios-ci.yml)
 # does not run or change here.
@@ -27,7 +28,7 @@ jobs:
   render:
     name: Referências (WebKit do macOS, SF Pro)
     runs-on: macos-26
-    # About 70 images of a few seconds each, one of them waiting 16 s for a rest to end.
+    # About 110 images of a few seconds each, one of them waiting 16 s for a rest to end.
     timeout-minutes: 30
 
     steps:
