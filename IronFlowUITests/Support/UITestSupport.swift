@@ -535,15 +535,18 @@ extension XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Keyboard still shown")
     }
 
-    /// Swipes the screen up, at most `maxSwipes` times, until `element` exists: with the largest text, the
-    /// groups of the exercise lists, every one in view, take more than the screen, and the cards after them
-    /// are drawn only once they are near.
+    /// Waits up to 10 s for `element`, as without the largest text, and only then swipes the screen up, at
+    /// most `maxSwipes` times, until it exists: with the largest text, the groups of the exercise lists,
+    /// every one in view, take more than the screen, and the cards after them are drawn only once they are
+    /// near. Waiting first keeps the list in place on a slow machine, where the cards take a few seconds.
     @MainActor
     func swipeUpUntilExists(_ element: XCUIElement, in app: XCUIApplication, maxSwipes: Int = 12) {
+        guard !element.waitForExistence(timeout: 10) else { return }
         var swipes = 0
-        while !element.waitForExistence(timeout: 2), swipes < maxSwipes {
+        while swipes < maxSwipes {
             app.swipeUp()
             swipes += 1
+            if element.waitForExistence(timeout: 2) { return }
         }
     }
 
