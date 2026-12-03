@@ -224,7 +224,8 @@ Segurança
 - As regras de segurança ficam na seção 15 (Segurança permanente).
 
 Relatório
-- Enquanto trabalha, não escreva texto entre um comando e outro: nada de 'agora vou…', 'inspecionando…', 'continuo', nem resumo do que acabou de ler ou do próximo passo. Escreva só para uma pergunta ao dono, um problema que muda o plano, uma parte pronta (uma linha com o hash do commit) e o relatório final. Sempre em português. O plano e o relatório final continuam completos.
+- Entre um comando e outro, nenhum texto: nada de "lendo…", "conferindo…" ou "ainda investigando". Só escreva para uma pergunta, um problema que muda o plano ou o relatório final. Sempre em português.
+- Plano e relatório curtos: tópicos diretos, sem repetir o que o dono pediu. No relatório, só os commits, o CI com o link, os screenshots novos e os que mudaram, os achados do /code-review, "O que decidi sozinho" e as perguntas no fim.
 - Diferencie com clareza: não executado, bloqueado, falhou e aprovado.
 - Nunca invente links, resultados, commits ou prints, e nunca afirme commit, push, PR ou merge sem confirmação.
 
