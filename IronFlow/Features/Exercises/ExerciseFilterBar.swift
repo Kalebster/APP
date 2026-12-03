@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// The search and the filters of the exercise lists (the Exercícios tab and the exercise picker): the
-/// search field, the group chips ("Todos", "Meus" and the groups with exercises) and the equipment of the
-/// chosen group, 14 points apart and 8 between the two rows of chips. A tap on an equipment chooses it,
+/// search field, the group chips ("Todos", "Meus" and the groups with exercises), in lines with every
+/// group in view, and the equipment of the chosen group in one row that scrolls sideways, 14 points apart
+/// and 8 between the chips of the groups and those of the equipment. A tap on an equipment chooses it,
 /// a second tap unchooses it; choosing a group keeps the equipment only if the group has it.
 struct ExerciseFilterBar: View {
     let items: [ExerciseCatalog.Item]
@@ -37,9 +38,10 @@ struct ExerciseFilterBar: View {
         }
     }
 
-    /// "Todos", "Meus" when there is an exercise of the user's own, and the groups with exercises.
+    /// "Todos", "Meus" when there is an exercise of the user's own, and the groups with exercises, in
+    /// lines, so every muscle is in view without scrolling sideways.
     private var groupChips: some View {
-        FilterChipRow(chipHeight: groupChipHeight) {
+        FilterChipFlow(chipHeight: groupChipHeight) {
             ForEach(ExerciseCatalog.groupFilters(in: items, hasArchivedCustom: hasArchivedCustom), id: \.self) { (filter: ExerciseCatalog.GroupFilter) in
                 GroupFilterChip(
                     title: title(of: filter),
