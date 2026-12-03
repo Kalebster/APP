@@ -298,13 +298,7 @@ final class ExerciseListUITests: IronFlowUITestCase {
 
         let screen = app.windows.firstMatch.frame
         let first = cards(in: app).element(boundBy: 0)
-        // With the largest text, the groups, every one in view, take more than the screen: the list comes
-        // after them, and its cards are drawn once it is near.
-        var swipes = 0
-        while !first.waitForExistence(timeout: 2), swipes < 12 {
-            app.swipeUp()
-            swipes += 1
-        }
+        swipeUpUntilExists(first, in: app)
         XCTAssertTrue(first.waitForExistence(timeout: 10), "No card")
         let elements = [
             ("total", element("exercises.total", in: app)),

@@ -71,7 +71,11 @@ final class MusclesUITests: IronFlowUITestCase {
         XCTAssertGreaterThan(equipment.count, 1, "No equipment", file: file, line: line)
         let rowY = equipment[0].frame.minY
         XCTAssertTrue(equipment.allSatisfy { abs($0.frame.minY - rowY) < 1 }, "The equipment is not in one row", file: file, line: line)
-        XCTAssertGreaterThan(rowY, lines.last?.last?.maxY ?? 0, "The equipment is not below the groups", file: file, line: line)
+        // 8 between the capsules of the groups (32 high) and those of the equipment (30); their touch areas
+        // reach into the 8.
+        if let lastLine = lines.last?.first {
+            XCTAssertEqual(equipment[0].frame.midY - lastLine.midY, 16 + 8 + 15, accuracy: 0.5, "The equipment is not 8 below the groups", file: file, line: line)
+        }
     }
 
     @MainActor

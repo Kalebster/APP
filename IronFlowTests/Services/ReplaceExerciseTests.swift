@@ -95,7 +95,8 @@ struct ReplaceExerciseTests {
     @Test("In the editor, the history of sessions already done keeps its exercise")
     func editorKeepsHistory() throws {
         let session = try harness.sessions.startSession(from: workout)
-        try harness.sessions.completeSet(session.orderedExercises[0].orderedSetLogs[0], weightKg: 60, reps: 10)
+        // The first set is a warm-up; a session with only warm-ups of the exercise is left out of its history.
+        try harness.sessions.completeSet(session.orderedExercises[0].orderedSetLogs[1], weightKg: 60, reps: 10)
         try harness.sessions.finishSession(session)
 
         try harness.workouts.replaceExercise(of: workout.orderedExercises[0], with: dumbbellBench)
@@ -264,29 +265,33 @@ struct ReplaceExerciseTests {
     func historyKeepsBoth() throws {
         let session = try harness.sessions.startSession(from: workout)
         let performed = session.orderedExercises[0]
+        // The warm-up and the first working set: a session with only warm-ups of the exercise is left out
+        // of its history.
         try harness.sessions.completeSet(performed.orderedSetLogs[0], weightKg: 40, reps: 12)
+        try harness.sessions.completeSet(performed.orderedSetLogs[1], weightKg: 60, reps: 10)
         let replacement = try harness.sessions.replaceExercise(performed, with: dumbbellBench)
         let newLogs = replacement.performed.orderedSetLogs
+        #expect(newLogs.count == 1)
         try harness.sessions.completeSet(newLogs[0], weightKg: 26, reps: 10)
-        try harness.sessions.completeSet(newLogs[1], weightKg: 28, reps: 8)
         try harness.sessions.finishSession(session)
 
         // The sets not done of the others are not saved; the two exercises stay, in order.
         #expect(ids(session.orderedExercises) == ids(bench, dumbbellBench))
-        #expect(session.orderedExercises.map { $0.orderedSetLogs.count } == [1, 2])
+        #expect(session.orderedExercises.map { $0.orderedSetLogs.count } == [2, 1])
 
         let loader = ExerciseHistoryLoader(context: harness.context)
         let benchHistory = try loader.history(of: bench)
-        #expect(benchHistory.entries.map { $0.sets.map(\.weightKg) } == [[40]])
+        #expect(benchHistory.entries.map { $0.sets.map(\.weightKg) } == [[40, 60]])
         let dumbbellHistory = try loader.history(of: dumbbellBench)
-        #expect(dumbbellHistory.entries.map { $0.sets.map(\.weightKg) } == [[26, 28]])
-        #expect(dumbbellHistory.best(in: dumbbellHistory.entries)?.set.weightKg == 28)
+        #expect(dumbbellHistory.entries.map { $0.sets.map(\.weightKg) } == [[26]])
+        #expect(dumbbellHistory.best(in: dumbbellHistory.entries)?.set.weightKg == 26)
 
         let next = try harness.sessions.startSession(from: workout)
         let last = try harness.sessions.lastPerformances(for: next)
-        #expect(last[bench.id] == [PreviousSet(weightKg: 40, reps: 12, setType: .warmup)])
+        let benchLast = [PreviousSet(weightKg: 40, reps: 12, setType: .warmup), PreviousSet(weightKg: 60, reps: 10)]
+        #expect(last[bench.id] == benchLast)
         let freeSession = try startFreeSessionWith(dumbbellBench, after: next)
-        #expect(try harness.sessions.lastPerformances(for: freeSession)[dumbbellBench.id]?.map(\.weightKg) == [26, 28])
+        #expect(try harness.sessions.lastPerformances(for: freeSession)[dumbbellBench.id]?.map(\.weightKg) == [26])
     }
 
     // MARK: - Helpers

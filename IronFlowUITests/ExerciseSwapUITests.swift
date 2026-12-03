@@ -147,9 +147,10 @@ final class ExerciseSwapUITests: IronFlowUITestCase {
         app.buttons["Opções de Supino Inclinado (Halter)"].tap()
         let afterDone = swapItem(in: app)
         XCTAssertTrue(afterDone.waitForExistence(timeout: 10), "No Substituir exercício in the ⋯ menu")
+        let subtitle = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Nas séries que faltam")).firstMatch
         XCTAssertTrue(
-            afterDone.label.contains("Nas séries que faltam") || app.staticTexts["Nas séries que faltam"].exists,
-            "No Nas séries que faltam: \(afterDone.label)"
+            afterDone.label.contains("Nas séries que faltam") || (afterDone.value as? String)?.contains("Nas séries que faltam") == true || subtitle.exists,
+            "No Nas séries que faltam: \(afterDone.label), \(String(describing: afterDone.value))"
         )
         attachScreenshot(named: "136-session-exercise-menu-done", of: app)
         openSwapPicker(

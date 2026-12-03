@@ -517,7 +517,9 @@ extension XCTestCase {
         }
     }
 
-    /// Types `text` in the search of the exercise picker on screen, replacing what it held.
+    /// Types `text` in the search of the exercise picker on screen, replacing what it held, and closes the
+    /// keyboard, as on the Exercícios tab: with every group in view, the cards start lower, near the keyboard
+    /// and the bar at the bottom that rides on it.
     @MainActor
     func searchPicker(for text: String, in app: XCUIApplication) {
         let search = app.textFields["picker.search"]
@@ -528,6 +530,21 @@ extension XCTestCase {
         }
         search.tapAndWaitForKeyboardFocus()
         search.typeText(text)
+        XCTAssertTrue(search.waitForValue(text), "The search field holds \(String(describing: search.value))")
+        search.typeText("\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Keyboard still shown")
+    }
+
+    /// Swipes the screen up, at most `maxSwipes` times, until `element` exists: with the largest text, the
+    /// groups of the exercise lists, every one in view, take more than the screen, and the cards after them
+    /// are drawn only once they are near.
+    @MainActor
+    func swipeUpUntilExists(_ element: XCUIElement, in app: XCUIApplication, maxSwipes: Int = 12) {
+        var swipes = 0
+        while !element.waitForExistence(timeout: 2), swipes < maxSwipes {
+            app.swipeUp()
+            swipes += 1
+        }
     }
 
     /// The card of the exercise `name` (a base or an exercise of the user's own) in the exercise picker on
