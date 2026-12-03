@@ -91,10 +91,13 @@ final class MusclesUITests: IronFlowUITestCase {
         XCTAssertTrue(waitForLabel(of: element("exercises.count", in: app), toBe: "9 exercícios"), "Chest not chosen")
         XCTAssertTrue(chest.isSelected, "Peito not chosen")
         attachScreenshot(named: screenshotName("144-exercises-muscles-chest", in: app), of: app)
-        let top = chest.frame.minY
-        app.swipeUp(velocity: .slow)
-        XCTAssertTrue(waitUntilSettled(app.buttons["exercises.filter.all"]), "The list did not settle")
-        XCTAssertLessThan(app.buttons["exercises.filter.all"].frame.minY, top, "The chips did not scroll with the list")
+        // A short drag on the list, held at its end: the chips go up with it and stay on the screen.
+        let all = app.buttons["exercises.filter.all"]
+        let top = all.frame.minY
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -100)), withVelocity: .slow, thenHoldForDuration: 0.5)
+        XCTAssertTrue(waitUntilSettled(all), "The list did not settle")
+        XCTAssertLessThan(all.frame.minY, top - 50, "The chips did not scroll with the list")
     }
 
     @MainActor
@@ -115,7 +118,8 @@ final class MusclesUITests: IronFlowUITestCase {
             chest.tap()
         }
         XCTAssertTrue(chest.isSelected, "Peito not chosen")
-        XCTAssertTrue(pickerCard("Supino Reto", in: app).waitForExistence(timeout: 10), "The chest exercises are not shown")
+        // The first of the chest, in view on every screen width.
+        XCTAssertTrue(pickerCard("Crucifixo", in: app).waitForExistence(timeout: 10), "The chest exercises are not shown")
         XCTAssertFalse(pickerCard("Rosca Direta", in: app).exists, "Exercises of other groups are shown")
         attachScreenshot(named: screenshotName("146-picker-muscles-chest", in: app), of: app)
     }
