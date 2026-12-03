@@ -226,12 +226,17 @@ final class ExerciseListUITests: IronFlowUITestCase {
             XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Keyboard still shown")
         }
 
-        // Costas superiores, after Dorsais, and Adutores, near the end of the row that scrolls sideways.
+        // Costas superiores, after Dorsais (in the same line or the next), and Adutores, near the end.
         let upperBack = groupChip("upperBack", in: app)
         tapChip(upperBack, in: app)
         XCTAssertTrue(waitForLabel(of: element("exercises.count", in: app), toBe: "8 exercícios"), "Costas superiores count")
         XCTAssertTrue(upperBack.isSelected, "Costas superiores is not selected")
-        XCTAssertLessThan(groupChip("back", in: app).frame.maxX, upperBack.frame.minX, "Dorsais is not before Costas superiores")
+        let back = groupChip("back", in: app).frame
+        let upper = upperBack.frame
+        XCTAssertTrue(
+            back.minY < upper.minY - 1 || (abs(back.minY - upper.minY) < 1 && back.maxX < upper.minX),
+            "Dorsais is not before Costas superiores: \(back), \(upper)"
+        )
         XCTAssertEqual(cards(in: app).element(boundBy: 0).label, "Remada, Costas superiores, mais comum com Halteres, Máquina, Máquina iso-lateral")
 
         let adductors = groupChip("adductors", in: app)
@@ -293,6 +298,13 @@ final class ExerciseListUITests: IronFlowUITestCase {
 
         let screen = app.windows.firstMatch.frame
         let first = cards(in: app).element(boundBy: 0)
+        // With the largest text, the groups, every one in view, take more than the screen: the list comes
+        // after them, and its cards are drawn once it is near.
+        var swipes = 0
+        while !first.waitForExistence(timeout: 2), swipes < 12 {
+            app.swipeUp()
+            swipes += 1
+        }
         XCTAssertTrue(first.waitForExistence(timeout: 10), "No card")
         let elements = [
             ("total", element("exercises.total", in: app)),

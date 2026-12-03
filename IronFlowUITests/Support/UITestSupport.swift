@@ -287,17 +287,41 @@ extension XCTestCase {
     }
 
     /// Closes a confirmation dialog without confirming it. Depending on the system layout the dialog has a
-    /// "Cancelar" button or is dismissed by tapping outside it.
+    /// "Cancelar" button or is dismissed by tapping outside it. A tap made while the dialog was still
+    /// coming in can be lost, so it is made once more when the dialog is still there after 5 s.
     @MainActor
     func cancelDialog(confirmLabel: String, in app: XCUIApplication) {
-        XCTAssertTrue(app.buttons[confirmLabel].waitForExistence(timeout: 10), "Confirmation '\(confirmLabel)' not shown")
-        let cancel = app.buttons["Cancelar"]
-        if cancel.exists {
-            cancel.tap()
-        } else {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+        let confirm = app.buttons[confirmLabel]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "Confirmation '\(confirmLabel)' not shown")
+        let close = {
+            let cancel = app.buttons["Cancelar"]
+            if cancel.exists {
+                cancel.tap()
+            } else {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+            }
         }
-        XCTAssertTrue(app.buttons[confirmLabel].waitForNonExistence(timeout: 10), "Confirmation not dismissed")
+        close()
+        if !confirm.waitForNonExistence(timeout: 5), confirm.exists {
+            XCTContext.runActivity(named: "Tap lost: closing the confirmation once more") { _ in
+                close()
+            }
+        }
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 10), "Confirmation not dismissed")
+    }
+
+    /// For a test that reads "today" from start to end: started less than `margin` before midnight on the
+    /// simulator, it waits for the day to turn, so the day does not change halfway through it.
+    @MainActor
+    func waitForTheDayToTurnIfMidnightIsNear(margin: TimeInterval = 300) {
+        let calendar = Calendar.current
+        let now = Date()
+        guard let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)),
+              midnight.timeIntervalSince(now) < margin else { return }
+        XCTContext.runActivity(named: "Waiting for midnight on the simulator, \(Int(midnight.timeIntervalSince(now))) s away") { _ in
+            let turned = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in Date() >= midnight }, object: nil)
+            XCTAssertEqual(XCTWaiter().wait(for: [turned], timeout: margin + 30), .completed, "The day did not turn")
+        }
     }
 
     /// Closes the keyboard's one-time introduction to typing by sliding over the letters ("Speed up your
