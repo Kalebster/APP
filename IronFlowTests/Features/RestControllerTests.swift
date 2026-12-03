@@ -288,6 +288,93 @@ struct RestControllerTests {
         #expect(read.restAlertOffered)
     }
 
+    // MARK: - Unchecking
+
+    @Test("Unchecking the set that started the rest ends it and cancels its notice; unchecking another set does not")
+    func uncheckingItsSetEndsIt() async {
+        let rest = await makeController()
+        let started = UUID()
+        rest.start(for: session, seconds: 90, nextSet: next, setID: started)
+
+        rest.stop(startedBy: UUID())
+        #expect(rest.timer.isRunning(for: session))
+        #expect(center.scheduled?.body == next)
+
+        rest.stop(startedBy: started)
+        #expect(!rest.timer.isRunning(for: session))
+        #expect(center.scheduled == nil)
+        #expect(store.data(forKey: RestController.storageKey) == nil)
+    }
+
+    @Test("On \"Pronto\", +15 starts a rest still of the set that started the one that ended")
+    func addOnReadyKeepsTheSet() async {
+        let rest = await makeController()
+        let started = UUID()
+        rest.start(for: session, seconds: 30, nextSet: next, setID: started)
+        clock.advance(by: 30)
+        rest.endIfOver(isActive: true)
+        #expect(rest.lastEnd?.setID == started)
+
+        rest.add(15, for: session)
+        #expect(rest.timer.setID == started)
+        rest.stop(startedBy: started)
+        #expect(!rest.timer.isRunning(for: session))
+        #expect(center.scheduled == nil)
+    }
+
+    @Test("A rest kept by an earlier version, without its set, goes on and is not ended by unchecking a set")
+    func oldRestWithoutSet() async {
+        let json = """
+        {"timer":{"endsAt":\(clock.current.addingTimeInterval(50).timeIntervalSinceReferenceDate),"length":90,"sessionID":"\(session.uuidString)"},"nextSet":"\(next)"}
+        """
+        store.set(Data(json.utf8), forKey: RestController.storageKey)
+        let rest = await makeController()
+        #expect(rest.timer.isRunning(for: session))
+        #expect(rest.timer.remaining(at: clock.current) == 50)
+        #expect(rest.nextSet == next)
+
+        rest.stop(startedBy: UUID())
+        #expect(rest.timer.isRunning(for: session))
+    }
+
+    @Test("After Substituir exercício moved the exercises, the rest still follows its set, not a position")
+    func uncheckingAfterASwap() async throws {
+        let harness = try ServiceTestHarness()
+        let bench = try harness.insertSystemExercise(name: "Supino Reto (Barra)", muscleGroup: .chest, libraryKey: "bench-press")
+        let incline = try harness.insertSystemExercise(name: "Supino Inclinado (Halter)", muscleGroup: .chest, libraryKey: "incline-dumbbell")
+        let dumbbell = try harness.insertSystemExercise(name: "Supino Reto (Halter)", muscleGroup: .chest, libraryKey: "bench-dumbbell")
+        let workout = try harness.makeWorkout(name: "Push", items: [
+            (bench, [.reps(8, 10, kg: 60), .reps(8, 10, kg: 60)]),
+            (incline, [.reps(8, 12, kg: 22), .reps(8, 12, kg: 22)]),
+        ])
+        let sessions = harness.sessions
+        let session = try sessions.startSession(from: workout)
+        let rest = await makeController()
+
+        // The first set of Supino Inclinado, then the first of Supino Reto, which starts the rest.
+        let inclineSet = session.orderedExercises[1].orderedSetLogs[0]
+        try sessions.completeSet(inclineSet, weightKg: 22, reps: 10)
+        let benchSet = session.orderedExercises[0].orderedSetLogs[0]
+        try sessions.completeSet(benchSet, weightKg: 60, reps: 10)
+        rest.start(for: session.id, seconds: 90, nextSet: next, setID: benchSet.id)
+
+        // Supino Reto is replaced with a set done: the new exercise comes second and Supino Inclinado third.
+        try sessions.replaceExercise(session.orderedExercises[0], with: dumbbell)
+        #expect(session.orderedExercises.map(\.exerciseNameSnapshot) == ["Supino Reto (Barra)", "Supino Reto (Halter)", "Supino Inclinado (Halter)"])
+
+        // Unchecking the set now in another place, and of another exercise, leaves the rest.
+        try sessions.uncompleteSet(inclineSet)
+        rest.stop(startedBy: inclineSet.id)
+        #expect(rest.timer.isRunning(for: session.id))
+
+        // Unchecking the set that started it, still with Supino Reto (Barra), ends it.
+        #expect(benchSet.sessionExercise?.exerciseNameSnapshot == "Supino Reto (Barra)")
+        try sessions.uncompleteSet(benchSet)
+        rest.stop(startedBy: benchSet.id)
+        #expect(!rest.timer.isRunning(for: session.id))
+        #expect(center.scheduled == nil)
+    }
+
     // MARK: - Texts
 
     @Test("The next set is the first not done, in the session's order")

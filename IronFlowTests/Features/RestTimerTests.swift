@@ -82,6 +82,35 @@ struct RestTimerTests {
         #expect(read == timer)
     }
 
+    @Test("The rest keeps the set that started it: another set checked replaces it, ±15 keeps it, Pular clears it")
+    func keepsItsSet() throws {
+        let first = UUID()
+        let second = UUID()
+        var timer = RestTimer()
+        timer.start(for: session, duration: 90, at: start, setID: first)
+        #expect(timer.setID == first)
+        timer.add(15, at: start.addingTimeInterval(10))
+        timer.add(-15, at: start.addingTimeInterval(20))
+        #expect(timer.setID == first)
+        timer.start(for: session, duration: 90, at: start.addingTimeInterval(30), setID: second)
+        #expect(timer.setID == second)
+        let read = try JSONDecoder().decode(RestTimer.self, from: JSONEncoder().encode(timer))
+        #expect(read.setID == second)
+        timer.stop()
+        #expect(timer.setID == nil)
+    }
+
+    @Test("A rest kept before the set was recorded with it is read, without a set")
+    func readsAnOldRest() throws {
+        let json = """
+        {"endsAt":\(start.addingTimeInterval(90).timeIntervalSinceReferenceDate),"length":90,"sessionID":"\(session.uuidString)"}
+        """
+        let timer = try JSONDecoder().decode(RestTimer.self, from: Data(json.utf8))
+        #expect(timer.isRunning(for: session))
+        #expect(timer.remaining(at: start) == 90)
+        #expect(timer.setID == nil)
+    }
+
     @Test("The time left is shown rounded up to the second")
     func text() {
         #expect(SessionFormatting.restText(90) == "1:30")

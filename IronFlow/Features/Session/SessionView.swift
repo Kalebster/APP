@@ -485,13 +485,13 @@ struct SessionView: View {
         )
     }
 
-    /// Starts the rest of the exercise of the set just checked, unless it is "Sem timer" or every set of
-    /// the session is done, which end a rest already running. The first rest offers the notice.
-    private func startRest(after performed: SessionExercise) {
+    /// Starts the rest of the exercise of the set `setID` just checked, unless it is "Sem timer" or every
+    /// set of the session is done, which end a rest already running. The first rest offers the notice.
+    private func startRest(after performed: SessionExercise, setID: UUID) {
         readyRest = nil
         let exercises = session.orderedExercises
         let nextSet = Self.nextSetText(exercises: exercises, sets: exercises.map(\.orderedSetLogs))
-        rest.start(for: session.id, seconds: performed.restSeconds, nextSet: nextSet)
+        rest.start(for: session.id, seconds: performed.restSeconds, nextSet: nextSet, setID: setID)
         if rest.timer.isRunning(for: session.id), rest.shouldOfferAlert {
             rest.markOfferShown()
             isOfferingAlert = true
@@ -551,6 +551,11 @@ struct SessionView: View {
                 try service.uncompleteSet(log)
                 // Once finished again, the exercise closes again.
                 openedFinished.remove(performed.id)
+                // The rest this set started ends (its bar and its notice); another set's goes on.
+                rest.stop(startedBy: log.id)
+                if readyRest?.setID == log.id {
+                    readyRest = nil
+                }
                 return
             }
             let draft = drafts[log.id] ?? SessionFormatting.draft(weightKg: log.weightKg, reps: log.reps)
@@ -564,7 +569,7 @@ struct SessionView: View {
             if focusedField?.logID == log.id {
                 focusedField = nil
             }
-            startRest(after: performed)
+            startRest(after: performed, setID: log.id)
             if session.exercises.allSatisfy({ $0.setLogs.allSatisfy(\.isCompleted) }) {
                 toast = ToastMessage(String(localized: "Todas as séries feitas. Toque em Concluir."))
             }

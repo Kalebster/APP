@@ -121,7 +121,6 @@ struct RootView: View {
                 self.openedSession = nil
             }
             rest.stopUnless(inProgress: activeIDs)
-            updateIdleTimer()
         }
         // The end of the rest, wherever the app is: one wait until the end time, made again when it
         // changes. Nothing runs without a rest.
@@ -138,7 +137,6 @@ struct RootView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             // On screen, even inactive (Control Center, the iPhone's question): the end is shown there.
             rest.isOnScreen = phase != .background
-            updateIdleTimer()
             if phase == .active {
                 // A rest that ended while the app was away just goes; the permission may have changed in
                 // the iPhone's Settings.
@@ -146,8 +144,9 @@ struct RootView: View {
                 Task { await rest.refreshAuthorization() }
             }
         }
-        .onChange(of: rest.settings.keepScreenOn) {
-            updateIdleTimer()
+        // "Manter a tela ligada".
+        .background {
+            ScreenAwakeHost(session: currentSession, isWanted: rest.settings.keepScreenOn, isOnScreen: scenePhase == .active)
         }
         .task {
             // The rest kept from before the app was closed: gone if its session is no longer in progress,
@@ -155,7 +154,6 @@ struct RootView: View {
             rest.stopUnless(inProgress: activeSessions.map(\.id))
             rest.endIfOver(isActive: false)
             await rest.refreshAuthorization()
-            updateIdleTimer()
         }
         .alert("Você já tem um treino em andamento.", isPresented: $isSessionInProgress) {
             Button("Continuar treino atual") {
@@ -168,12 +166,6 @@ struct RootView: View {
         .toast($feedback.toast)
         .errorAlert($feedback.errorMessage)
         .environment(feedback)
-    }
-
-    /// "Manter a tela ligada": the screen does not dim while a session is in progress and the app is on
-    /// screen; otherwise it goes back to normal.
-    private func updateIdleTimer() {
-        UIApplication.shared.isIdleTimerDisabled = rest.settings.keepScreenOn && !activeSessions.isEmpty && scenePhase == .active
     }
 
     /// Waits until the rest's end and ends it, shown and felt when the app is on screen. Should the
@@ -269,6 +261,50 @@ private struct ActiveSessionBarHost: View {
                 onOpen: onOpen
             )
         }
+    }
+}
+
+/// "Manter a tela ligada": the screen does not dim while a session is in progress and the app is on
+/// screen, until `ScreenAwake.limit` has passed without a set marked; then, or otherwise, it goes back to
+/// normal. One wait until that moment, made again when a set is marked. A view of its own, so a set
+/// marked draws only it again, never the tabs; a session just discarded is never read.
+private struct ScreenAwakeHost: View {
+    let session: Session?
+    let isWanted: Bool
+    let isOnScreen: Bool
+
+    private struct Condition: Equatable {
+        let until: Date?
+        let isWanted: Bool
+        let isOnScreen: Bool
+    }
+
+    var body: some View {
+        let until = session.flatMap { session -> Date? in
+            guard !session.isDeleted, session.modelContext != nil else { return nil }
+            return ScreenAwake.keepsOnUntil(lastCompletion: SessionService.lastCompletionTime(of: session), startedAt: session.startedAt)
+        }
+        Color.clear
+            .accessibilityHidden(true)
+            .task(id: Condition(until: until, isWanted: isWanted, isOnScreen: isOnScreen)) {
+                await keepOn(until: until)
+            }
+    }
+
+    /// Keeps the screen on until `until`, then lets it dim. Should the wait end a moment early (a clock
+    /// change), it waits the rest of the way; a new condition cancels it.
+    private func keepOn(until: Date?) async {
+        let isOn = ScreenAwake.isOn(isWanted: isWanted, isOnScreen: isOnScreen, until: until, now: .now)
+        UIApplication.shared.isIdleTimerDisabled = isOn
+        guard isOn, let until else { return }
+        while Date.now < until {
+            do {
+                try await Task.sleep(for: .seconds(until.timeIntervalSinceNow))
+            } catch {
+                return
+            }
+        }
+        UIApplication.shared.isIdleTimerDisabled = false
     }
 }
 
