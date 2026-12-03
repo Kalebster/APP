@@ -926,6 +926,26 @@ body.has-mini #s-exd { padding-bottom: 184px; }
 .js-pk.is-swap .pk-bar { display: none; }
 .pk-swap { font-size: 13px; line-height: 18px; color: var(--muted); text-align: center; margin: 0 0 10px; }
 .ios-item small { display: block; font-size: 13px; line-height: 18px; color: #8C8C92; }
+
+/* Músculos à mostra (27/11, ideia 5 do dono, respostas 1A, 2A e 3A): na aba Exercícios e no seletor de exercícios, os grupos
+   musculares quebram em várias linhas, todos à mostra, sem arrastar; o equipamento continua numa linha que arrasta.
+   Toque de 44 pt: botão de 32 pt + 12 pt entre as linhas (6 pt de cada lado). No app: o mesmo layout que quebra linha
+   dos botões do formulário do exercício próprio. Fica fora do "Só o app" até a etapa ser construída. */
+#s-ex .chips.js-groups, .pk-chips.js-pk-groups { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; gap: 12px 6px; }
+#s-ex .js-groups .chip, .js-pk-groups .pk-chip { position: relative; }
+#s-ex .js-groups .chip::after, .js-pk-groups .pk-chip::after { content: ''; position: absolute; inset: -6px 0; }
+
+/* Gêmeo do app depois do merge da Lista base (PR #42, 28/11; DESIGN.md "Folhas"): no iOS 26, a folha que não ocupa a tela
+   toda flutua com uma margem em volta e o sistema desenha o conteúdo dela a 96 %. A moldura continua com a mesma largura. */
+body.vn-sheet-glass .sheet { zoom: .96; width: calc(100% / .96); max-width: calc(430px / .96); }
+
+/* Estado vazio de "Meus treinos" (gêmeo do EmptyWorkoutsCard do app) */
+.js-wgrid .wk-empty { grid-column: 1 / -1; padding: 16px 12px 12px; border-radius: 17px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.wk-empty .wke-tile { width: 36px; height: 36px; border-radius: 10px; background: var(--chip); display: flex; align-items: center; justify-content: center; }
+.wk-empty b { font-size: 14px; font-weight: 700; }
+.wk-empty > span:not(.wke-tile) { font-size: 12px; color: var(--muted); }
+.wk-empty button { position: relative; height: 34px; padding: 0 14px; border-radius: 999px; outline: 1px solid var(--accent-soft); outline-offset: -1px; color: var(--accent-soft); font-size: 13px; font-weight: 700; }
+.wk-empty button::after { content: ''; position: absolute; inset: -5px 0; }
 /* Cardio (ideia 3, 26/11) */
 .js-cd-recent { display: contents; }
 #s-cardio { gap: 18px; padding-block: 12px 150px; }
@@ -1825,7 +1845,7 @@ body.has-mini #s-exd { padding-bottom: 184px; }
   }
   function iosOpen(html, src, cls, label, role) {
     closeIos(true);
-    var wrap = document.createElement('div'); wrap.className = 'ios-wrap' + (src ? '' : ' dim');
+    var wrap = document.createElement('div'); wrap.className = 'ios-wrap' + (src || cls === 'ios-pop' ? '' : ' dim');
     wrap.innerHTML = '<div class="' + cls + '" role="' + role + '" aria-label="' + esc(label) + '">' + html + '</div>';
     document.body.appendChild(wrap);
     wrap.addEventListener('click', function (ev) { if (ev.target === wrap) closeIos(); });
@@ -1845,6 +1865,8 @@ body.has-mini #s-exd { padding-bottom: 184px; }
         if (below) a.style.top = '-12px'; else { a.style.bottom = '-12px'; a.style.transform = 'scaleY(-1)'; }
         box.appendChild(a);
       }
+    } else if (cls === 'ios-pop') {
+      x = Math.round((L + R) / 2 - w / 2); y = Math.round((innerHeight - h) / 2);
     } else {
       x = L; box.style.width = (R - L) + 'px'; box.style.maxWidth = 'none';
       y = innerHeight - 12 - box.offsetHeight;
@@ -1857,7 +1879,7 @@ body.has-mini #s-exd { padding-bottom: 184px; }
   /* src = o botão de onde a confirmação sai; sem src, ela aparece no pé da tela com o botão de cancelar */
   function iosConfirm(src, title, text, act, label, extra, cancel) {
     iosOpen('<b>' + esc(title) + '</b><p>' + esc(text) + '</p><button type="button" class="ios-btn" data-act="' + act + '"' + (extra || '') + '>' + label + '</button>' +
-      (src || cancel === false ? '' : '<button type="button" class="ios-btn" data-act="ios-cancel">' + (cancel || 'Cancelar') + '</button>'), src, 'ios-pop', title, 'alertdialog');
+      (src || act !== 'cd-end' ? '' : '<button type="button" class="ios-btn" data-act="ios-cancel">' + (cancel || 'Cancelar') + '</button>'), src, 'ios-pop', title, 'alertdialog');
   }
   function typeSheet(scope, i, j) {
     var list = scope === 'e' ? EW().ex : S.ex, sets = list[i].sets, cur = sets[j].t, n = j + 1, attrs = ' data-scope="' + scope + '" data-ex="' + i + '" data-set="' + j + '"';
@@ -2380,7 +2402,7 @@ body.has-mini #s-exd { padding-bottom: 184px; }
   }
   function checkSet(i, j) {
     var e = S.ex[i], s = e.sets[j];
-    if (s.done) { s.done = false; renderSession(); return; }
+    if (s.done) { s.done = false; if (rest && rest.set === s) rest = null; renderSession(); paintRest(); return; }
     var kIn = $('#kg-' + i + '-' + j), rIn = $('#reps-' + i + '-' + j);
     var reps = s.reps || rIn.placeholder;
     if (!reps) { toast('Informe as repetições.'); rIn.focus(); return; }
@@ -2389,7 +2411,7 @@ body.has-mini #s-exd { padding-bottom: 184px; }
     var kgBad = loadProblem(s.kg); if (kgBad) { toast(kgBad); kIn.focus(); return; }
     s.reps = String(reps); s.kg = s.kg || kIn.placeholder || '0'; s.done = true;
     var rs = restOf(e), last = !S.ex.some(function (x) { return x.sets.some(function (y) { return !y.done; }); });
-    rest = rs && !last ? { end: Date.now() + rs * 1000, total: rs } : null;
+    rest = rs && !last ? { end: Date.now() + rs * 1000, total: rs, set: s } : null;
     renderSession(); paintRest();
     if (rest && PERM === 'unasked' && !SOFT_ASKED) setTimeout(notifAsk, 350);
     if (curIndex() < 0) toast('Todas as séries feitas. Toque em Concluir.');
@@ -3310,7 +3332,9 @@ body.has-mini #s-exd { padding-bottom: 184px; }
     var nm = readName(); if (!nm) return;
     var id = 'w' + (++newCount), n = AW.list.length;
     WORKOUTS[id] = { name: nm, ex: [] }; WORDER.push(id); awPush(WORKOUTS[id], AW.list);
-    awDone(); openEditor(id);
+    /* Gêmeo do app (PR #42, resposta 1A): pelo "Ver exercício" do treino em andamento, cria o treino e só avisa, sem sair dele */
+    var fromSession = current === 'exd' && EXD.from === 'session' && S;
+    awDone(); if (!fromSession) openEditor(id);
     toast('Treino criado com ' + (n === 1 ? '1 exercício' : n + ' exercícios'));
   }
   /* o seletor aberto por "Montar treino": nada está "no treino" ainda, e o botão é "Continuar" */
@@ -3367,7 +3391,7 @@ body.has-mini #s-exd { padding-bottom: 184px; }
   var closePickerOne = closePicker;
   closePicker = function () { closePickerOne(); pkEl.classList.remove('is-swap'); var cap = $('.js-pk-swap'); if (cap) cap.remove(); };
   /* o item do ⋯: no treino em andamento, com série já marcada, avisa que vale para as séries que faltam */
-  function swapItem(target, i) { if (PROTO_APP) return ''; /* "Só o app": etapa futura */
+  function swapItem(target, i) {
     var done = target === 'session' && S.ex[i].sets.some(function (x) { return x.done; });
     return iosItem('swap-open', 'swap', done ? 'Substituir exercício<small>Nas séries que faltam</small>' : 'Substituir exercício', ' data-t="' + target + '" data-ex="' + i + '"' + (done ? ' aria-label="Substituir exercício, nas séries que faltam"' : ''));
   }
@@ -3377,6 +3401,26 @@ body.has-mini #s-exd { padding-bottom: 184px; }
   ownRefresh = function () { buildBases(); ownRefreshOne(); };
   buildBases();
 
+
+  /* Gêmeo do app: estados vazios (03/12). Sem treinos, "Meus treinos" mostra o cartão do app (EmptyWorkoutsCard:
+     "Nenhum treino ainda", "Seus treinos aparecerão aqui." e "Criar treino"); sem treinos concluídos, "Treinos recentes"
+     some, como no app. No Histórico (desenho de etapa futura), sem recordes a seção some e a lista diz que está vazia. */
+  var renderWorkoutsEmpty = renderWorkouts;
+  renderWorkouts = function () {
+    renderWorkoutsEmpty();
+    if (WORDER.length) return;
+    var ic = document.querySelector('.tabs [data-to="treinos"] svg'), svg = ic ? ic.outerHTML.replace(/width="\d+"/, 'width="17"').replace(/height="\d+"/, 'height="17"') : '';
+    $('.js-wgrid').innerHTML = '<div class="card wk-empty"><span class="wke-tile" aria-hidden="true">' + svg + '</span><b>Nenhum treino ainda</b><span>Seus treinos aparecerão aqui.</span><button type="button" data-act="create">Criar treino</button></div>';
+  };
+  var renderRecentEmpty = renderRecent;
+  renderRecent = function () { renderRecentEmpty(); var sec = $('.js-recent').closest('.sec'); if (sec) sec.hidden = !RECENT.length; };
+  var renderHistEmpty = renderHist;
+  renderHist = function () {
+    renderHistEmpty();
+    var rec = $('.js-h-rec').closest('.sec'); if (rec) rec.hidden = !H_REC.length;
+    if (!H_S.length) $('.js-h-list').innerHTML = '<h2>TREINOS</h2><div class="card h-empty"><b style="display:block;color:var(--fg);font-size:14px;margin-bottom:4px">Nenhum treino realizado</b>Seus treinos concluídos aparecerão aqui.</div>';
+  };
+  renderWorkouts(); renderRecent();
   /* ---------- Cardio (ideia 3 do dono, 26/11) ---------- */
   /* Na aba Treinos, "Cardio": corrida, caminhada, bicicleta, elíptico e natação. Corrida, caminhada e bicicleta na rua
      usam o GPS (distância, pace e percurso); esteira, ergométrica e elíptico só cronometram e a distância entra no fim;
@@ -3436,13 +3480,13 @@ body.has-mini #s-exd { padding-bottom: 184px; }
      para o lado ou tocar no seletor troca. Na página Cardio, as atividades em cartões, como os treinos, com ▶. */
   var CD_LAST = {}, TR_PAGE = 0, FOOT0 = '';
   /* "Só o app" (para as referências do CI): esconde os desenhos de etapas futuras que mudam telas que o app já tem,
-     para as referências continuarem medindo o app de hoje. Hoje: o seletor Musculação | Cardio da aba Treinos (M9 — Cardio)
-     e o "Substituir exercício" dos menus ⋯ (Ajustar o treino na hora). O workflow "Referências do protótipo" toca no botão
+     para as referências continuarem medindo o app de hoje. Hoje: o seletor Musculação | Cardio da aba Treinos (M9 — Cardio).
+     O "Substituir exercício" e os músculos à mostra saíram desta lista na etapa "Ajustar o treino na hora" (03/12). O workflow "Referências do protótipo" toca no botão
      escondido [data-act="proto-app"] antes das referências; a cada etapa construída, o que ela faz sai desta lista. */
   var PROTO_APP = false;
   function protoApp() {
     if (PROTO_APP) return;
-    trPage(0); PROTO_APP = true;
+    trPage(0); PROTO_APP = true; document.body.classList.add('proto-app');
     var sec = SCREENS.treinos, pages = $$('.tr-page', sec), p1 = pages[0];
     $$('.tr-seg, .js-cd-count', sec).forEach(function (e) { e.remove(); });
     if (pages[1]) pages[1].remove();
