@@ -31,6 +31,19 @@ struct ReplaceExerciseTests {
         harness.clock.advance(by: 60)
     }
 
+    /// The exercises of the workout's or the session's items, in order.
+    private func ids(_ items: [WorkoutExercise]) -> [UUID?] {
+        items.map { $0.exercise?.id }
+    }
+
+    private func ids(_ items: [SessionExercise]) -> [UUID?] {
+        items.map { $0.exercise?.id }
+    }
+
+    private func ids(_ exercises: Exercise...) -> [UUID?] {
+        exercises.map(\.id)
+    }
+
     // MARK: - Editor
 
     @Test("In the editor, the new exercise takes the same position with the same planned sets and rest")
@@ -41,7 +54,7 @@ struct ReplaceExerciseTests {
         try harness.workouts.replaceExercise(of: item, with: dumbbellBench)
 
         let items = workout.orderedExercises
-        #expect(items.map { $0.exercise?.id } == [dumbbellBench.id, incline.id, curl.id])
+        #expect(ids(items) == ids(dumbbellBench, incline, curl))
         #expect(items.map(\.sortIndex) == [0, 1, 2])
         #expect(items[0].id == item.id)
         let sets = items[0].orderedPlannedSets
@@ -76,7 +89,7 @@ struct ReplaceExerciseTests {
         try harness.workouts.replaceExercise(of: item, with: dumbbellBench)
 
         #expect(throws: WorkoutError.exerciseAlreadyInWorkout) { try harness.workouts.replaceExercise(of: item, with: dumbbellBench) }
-        #expect(workout.orderedExercises.map { $0.exercise?.id } == [dumbbellBench.id, incline.id, curl.id])
+        #expect(ids(workout.orderedExercises) == ids(dumbbellBench, incline, curl))
     }
 
     @Test("In the editor, the history of sessions already done keeps its exercise")
@@ -87,7 +100,7 @@ struct ReplaceExerciseTests {
 
         try harness.workouts.replaceExercise(of: workout.orderedExercises[0], with: dumbbellBench)
 
-        #expect(session.orderedExercises.map { $0.exercise?.id } == [bench.id])
+        #expect(ids(session.orderedExercises) == ids(bench))
         #expect(session.orderedExercises[0].exerciseNameSnapshot == "Supino Reto (Barra)")
         #expect(try ExerciseHistoryLoader(context: harness.context).history(of: bench).entries.count == 1)
     }
@@ -98,7 +111,7 @@ struct ReplaceExerciseTests {
 
         try harness.workouts.replaceExercise(of: workout.orderedExercises[0], with: created)
 
-        #expect(workout.orderedExercises.map { $0.exercise?.id } == [created.id, incline.id, curl.id])
+        #expect(ids(workout.orderedExercises) == ids(created, incline, curl))
     }
 
     // MARK: - Session without sets done
@@ -116,7 +129,7 @@ struct ReplaceExerciseTests {
         #expect(replacement.keepsDoneSets == false)
         #expect(replacement.performed.id == performed.id)
         let exercises = session.orderedExercises
-        #expect(exercises.map { $0.exercise?.id } == [dumbbellBench.id, incline.id, curl.id])
+        #expect(ids(exercises) == ids(dumbbellBench, incline, curl))
         #expect(exercises.map(\.sortIndex) == [0, 1, 2])
         #expect(exercises[0].exerciseNameSnapshot == "Supino Reto (Halteres)")
         #expect(exercises[0].muscleGroupSnapshot == .chest)
@@ -126,7 +139,8 @@ struct ReplaceExerciseTests {
         #expect(logs.map(\.setType) == [.warmup, .working, .working])
         #expect(logs.map(\.targetRepsMin) == [8, 8, 6])
         #expect(logs.map(\.targetRepsMax) == [10, 10, 8])
-        #expect(logs.allSatisfy { $0.weightKg == nil && $0.reps == nil && $0.targetWeightKg == nil && !$0.isCompleted })
+        let allEmpty = logs.allSatisfy { $0.weightKg == nil && $0.reps == nil && $0.targetWeightKg == nil && !$0.isCompleted }
+        #expect(allEmpty)
         #expect(session.updatedAt == harness.clock.current)
         #expect(harness.context.hasChanges == false)
     }
@@ -140,7 +154,7 @@ struct ReplaceExerciseTests {
         try harness.sessions.replaceExercise(session.orderedExercises[0], with: curlReplacement())
 
         let items = workout.orderedExercises
-        #expect(items.map { $0.exercise?.id } == [bench.id, incline.id, curl.id])
+        #expect(ids(items) == ids(bench, incline, curl))
         #expect(items[0].orderedPlannedSets.map(\.weightKg) == [60, 60, 70])
         #expect(items[0].orderedPlannedSets.map(\.setType) == [.warmup, .working, .working])
         #expect(items[0].restSeconds == 120)
@@ -175,7 +189,7 @@ struct ReplaceExerciseTests {
 
         #expect(throws: WorkoutError.exerciseAlreadyInWorkout) { try harness.sessions.replaceExercise(session.orderedExercises[0], with: dumbbellBench) }
         #expect(throws: WorkoutError.exerciseAlreadyInWorkout) { try harness.sessions.replaceExercise(replacement.performed, with: dumbbellBench) }
-        #expect(session.orderedExercises.map { $0.exercise?.id } == [bench.id, dumbbellBench.id, incline.id, curl.id])
+        #expect(ids(session.orderedExercises) == ids(bench, dumbbellBench, incline, curl))
         #expect(try storeCounts(in: harness.context) == counts)
     }
 
@@ -186,7 +200,7 @@ struct ReplaceExerciseTests {
 
         try harness.sessions.replaceExercise(session.orderedExercises[0], with: created)
 
-        #expect(session.orderedExercises.map { $0.exercise?.id } == [created.id, incline.id, curl.id])
+        #expect(ids(session.orderedExercises) == ids(created, incline, curl))
         #expect(session.orderedExercises[0].exerciseNameSnapshot == "Supino na Máquina Nova")
     }
 
@@ -207,7 +221,7 @@ struct ReplaceExerciseTests {
 
         #expect(replacement.keepsDoneSets)
         let exercises = session.orderedExercises
-        #expect(exercises.map { $0.exercise?.id } == [bench.id, dumbbellBench.id, incline.id, curl.id])
+        #expect(ids(exercises) == ids(bench, dumbbellBench, incline, curl))
         #expect(exercises.map(\.sortIndex) == [0, 1, 2, 3])
         #expect(exercises[1].id == replacement.performed.id)
 
@@ -216,7 +230,8 @@ struct ReplaceExerciseTests {
         #expect(old.orderedSetLogs.map(\.id) == [logs[0].id, logs[2].id])
         #expect(old.orderedSetLogs.map(\.sortIndex) == [0, 1])
         #expect(old.orderedSetLogs.map(\.weightKg) == [40, 70])
-        #expect(old.orderedSetLogs.allSatisfy(\.isCompleted))
+        let oldAllDone = old.orderedSetLogs.allSatisfy { $0.isCompleted }
+        #expect(oldAllDone)
 
         let new = exercises[1]
         #expect(new.exerciseNameSnapshot == "Supino Reto (Halteres)")
@@ -225,7 +240,8 @@ struct ReplaceExerciseTests {
         #expect(new.orderedSetLogs.map(\.sortIndex) == [0])
         #expect(new.orderedSetLogs.map(\.setType) == [.working])
         #expect(new.orderedSetLogs.map(\.targetRepsMin) == [8])
-        #expect(new.orderedSetLogs.allSatisfy { $0.weightKg == nil && $0.reps == nil && $0.targetWeightKg == nil && !$0.isCompleted })
+        let newAllEmpty = new.orderedSetLogs.allSatisfy { $0.weightKg == nil && $0.reps == nil && $0.targetWeightKg == nil && !$0.isCompleted }
+        #expect(newAllEmpty)
         #expect(harness.context.hasChanges == false)
     }
 
@@ -238,7 +254,7 @@ struct ReplaceExerciseTests {
         let replacement = try harness.sessions.replaceExercise(performed, with: dumbbellBench)
 
         #expect(replacement.keepsDoneSets)
-        #expect(session.orderedExercises.map { $0.exercise?.id } == [bench.id, incline.id, dumbbellBench.id, curl.id])
+        #expect(ids(session.orderedExercises) == ids(bench, incline, dumbbellBench, curl))
         #expect(replacement.performed.orderedSetLogs.count == 1)
         #expect(replacement.performed.orderedSetLogs[0].setType == .working)
         #expect(replacement.performed.orderedSetLogs[0].isCompleted == false)
@@ -256,7 +272,7 @@ struct ReplaceExerciseTests {
         try harness.sessions.finishSession(session)
 
         // The sets not done of the others are not saved; the two exercises stay, in order.
-        #expect(session.orderedExercises.map { $0.exercise?.id } == [bench.id, dumbbellBench.id])
+        #expect(ids(session.orderedExercises) == ids(bench, dumbbellBench))
         #expect(session.orderedExercises.map { $0.orderedSetLogs.count } == [1, 2])
 
         let loader = ExerciseHistoryLoader(context: harness.context)
