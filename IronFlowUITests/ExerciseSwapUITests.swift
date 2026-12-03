@@ -176,16 +176,22 @@ final class ExerciseSwapUITests: IronFlowUITestCase {
         save.tap()
         XCTAssertTrue(waitForToast("Supino Especial entrou nas séries que faltam", in: app), "No … entrou nas séries que faltam")
         XCTAssertTrue(app.textFields["picker.search"].waitForNonExistence(timeout: 10), "The picker did not close")
-        XCTAssertEqual(exerciseMenus("session.exercise.menu", first: 3, in: app), [
-            "Opções de Supino Reto (Halter)", "Opções de Supino Inclinado (Halter)", "Opções de Supino Especial",
-        ])
+        // The old exercise keeps its set done, alone: finished, it closes into its row (1/1), as in the
+        // prototype, and the new one comes right after it with the 2 sets left.
+        XCTAssertEqual(exerciseMenus("session.exercise.menu", first: 2, in: app), ["Opções de Supino Reto (Halter)", "Opções de Supino Especial"])
+        let oldRow = app.buttons
+            .matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "session.exercise.done", "Supino Inclinado (Halter), concluído"))
+            .firstMatch
+        XCTAssertTrue(oldRow.waitForExistence(timeout: 10), "The set done left the old exercise")
+        let menus = app.buttons.matching(identifier: "session.exercise.menu")
+        XCTAssertLessThan(menus.element(boundBy: 0).frame.minY, oldRow.frame.minY, "The old exercise is not after Supino Reto (Halter)")
+        XCTAssertLessThan(oldRow.frame.maxY, menus.element(boundBy: 1).frame.minY, "Supino Especial is not right after the old exercise")
         XCTAssertTrue(waitForProgress("1 de 12 séries", in: app), "Progress: \(element("session.progress", in: app).label)")
-        XCTAssertTrue(checks(in: app).element(boundBy: 3).isSelected, "The set done left the old exercise")
         attachScreenshot(named: "142-swap-session-split", of: app)
 
-        // A set of the new exercise, then Concluir: the history keeps both.
-        checks(in: app).element(boundBy: 4).tap()
-        XCTAssertTrue(checks(in: app).element(boundBy: 4).isSelected, "Set of Supino Especial not checked")
+        // A set of the new exercise (its first, after the 3 of Supino Reto), then Concluir: the history keeps both.
+        checks(in: app).element(boundBy: 3).tap()
+        XCTAssertTrue(checks(in: app).element(boundBy: 3).isSelected, "Set of Supino Especial not checked")
         saveSessionFromTheFinishSheet(in: app)
         openTab("Histórico", in: app)
         let card = app.descendants(matching: .any).matching(identifier: "history.session").element(boundBy: 0)
