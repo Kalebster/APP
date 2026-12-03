@@ -23,6 +23,8 @@ struct SessionExerciseCard: View {
     let onRemoveExercise: @MainActor () -> Void
     /// "Ver exercício": opens the exercise screen; offered while the exercise exists.
     let onShowExercise: @MainActor () -> Void
+    /// "Substituir exercício": opens the picker to replace it; not offered once every set is done.
+    let onSwap: @MainActor () -> Void
     let onOpenOrClose: @MainActor () -> Void
 
     @ScaledMetric(relativeTo: .body) private var menuSide: CGFloat = 26
@@ -117,6 +119,9 @@ struct SessionExerciseCard: View {
                 if performed.exercise != nil {
                     Button("Ver exercício", systemImage: "info.circle", action: onShowExercise)
                 }
+                if !isFinished {
+                    swapButton
+                }
                 Button("Remover do treino", systemImage: "trash", role: .destructive, action: onRemoveExercise)
             } label: {
                 roundIcon(.more, size: 16, color: Theme.Colors.secondaryText)
@@ -127,6 +132,20 @@ struct SessionExerciseCard: View {
         }
         .padding(.top, 10)
         .padding(.leading, SetRowMetrics.innerPadding)
+    }
+
+    /// "Substituir exercício"; with a set done, "Nas séries que faltam" under it, as those are the sets the
+    /// new exercise takes.
+    @ViewBuilder
+    private var swapButton: some View {
+        if sets.contains(where: \.isCompleted) {
+            Button(action: onSwap) {
+                Label("Substituir exercício", systemImage: ExerciseSwap.menuSymbol)
+                Text("Nas séries que faltam")
+            }
+        } else {
+            Button("Substituir exercício", systemImage: ExerciseSwap.menuSymbol, action: onSwap)
+        }
     }
 
     /// An icon in a 26-point area that answers on 44 points.

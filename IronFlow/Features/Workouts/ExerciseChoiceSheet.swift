@@ -5,11 +5,18 @@ import SwiftUI
 /// dd/mm" or "Nunca feito" and the kind of machine), "Também escolhido: …" with the others of the base
 /// already chosen, and "Escolher" (it closes), "Desmarcar" (it stays open) or "Já está no treino" (off),
 /// with "Fechar". Every combination has its own history, evolution and records.
+///
+/// In "Substituir exercício" (`swap`), the button is "Substituir" (it replaces and closes), "É o exercício
+/// atual" for the exercise being replaced or "Já está no treino", both off.
 struct ExerciseChoiceSheet: View {
     let base: ExerciseBase
     let records: LibraryRecords
     let lastDone: ExerciseLastDone
     @Binding var selection: ExerciseSelection
+    /// "Substituir exercício": the exercise being replaced; `nil` to choose.
+    let swap: ExerciseSwap?
+    /// "Substituir": the combination chosen, by id; the sheet closes.
+    let onSwap: @MainActor (UUID) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var shown: DefaultExercise
@@ -19,18 +26,53 @@ struct ExerciseChoiceSheet: View {
     @ScaledMetric(relativeTo: .body) private var tileSide: CGFloat = 32
     @ScaledMetric(relativeTo: .body) private var iconSide: CGFloat = 18
 
-    init(base: ExerciseBase, start: DefaultExercise, records: LibraryRecords, lastDone: ExerciseLastDone, selection: Binding<ExerciseSelection>) {
+    init(
+        base: ExerciseBase,
+        start: DefaultExercise,
+        records: LibraryRecords,
+        lastDone: ExerciseLastDone,
+        selection: Binding<ExerciseSelection>,
+        swap: ExerciseSwap? = nil,
+        onSwap: @escaping @MainActor (UUID) -> Void = { _ in }
+    ) {
         self.base = base
         self.records = records
         self.lastDone = lastDone
         _selection = selection
+        self.swap = swap
+        self.onSwap = onSwap
         _shown = State(initialValue: start)
+    }
+
+    /// The button of the sheet's foot, for the combination shown.
+    enum Action: Equatable {
+        /// "Escolher".
+        case choose
+        /// "Desmarcar".
+        case unchoose
+        /// "Já está no treino", off.
+        case inWorkout
+        /// "Substituir".
+        case replace
+        /// "É o exercício atual", off.
+        case current
+    }
+
+    /// The button for the combination with `id` (`nil` when the store does not have it).
+    static func action(for id: UUID?, selection: ExerciseSelection, swap: ExerciseSwap?) -> Action {
+        if let swap {
+            if let id, id == swap.currentExerciseID { return .current }
+            if let id, selection.isInWorkout(id) { return .inWorkout }
+            return .replace
+        }
+        if let id, selection.isInWorkout(id) { return .inWorkout }
+        if let id, selection.isSelected(id) { return .unchoose }
+        return .choose
     }
 
     var body: some View {
         let id = records.byKey[shown.key]?.id
-        let isInWorkout = id.map(selection.isInWorkout) ?? false
-        let isChosen = id.map(selection.isSelected) ?? false
+        let action = Self.action(for: id, selection: selection, swap: swap)
         let others = Self.chosen(of: base, in: selection, records: records).filter { $0.key != shown.key }
 
         FittedSheet {
@@ -61,22 +103,33 @@ struct ExerciseChoiceSheet: View {
             .sheetContentPadding()
         } bottom: {
             VStack(spacing: 8) {
-                if isInWorkout {
+                switch action {
+                case .current:
+                    SheetButton(Text("É o exercício atual"), kind: .secondary, usesPrototypeStyle: true) {}
+                        .disabled(true)
+                        .accessibilityIdentifier("choice.current")
+                case .inWorkout:
                     SheetButton(Text("Já está no treino"), kind: .secondary, usesPrototypeStyle: true) {}
                         .disabled(true)
                         .accessibilityIdentifier("choice.inWorkout")
-                } else if isChosen {
+                case .unchoose:
                     SheetButton(Text("Desmarcar"), kind: .secondary, usesPrototypeStyle: true) {
                         toggle()
                     }
                     .accessibilityIdentifier("choice.unchoose")
-                } else {
+                case .choose:
                     SheetButton(Text("Escolher"), kind: .primary, usesPrototypeStyle: true) {
                         choose()
                     }
                     // A hidden combination (its name is taken by an exercise of the user's own) cannot be chosen.
                     .disabled(id == nil || isClosing || records.hiddenKeys.contains(shown.key))
                     .accessibilityIdentifier("choice.choose")
+                case .replace:
+                    SheetButton(Text("Substituir"), kind: .primary, usesPrototypeStyle: true) {
+                        replace()
+                    }
+                    .disabled(id == nil || isClosing || records.hiddenKeys.contains(shown.key))
+                    .accessibilityIdentifier("choice.replace")
                 }
                 SheetButton(Text("Fechar"), kind: .secondary, usesPrototypeStyle: true) {
                     dismiss()
@@ -156,6 +209,14 @@ struct ExerciseChoiceSheet: View {
         guard !isClosing else { return }
         isClosing = true
         toggle()
+        dismiss()
+    }
+
+    /// "Substituir": the picker replaces once the sheet has closed; once.
+    private func replace() {
+        guard !isClosing, let id = records.byKey[shown.key]?.id else { return }
+        isClosing = true
+        onSwap(id)
         dismiss()
     }
 

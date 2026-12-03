@@ -7,6 +7,9 @@
     "%@ e %@" : {
 
     },
+    "%@ entrou nas séries que faltam" : {
+
+    },
     "%@ kcal" : {
 
     },
@@ -224,6 +227,12 @@
     "1 treino no plano" : {
 
     },
+    "Substituir" : {
+
+    },
+    "Substituir exercício" : {
+
+    },
     "a" : {
 
     },
@@ -327,6 +336,9 @@
 
     },
     "As séries deste treino não serão salvas. Não dá para desfazer." : {
+
+    },
+    "As séries feitas ficam com %@. O novo entra logo depois, com as séries que faltam. O treino planejado não muda." : {
 
     },
     "As séries já feitas dele saem deste treino. O treino planejado não muda." : {
@@ -858,6 +870,9 @@
     "Nada programado para hoje. Quer treinar mesmo assim?" : {
 
     },
+    "Nas séries que faltam" : {
+
+    },
     "Nenhum dia" : {
 
     },
@@ -898,6 +913,12 @@
 
     },
     "NO TREINO" : {
+
+    },
+    "No lugar de %@. As séries planejadas ficam." : {
+
+    },
+    "No lugar de %@. O treino planejado não muda." : {
 
     },
     "Nome do treino" : {
@@ -1194,6 +1215,9 @@
     "Subir %@" : {
 
     },
+    "Substituído por %@" : {
+
+    },
     "Sábado" : {
 
     },
@@ -1360,6 +1384,9 @@
 
     },
     "É o anel da semana no Início. Cada dia com treino conta 1." : {
+
+    },
+    "É o exercício atual" : {
 
     },
     "É uma estimativa pela fórmula de Mifflin-St Jeor. Para um plano sob medida, procure um nutricionista." : {

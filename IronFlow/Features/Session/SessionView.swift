@@ -70,6 +70,8 @@ struct SessionView: View {
     @State private var removalAfterTypeSheet: UUID?
     /// The exercise whose screen "Ver exercício" opened over the session.
     @State private var shownExercise: Exercise?
+    /// The exercise "Substituir exercício" replaces, while its picker is open.
+    @State private var swapTarget: SwapTarget?
     /// The notice of the end of the rest on the exercise screen, as on the app's other screens.
     @State private var exerciseScreenNotice: ToastMessage?
     /// Rests that reached zero while the exercise screen was open, for the vibration.
@@ -82,6 +84,12 @@ struct SessionView: View {
         let id: UUID
         let number: Int
         let type: SetType
+    }
+
+    private struct SwapTarget: Identifiable {
+        /// The session exercise replaced.
+        let id: UUID
+        let swap: ExerciseSwap
     }
 
     private enum OptionsAction {
@@ -317,6 +325,11 @@ struct SessionView: View {
                     toast = ToastMessage(String(localized: "\(added.count) exercícios adicionados"))
                 }
             }
+            .fullScreenCover(item: $swapTarget) { target in
+                ExercisePickerView(swapping: target.swap, workoutExerciseIDs: Set(session.exercises.compactMap { $0.exercise?.id })) { exercise in
+                    try replace(target.id, with: exercise)
+                }
+            }
             .errorAlert($errorMessage)
         }
         // The end of the rest over the exercise screen, or over a session it opened: over the whole stack, so
@@ -347,6 +360,7 @@ struct SessionView: View {
             onChooseType: { (log: SetLog, number: Int) in openTypeSheet(for: log, number: number) },
             onRemoveExercise: { requestRemoval(of: performed) },
             onShowExercise: { showExercise(of: performed) },
+            onSwap: { openSwap(of: performed) },
             onOpenOrClose: { openOrClose(performed) }
         )
     }
@@ -658,6 +672,32 @@ struct SessionView: View {
         guard commitAll() else { return }
         exerciseScreenNotice = nil
         shownExercise = performed.exercise
+    }
+
+    /// "Substituir exercício": the typed values are saved first, as for "Ver exercício"; the picker opens on
+    /// the exercise's group, and says what happens to the sets done, if any.
+    private func openSwap(of performed: SessionExercise) {
+        focusedField = nil
+        guard commitAll(), swapTarget == nil else { return }
+        swapTarget = SwapTarget(
+            id: performed.id,
+            swap: ExerciseSwap(
+                currentExerciseID: performed.exercise?.id,
+                currentName: performed.exerciseNameSnapshot,
+                group: performed.exercise?.muscleGroup ?? performed.muscleGroupSnapshot,
+                origin: performed.setLogs.contains(where: \.isCompleted) ? .sessionAfterDoneSets : .session
+            )
+        )
+    }
+
+    /// Replaces the exercise chosen in the picker. The sets that change hands lose their loads, so what was
+    /// typed in them goes too. Errors go back to the picker, which shows them.
+    private func replace(_ performedID: UUID, with exercise: Exercise) throws {
+        guard let performed = session.exercises.first(where: { $0.id == performedID }) else { throw WorkoutError.exerciseMissing }
+        let logIDs = Set(performed.setLogs.filter { !$0.isCompleted }.map(\.id))
+        let replacement = try service.replaceExercise(performed, with: exercise)
+        drafts = drafts.filter { !logIDs.contains($0.key) }
+        toast = ToastMessage(ExerciseSwap.notice(newName: exercise.name, keepsDoneSets: replacement.keepsDoneSets))
     }
 
     private func minimize() {

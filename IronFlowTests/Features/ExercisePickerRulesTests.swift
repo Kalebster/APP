@@ -204,6 +204,44 @@ struct ExercisePickerRulesTests {
         #expect(ExerciseChoiceSheet.dayAndMonth(day) == "05/11")
     }
 
+    // MARK: - Substituir exercício
+
+    @Test("Replacing, the sheet's button is Substituir, É o exercício atual for the exercise replaced and Já está no treino for another of the workout")
+    func swapActions() throws {
+        let records = records(of: ["Supino Reto"])
+        let current = try id(of: "Supino Reto (Barra)", in: records)
+        let inWorkout = try id(of: "Supino Reto (Polia)", in: records)
+        let other = try id(of: "Supino Reto (Halter)", in: records)
+        let selection = ExerciseSelection(workoutExerciseIDs: [current, inWorkout])
+        let swap = ExerciseSwap(currentExerciseID: current, currentName: "Supino Reto (Barra)", group: .chest, origin: .editor)
+
+        #expect(ExerciseChoiceSheet.action(for: current, selection: selection, swap: swap) == .current)
+        #expect(ExerciseChoiceSheet.action(for: inWorkout, selection: selection, swap: swap) == .inWorkout)
+        #expect(ExerciseChoiceSheet.action(for: other, selection: selection, swap: swap) == .replace)
+        // Without the combination in the store, the button is still Substituir, shown disabled.
+        #expect(ExerciseChoiceSheet.action(for: nil, selection: selection, swap: swap) == .replace)
+
+        // Without a swap, the sheet adds as before.
+        var adding = ExerciseSelection(workoutExerciseIDs: [inWorkout])
+        #expect(ExerciseChoiceSheet.action(for: inWorkout, selection: adding, swap: nil) == .inWorkout)
+        #expect(ExerciseChoiceSheet.action(for: other, selection: adding, swap: nil) == .choose)
+        adding.toggle(other)
+        #expect(ExerciseChoiceSheet.action(for: other, selection: adding, swap: nil) == .unchoose)
+    }
+
+    @Test("The line under Substituir exercício and the notice once replaced")
+    func swapTexts() {
+        func swap(_ origin: ExerciseSwap.Origin) -> ExerciseSwap {
+            ExerciseSwap(currentExerciseID: UUID(), currentName: "Supino Reto (Barra)", group: .chest, origin: origin)
+        }
+        #expect(swap(.editor).caption == "No lugar de Supino Reto (Barra). As séries planejadas ficam.")
+        #expect(swap(.session).caption == "No lugar de Supino Reto (Barra). O treino planejado não muda.")
+        #expect(swap(.sessionAfterDoneSets).caption
+            == "As séries feitas ficam com Supino Reto (Barra). O novo entra logo depois, com as séries que faltam. O treino planejado não muda.")
+        #expect(ExerciseSwap.notice(newName: "Supino Reto (Halter)", keepsDoneSets: false) == "Substituído por Supino Reto (Halter)")
+        #expect(ExerciseSwap.notice(newName: "Supino Reto (Halter)", keepsDoneSets: true) == "Supino Reto (Halter) entrou nas séries que faltam")
+    }
+
     @Test("The notices of Adicionar a um treino")
     func addNotices() {
         #expect(AddToWorkoutOutcome.added(workoutName: "Pull", count: 1).notice == "Adicionado a “Pull”")
