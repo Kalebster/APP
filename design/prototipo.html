@@ -689,6 +689,7 @@ body.vn-b .hs .hero { background: rgba(22, 22, 24, .42); -webkit-backdrop-filter
 #s-hist .h-mhead[aria-expanded="true"] { border-bottom: 1px solid var(--sep); }
 #s-hist .h-mhead[aria-expanded="true"] .chev { transform: rotate(180deg); }
 #s-hist .h-tot .h-empty-tile { color: var(--muted); font-size: 13px; }
+.proto-app #s-hist .js-h-cd { display: none; }
 
 #s-set { gap: 24px; padding-block: 21px 120px; }
 #s-set .st-wrap { display: flex; flex-direction: column; gap: 24px; }
@@ -3672,7 +3673,9 @@ body.vn-sheet-glass .sheet { zoom: .96; width: calc(100% / .96); max-width: calc
      para o lado ou tocar no seletor troca. Na página Cardio, as atividades em cartões, como os treinos, com ▶. */
   var CD_LAST = {}, TR_PAGE = 0, FOOT0 = '';
   /* "Só o app" (para as referências do CI): esconde os desenhos de etapas futuras que mudam telas que o app já tem,
-     para as referências continuarem medindo o app de hoje. Hoje: o seletor Musculação | Cardio da aba Treinos (M9 — Cardio).
+     para as referências continuarem medindo o app de hoje. Hoje: o seletor Musculação | Cardio da aba Treinos (M9 — Cardio) e,
+     no Histórico, o que ainda não está no app (S5, 04/12): RECORDES RECENTES e "★ N recordes" nos treinos (etapa Recordes e
+     progresso), o indicador "Recordes" (sai da lista do Personalizar e, no padrão, dá lugar a "Séries") e o bloco CARDIO (M9).
      O "Substituir exercício" e os músculos à mostra saíram desta lista na etapa "Ajustar o treino na hora" (03/12). O workflow "Referências do protótipo" toca no botão
      escondido [data-act="proto-app"] antes das referências; a cada etapa construída, o que ela faz sai desta lista. */
   var PROTO_APP = false;
@@ -3685,6 +3688,9 @@ body.vn-sheet-glass .sheet { zoom: .96; width: calc(100% / .96); max-width: calc
     var foot = $('.foot', p1); if (foot && FOOT0) foot.textContent = FOOT0;
     while (p1.firstChild) sec.insertBefore(p1.firstChild, p1);
     p1.remove(); sec.classList.remove('is-cardio');
+    H_S.forEach(function (s) { s.rec = 0; }); H_REC.length = 0; delete H_TDEF.recordes;
+    var hr = H_TILES.indexOf('recordes'); if (hr >= 0) H_TILES.splice(hr, 1, 'series');
+    if (current === 'hist') renderHist();
   }
   var CD_SUB = { corrida: 'Rua ou esteira', caminhada: 'Rua ou esteira', bicicleta: 'Rua ou ergométrica', eliptico: 'Na academia', natacao: 'Registre depois de nadar' };
   function renderCdGrid() {
