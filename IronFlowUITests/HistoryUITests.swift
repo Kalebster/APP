@@ -25,15 +25,20 @@ final class HistoryUITests: IronFlowUITestCase, CountsByPeriod {
     /// fraction of a point between the cards of a row does not change their order.
     @MainActor
     private func summaryLabels(in app: XCUIApplication) -> [String] {
-        let cards = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "history.metric."))
-        return cards.allElementsBoundByIndex
-            .map { (frame: $0.frame, label: $0.label) }
-            .sorted { first, second in
-                abs(first.frame.minY - second.frame.minY) < 1
-                    ? first.frame.minX < second.frame.minX
-                    : first.frame.minY < second.frame.minY
+        struct Card {
+            let frame: CGRect
+            let label: String
+        }
+        let query = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "history.metric."))
+        let cards = query.allElementsBoundByIndex.map { Card(frame: $0.frame, label: $0.label) }
+        let shown = cards.sorted { (first: Card, second: Card) -> Bool in
+            let rowDistance: CGFloat = abs(first.frame.minY - second.frame.minY)
+            if rowDistance < 1 {
+                return first.frame.minX < second.frame.minX
             }
-            .map(\.label)
+            return first.frame.minY < second.frame.minY
+        }
+        return shown.map(\.label)
     }
 
     /// Chooses a period and waits for the subtitle to follow it.
