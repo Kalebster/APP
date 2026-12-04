@@ -20,12 +20,19 @@ final class HistoryUITests: IronFlowUITestCase, CountsByPeriod {
         return app
     }
 
-    /// The labels of the summary's cards, in the order they are shown.
+    /// The labels of the summary's cards, in the order they are shown: by row, then from left to right.
+    /// Each frame is read once, and cards less than a point apart in height are in the same row, so a
+    /// fraction of a point between the cards of a row does not change their order.
     @MainActor
     private func summaryLabels(in app: XCUIApplication) -> [String] {
         let cards = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "history.metric."))
         return cards.allElementsBoundByIndex
-            .sorted { ($0.frame.minY, $0.frame.minX) < ($1.frame.minY, $1.frame.minX) }
+            .map { (frame: $0.frame, label: $0.label) }
+            .sorted { first, second in
+                abs(first.frame.minY - second.frame.minY) < 1
+                    ? first.frame.minX < second.frame.minX
+                    : first.frame.minY < second.frame.minY
+            }
             .map(\.label)
     }
 
@@ -86,6 +93,11 @@ final class HistoryUITests: IronFlowUITestCase, CountsByPeriod {
         // 30 days at first, the volume by week.
         XCTAssertTrue(app.buttons["history.period.30"].isSelected, "30 days not chosen at first")
         XCTAssertEqual(element("history.subtitle", in: app).label, "Últimos 30 dias")
+        // Two cards in a row, their tops together.
+        let volume = element("history.metric.volume", in: app).frame
+        let sets = element("history.metric.sets", in: app).frame
+        XCTAssertEqual(sets.minY, volume.minY, accuracy: 1, "Séries not beside Volume")
+        XCTAssertGreaterThan(sets.minX, volume.maxX, "Séries not right of Volume")
         XCTAssertEqual(summaryLabels(in: app), [
             "Treinos: 12 treinos",
             "Tempo de treino: 11 horas e 18 minutos de treino",
@@ -382,12 +394,13 @@ final class HistoryUITests: IronFlowUITestCase, CountsByPeriod {
         let app = launchOnPrototypeHistory(extraArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         let width = app.windows.firstMatch.frame.width
 
-        // The periods two by two.
+        // The periods two by two, the capsules 6 points apart. A period's frame holds the 5 points that
+        // respond to touches above and below its capsule, so the frames of the two rows overlap by 4.
         let week = app.buttons["history.period.7"].frame
         let month = app.buttons["history.period.30"].frame
         let twoMonths = app.buttons["history.period.60"].frame
         XCTAssertEqual(week.minY, month.minY, accuracy: 1, "7 and 30 days not side by side")
-        XCTAssertGreaterThan(twoMonths.minY, week.maxY, "60 days not below 7 days")
+        XCTAssertEqual(twoMonths.minY - week.maxY, 6 - 2 * 5, accuracy: 1, "60 days not 6 points below 7 days")
         XCTAssertEqual(twoMonths.minX, week.minX, accuracy: 1, "60 days not under 7 days")
 
         // The summary in one column.
