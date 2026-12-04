@@ -621,6 +621,9 @@ struct MigrationTests {
             details = try detailSnapshot(context)
         }
         #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v9, "Store not migrated to version 9")
+        // The indexes of version 9 are there too, also on the models whose fingerprint did not change.
+        let indexed = try storeIndexedColumns(at: storeURL)
+        #expect(version9IndexedColumns.isSubset(of: indexed), "Indexed: \(indexed.sorted())")
 
         // Closed and opened again: nothing was lost and what version 9 added stays.
         let reopened = try ModelContainerFactory.makePersistent(at: storeURL)

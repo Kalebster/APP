@@ -1,5 +1,6 @@
 import CoreData
 import Foundation
+import SQLite3
 import SwiftData
 import Testing
 @testable import IronFlow
@@ -121,8 +122,8 @@ enum FrozenSchemaFingerprints {
     /// (`WeekGoal`). The indexes it adds are not part of the hashes, so every other entity keeps its
     /// version 8 fingerprint.
     static let v9: [String: String] = v8.merging([
-        "Session": "pending",
-        "WeekGoal": "pending",
+        "Session": "4So/50o8HM6/FZZRSWI0EvFoDf16KJ8deqwKqrsuZiE=",
+        "WeekGoal": "s5WityHhdGFKB3HaUBYoYXV/WrLqAO+BM5Wm6ZugWcg=",
     ]) { _, new in new }
 
     /// One fingerprint per version of `IronFlowMigrationPlan.schemas`, in the same order.
@@ -135,6 +136,37 @@ func storeFingerprint(at url: URL) throws -> [String: String] {
     let hashes = try #require(metadata[NSStoreModelVersionHashesKey] as? [String: Data], "No version hashes in the store metadata")
     return hashes.mapValues { $0.base64EncodedString() }
 }
+
+/// The columns the store at `url` has an index on, as "TABLE.COLUMN" (Core Data's names: `ZSESSION.ZDAYKEY`).
+/// The indexes are not part of the fingerprint, so this is how a test sees that a store has them.
+func storeIndexedColumns(at url: URL) throws -> Set<String> {
+    var database: OpaquePointer?
+    defer { sqlite3_close(database) }
+    let opened = sqlite3_open_v2(url.path(percentEncoded: false), &database, SQLITE_OPEN_READONLY, nil)
+    try #require(opened == SQLITE_OK, "The store could not be opened: \(opened)")
+    var statement: OpaquePointer?
+    defer { sqlite3_finalize(statement) }
+    let query = "SELECT tbl_name, sql FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL"
+    try #require(sqlite3_prepare_v2(database, query, -1, &statement, nil) == SQLITE_OK, "The indexes could not be read")
+    var columns: Set<String> = []
+    while sqlite3_step(statement) == SQLITE_ROW {
+        guard let table = sqlite3_column_text(statement, 0), let sql = sqlite3_column_text(statement, 1) else { continue }
+        let definition = String(cString: sql)
+        // "CREATE INDEX … ON ZSESSION (ZDAYKEY COLLATE BINARY ASC, …)": the first word of each part.
+        guard let open = definition.firstIndex(of: "("), let close = definition.lastIndex(of: ")"), open < close else { continue }
+        for part in definition[definition.index(after: open)..<close].split(separator: ",") {
+            if let column = part.split(separator: " ").first {
+                columns.insert("\(String(cString: table).uppercased()).\(column.uppercased())")
+            }
+        }
+    }
+    return columns
+}
+
+/// The indexes version 9 adds, so the Histórico, the week and the weights look up by day or date.
+let version9IndexedColumns: Set<String> = [
+    "ZSESSION.ZDAYKEY", "ZSESSION.ZSTARTEDAT", "ZWEEKGOAL.ZWEEKSTARTKEY", "ZBODYWEIGHTENTRY.ZMEASUREDAT", "ZEXTERNALWORKOUTDAY.ZDAY",
+]
 
 /// A fingerprint as a sorted Swift dictionary literal, so a failure shows the values to compare.
 func fingerprintLiteral(_ fingerprint: [String: String]) -> String {

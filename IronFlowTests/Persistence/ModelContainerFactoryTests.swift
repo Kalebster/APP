@@ -110,7 +110,7 @@ struct ModelContainerFactoryTests {
         #expect(try count(Exercise.self, in: second.mainContext) == 0)
     }
 
-    @Test("Persistent store is created at the requested location")
+    @Test("Persistent store is created at the requested location, with the indexes of version 9")
     func persistentStoreCreatesFile() throws {
         let directory = try makeTemporaryDirectory()
         defer { removeTemporaryDirectory(directory) }
@@ -121,6 +121,8 @@ struct ModelContainerFactoryTests {
         try container.mainContext.save()
 
         #expect(FileManager.default.fileExists(atPath: storeURL.path(percentEncoded: false)))
+        let indexed = try storeIndexedColumns(at: storeURL)
+        #expect(version9IndexedColumns.isSubset(of: indexed), "Indexed: \(indexed.sorted())")
     }
 
     @Test("App store lives in Application Support")
