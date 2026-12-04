@@ -4,7 +4,7 @@
     "Cada imagem tem o tamanho dos screenshots do CI (iPhone 17, 402 × 874 pt em escala 3): o protótipo começa no fim da área segura de cima (62 pt) e a área segura de baixo vale 34 pt. Uma entrada pode ter a sua própria 'screen', só com o que muda, como as do job das larguras do CI: o iPhone 13 mini (375 × 812 pt, área segura de cima de 50 pt) e o iPhone 16 Plus (430 × 932 pt, 59 pt), com a largura no fim do nome.",
     "Cada entrada abre o protótipo no endereço 'url' e segue os passos, tocando nos mesmos botões que uma pessoa tocaria. Passos: click (seletor CSS e, se houver mais de um, 'index'), reveal (rola até o elemento), focus, type (seletor e texto), select (seletor e valor), scroll (número ou 'bottom'), scrollIn (seletor e número ou 'bottom'), wait (ms) e do (uma sequência de 'sequences'). Depois de cada passo o renderizador espera 'stepWait' ms.",
     "Os dados do protótipo são exemplos e diferem dos dados dos testes: a comparação é de medidas, posições, fontes e cores.",
-    "Sem referência (o protótipo não tem o equivalente): Histórico (4, 27, 37), Ajustes (5-settings), tela de erro (5-persistence-error), texto grande (29, 47, 59, 60, 61, 62, 66, 67, 74, 81, 116) e o teclado (48). Do detalhe do exercício, só os 5 estados (108 a 112) têm referência: a folha Tipos de máquina (113), o gráfico com um treino escolhido (114), o histórico rolado (115) e o detalhe aberto pelo treino (117) não têm."
+    "Sem referência (o protótipo não tem o equivalente): Histórico vazio (4, 147), com o treino de um teste só (27), o detalhe de um treino (37, 156) e o texto grande (157, 158), Ajustes (5-settings), tela de erro (5-persistence-error), texto grande (29, 47, 59, 60, 61, 62, 66, 67, 74, 81, 116) e o teclado (48). Do detalhe do exercício, só os 5 estados (108 a 112) têm referência: a folha Tipos de máquina (113), o gráfico com um treino escolhido (114), o histórico rolado (115) e o detalhe aberto pelo treino (117) não têm."
   ],
   "screen": { "width": 402, "height": 874, "safeTop": 62, "safeBottom": 34, "scale": 3 },
   "stepWait": 350,
@@ -416,6 +416,14 @@
       { "click": "[data-act=\"proto-app\"]" },
       { "click": "[data-act=\"ex-build\"]" },
       { "click": ".js-pk-groups [data-g=\"Peito\"]" }
-    ] }
+    ] },
+    { "name": "148-history-30", "url": "", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": ".tabs [data-to=\"hist\"]" }] },
+    { "name": "149-history-7", "url": "", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": ".tabs [data-to=\"hist\"]" }, { "click": "[data-act=\"hist-per\"][data-p=\"7\"]" }] },
+    { "name": "150-history-60", "url": "", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": ".tabs [data-to=\"hist\"]" }, { "click": "[data-act=\"hist-per\"][data-p=\"60\"]" }] },
+    { "name": "151-history-90", "url": "", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": ".tabs [data-to=\"hist\"]" }, { "click": "[data-act=\"hist-per\"][data-p=\"90\"]" }] },
+    { "name": "152-history-months", "url": "", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": ".tabs [data-to=\"hist\"]" }, { "scroll": "bottom" }] },
+    { "name": "153-history-months-closed", "url": "", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": ".tabs [data-to=\"hist\"]" }, { "click": "[data-act=\"hist-month\"][data-k=\"2026-9\"]" }, { "scroll": "bottom" }] },
+    { "name": "154-history-calendar", "url": "", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": ".tabs [data-to=\"hist\"]" }, { "click": "[data-act=\"hist-cal\"]" }] },
+    { "name": "155-history-customize", "url": "", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": ".tabs [data-to=\"hist\"]" }, { "click": "[data-act=\"hist-cz\"]" }] }
   ]
 }
