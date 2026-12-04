@@ -176,55 +176,7 @@ jobs:
 
       - name: Export screenshots
         if: always()
-        run: |
-          set -euo pipefail
-          if [ ! -d "$RESULT_BUNDLE_PATH" ]; then
-            echo "No result bundle found; skipping screenshot export."
-            exit 0
-          fi
-          mkdir -p build/screenshots
-          xcrun xcresulttool export attachments \
-            --path "$RESULT_BUNDLE_PATH" \
-            --output-path build/screenshots
-          # Give exported files their readable attachment names when the manifest provides them.
-          # Name clashes get a numeric suffix (never overwrite) and the manifest is kept in sync.
-          python3 - <<'PY'
-          import json, os
-          # Characters upload-artifact rejects in file names (failure attachments are named like
-          # 'Debug description for `"Push" NavigationBar`'), plus the path separators.
-          invalid = '":<>|*?\r\n/\\'
-          folder = "build/screenshots"
-          manifest_path = os.path.join(folder, "manifest.json")
-          if not os.path.exists(manifest_path):
-              print("No manifest.json; keeping exported file names.")
-              raise SystemExit(0)
-          with open(manifest_path) as f:
-              manifest = json.load(f)
-          for test in manifest:
-              for attachment in test.get("attachments", []):
-                  exported = attachment.get("exportedFileName")
-                  readable = attachment.get("suggestedHumanReadableName")
-                  if not exported or not readable:
-                      continue
-                  readable = "".join("_" if c in invalid else c for c in readable)
-                  source = os.path.join(folder, exported)
-                  if not os.path.exists(source):
-                      print(f"Missing exported file: {exported}")
-                      continue
-                  # Suggested names may lack the file extension (e.g. "1-tab.home_0_<id>.root").
-                  extension = os.path.splitext(exported)[1]
-                  if extension and not readable.endswith(extension):
-                      readable += extension
-                  stem, ext = os.path.splitext(readable)
-                  target, n = readable, 2
-                  while os.path.exists(os.path.join(folder, target)):
-                      target, n = f"{stem}-{n}{ext}", n + 1
-                  os.rename(source, os.path.join(folder, target))
-                  attachment["exportedFileName"] = target
-          with open(manifest_path, "w") as f:
-              json.dump(manifest, f, indent=2)
-          PY
-          ls -la build/screenshots
+        run: ci/export-screenshots.sh
 
       - name: Upload logs
         if: always()
@@ -279,6 +231,144 @@ jobs:
           WARMUP_OUTCOME: ${{ steps.warmup.outcome }}
           UI_OUTCOME: ${{ steps.ui_tests.outcome }}
         run: python3 ci/ci_diagnostics.py
+
+  # The muscles in view (MusclesUITests) on the narrowest and the widest screens of the app, each on its
+  # own machine while the other jobs run: the iPhone 13 mini (375 points) and the iPhone 16 Plus (430). Those
+  # tests also run on the iPhone 17 in their part of ui-tests; here their screenshots carry the width in the
+  # name ("143-exercises-muscles-375"), and they go to ci-screenshots with the others. The machine may not
+  # have these simulators: the one of the job is then created, on the same iOS as the other jobs. Its tests
+  # are not counted by ui-tests-complete, which checks the parts.
+  ui-widths:
+    name: ${{ inputs.testes && format('UI tests {0} pt (não roda na rodada curta)', matrix.width) || format('UI tests {0} pt (Xcode 26.6, {1}, iOS 26.5)', matrix.width, matrix.device) }}
+    if: ${{ !inputs.testes }}
+    runs-on: macos-26
+    # Build, simulator and two tests: about 15 minutes; 45 leave room for a slow machine.
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - width: 375
+            device: iPhone 13 mini
+            device_type: com.apple.CoreSimulator.SimDeviceType.iPhone-13-mini
+          - width: 430
+            device: iPhone 16 Plus
+            device_type: com.apple.CoreSimulator.SimDeviceType.iPhone-16-Plus
+    env:
+      SIMULATOR_DESTINATION: "platform=iOS Simulator,arch=arm64,name=${{ matrix.device }},OS=26.5"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select and verify pinned Xcode
+        run: ci/select-xcode.sh
+
+      # Created only when missing, on the runtime of the pinned iOS, so ci/boot-simulator.sh finds exactly one.
+      - name: Create simulator if missing
+        env:
+          DEVICE_NAME: ${{ matrix.device }}
+          DEVICE_TYPE: ${{ matrix.device_type }}
+        run: |
+          set -euo pipefail
+          mkdir -p build/diagnostics
+          runtime="$(xcrun simctl list runtimes --json | python3 -c '
+          import json, os, sys
+          version = dict(part.split("=", 1) for part in os.environ["SIMULATOR_DESTINATION"].split(","))["OS"]
+          runtimes = [r for r in json.load(sys.stdin)["runtimes"] if r.get("isAvailable") and r.get("version") == version and r.get("name", "").startswith("iOS ")]
+          print(runtimes[0]["identifier"] if len(runtimes) == 1 else "")
+          ')"
+          if [ -z "$runtime" ]; then
+            echo "::error::Expected exactly one available iOS runtime for $SIMULATOR_DESTINATION."
+            exit 1
+          fi
+          existing="$(xcrun simctl list devices available --json | python3 -c '
+          import json, os, sys
+          devices = json.load(sys.stdin)["devices"].get(sys.argv[1], [])
+          print(sum(1 for d in devices if d.get("name") == os.environ["DEVICE_NAME"]))
+          ' "$runtime")"
+          if [ "$existing" = "0" ]; then
+            echo "Creating $DEVICE_NAME on $runtime"
+            xcrun simctl create "$DEVICE_NAME" "$DEVICE_TYPE" "$runtime"
+          else
+            echo "$DEVICE_NAME already on $runtime ($existing)"
+          fi
+
+      - name: Build for testing
+        id: build_for_testing
+        run: ci/build-for-testing.sh
+
+      - name: Boot simulator
+        id: simulator
+        run: ci/boot-simulator.sh
+
+      # As in ui-tests: the first launch on a simulator that has just booted, before the tests. Only an aid.
+      - name: Warm up simulator
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          app="$DERIVED_DATA_PATH/Build/Products/Debug-iphonesimulator/IronFlow.app"
+          bundle_id="$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")"
+          xcrun simctl install "$SIMULATOR_UDID" "$app"
+          xcrun simctl launch "$SIMULATOR_UDID" "$bundle_id" -ui-testing
+          xcrun simctl terminate "$SIMULATOR_UDID" "$bundle_id"
+
+      - name: Run UI tests
+        id: ui_tests
+        run: |
+          set -euo pipefail
+          xcodebuild test-without-building \
+            -project IronFlow.xcodeproj \
+            -scheme IronFlow \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -derivedDataPath "$DERIVED_DATA_PATH" \
+            -resultBundlePath "$RESULT_BUNDLE_PATH" \
+            -only-testing:IronFlowUITests/MusclesUITests \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee build/ui-test.log
+
+      - name: Summarize build warnings
+        if: always()
+        run: ci/build-warnings.sh
+
+      - name: Export screenshots
+        if: always()
+        run: ci/export-screenshots.sh
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: build-logs-ui-width-${{ matrix.width }}
+          path: |
+            build/*.log
+            build/diagnostics/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: test-results-ui-width-${{ matrix.width }}
+          path: |
+            ${{ env.RESULT_BUNDLE_PATH }}
+          if-no-files-found: warn
+          retention-days: 7
+
+      # Named like the parts' screenshots, so publish-screenshots takes them too.
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: screenshots-ui-width-${{ matrix.width }}
+          path: |
+            build/screenshots
+          if-no-files-found: warn
+          retention-days: 7
 
   # The unit tests and the Release build, on a machine of their own while the interface tests run. It
   # also lists the interface tests of the built bundle and fails if one is in no part of
@@ -570,8 +660,8 @@ jobs:
   # That branch holds only images and is overwritten on every publish; no code lives there.
   publish-screenshots:
     name: Publish screenshots to ci-screenshots branch
-    needs: [ui-tests, unit-and-release, ui-tests-complete]
-    if: github.event_name == 'push' && needs.ui-tests.result == 'success' && needs.unit-and-release.result == 'success' && needs.ui-tests-complete.result == 'success'
+    needs: [ui-tests, ui-widths, unit-and-release, ui-tests-complete]
+    if: github.event_name == 'push' && needs.ui-tests.result == 'success' && needs.ui-widths.result == 'success' && needs.unit-and-release.result == 'success' && needs.ui-tests-complete.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

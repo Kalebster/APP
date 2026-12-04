@@ -287,17 +287,41 @@ extension XCTestCase {
     }
 
     /// Closes a confirmation dialog without confirming it. Depending on the system layout the dialog has a
-    /// "Cancelar" button or is dismissed by tapping outside it.
+    /// "Cancelar" button or is dismissed by tapping outside it. A tap made while the dialog was still
+    /// coming in can be lost, so it is made once more when the dialog is still there after 5 s.
     @MainActor
     func cancelDialog(confirmLabel: String, in app: XCUIApplication) {
-        XCTAssertTrue(app.buttons[confirmLabel].waitForExistence(timeout: 10), "Confirmation '\(confirmLabel)' not shown")
-        let cancel = app.buttons["Cancelar"]
-        if cancel.exists {
-            cancel.tap()
-        } else {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+        let confirm = app.buttons[confirmLabel]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "Confirmation '\(confirmLabel)' not shown")
+        let close = {
+            let cancel = app.buttons["Cancelar"]
+            if cancel.exists {
+                cancel.tap()
+            } else {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+            }
         }
-        XCTAssertTrue(app.buttons[confirmLabel].waitForNonExistence(timeout: 10), "Confirmation not dismissed")
+        close()
+        if !confirm.waitForNonExistence(timeout: 5), confirm.exists {
+            XCTContext.runActivity(named: "Tap lost: closing the confirmation once more") { _ in
+                close()
+            }
+        }
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 10), "Confirmation not dismissed")
+    }
+
+    /// For a test that reads "today" from start to end: started less than `margin` before midnight on the
+    /// simulator, it waits for the day to turn, so the day does not change halfway through it.
+    @MainActor
+    func waitForTheDayToTurnIfMidnightIsNear(margin: TimeInterval = 300) {
+        let calendar = Calendar.current
+        let now = Date()
+        guard let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)),
+              midnight.timeIntervalSince(now) < margin else { return }
+        XCTContext.runActivity(named: "Waiting for midnight on the simulator, \(Int(midnight.timeIntervalSince(now))) s away") { _ in
+            let turned = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in Date() >= midnight }, object: nil)
+            XCTAssertEqual(XCTWaiter().wait(for: [turned], timeout: margin + 30), .completed, "The day did not turn")
+        }
     }
 
     /// Closes the keyboard's one-time introduction to typing by sliding over the letters ("Speed up your
@@ -493,7 +517,9 @@ extension XCTestCase {
         }
     }
 
-    /// Types `text` in the search of the exercise picker on screen, replacing what it held.
+    /// Types `text` in the search of the exercise picker on screen, replacing what it held, and closes the
+    /// keyboard, as on the Exercícios tab: with every group in view, the cards start lower, near the keyboard
+    /// and the bar at the bottom that rides on it.
     @MainActor
     func searchPicker(for text: String, in app: XCUIApplication) {
         let search = app.textFields["picker.search"]
@@ -504,6 +530,24 @@ extension XCTestCase {
         }
         search.tapAndWaitForKeyboardFocus()
         search.typeText(text)
+        XCTAssertTrue(search.waitForValue(text), "The search field holds \(String(describing: search.value))")
+        search.typeText("\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Keyboard still shown")
+    }
+
+    /// Waits up to 10 s for `element`, as without the largest text, and only then swipes the screen up, at
+    /// most `maxSwipes` times, until it exists: with the largest text, the groups of the exercise lists,
+    /// every one in view, take more than the screen, and the cards after them are drawn only once they are
+    /// near. Waiting first keeps the list in place on a slow machine, where the cards take a few seconds.
+    @MainActor
+    func swipeUpUntilExists(_ element: XCUIElement, in app: XCUIApplication, maxSwipes: Int = 12) {
+        guard !element.waitForExistence(timeout: 10) else { return }
+        var swipes = 0
+        while swipes < maxSwipes {
+            app.swipeUp()
+            swipes += 1
+            if element.waitForExistence(timeout: 2) { return }
+        }
     }
 
     /// The card of the exercise `name` (a base or an exercise of the user's own) in the exercise picker on

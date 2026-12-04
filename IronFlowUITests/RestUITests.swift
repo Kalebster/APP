@@ -275,6 +275,33 @@ final class RestUITests: IronFlowUITestCase {
         XCTAssertFalse(element("session.rest", in: app).waitForExistence(timeout: 2), "A rest started with Sem timer")
     }
 
+    // MARK: - Unchecking
+
+    /// Unchecking the set that started the rest ends it (the bar goes); unchecking another set does not.
+    @MainActor
+    func testUncheckingTheSetThatStartedTheRestEndsIt() throws {
+        continueAfterFailure = false
+        let app = startPush()
+        let bar = element("session.rest", in: app)
+        let first = checks(in: app).element(boundBy: 0)
+        let second = checks(in: app).element(boundBy: 1)
+        first.tap()
+        XCTAssertTrue(bar.waitForExistence(timeout: 10), "No rest after the first set")
+        second.tap()
+        XCTAssertTrue(second.isSelected, "Second set not checked")
+
+        // The first set did not start the running rest: unchecking it leaves the rest.
+        first.tap()
+        let unchecked = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == false"), object: first)
+        XCTAssertEqual(XCTWaiter().wait(for: [unchecked], timeout: 10), .completed, "First set not unchecked")
+        XCTAssertTrue(bar.exists, "The rest ended when another set was unchecked")
+
+        // The second set started it: unchecking it ends it.
+        second.tap()
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 10), "The rest did not end with its set unchecked")
+        XCTAssertFalse(second.isSelected, "Second set not unchecked")
+    }
+
     // MARK: - Closed and opened again
 
     @MainActor

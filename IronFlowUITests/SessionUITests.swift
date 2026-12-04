@@ -24,6 +24,9 @@ final class SessionUITests: IronFlowUITestCase {
     @MainActor
     func testStartCheckMinimizeContinueAndFinish() throws {
         continueAfterFailure = false
+        // The session is planned for today and the Início reads the day at the end: a test that started
+        // just before midnight failed with the day turned halfway (PR #42).
+        waitForTheDayToTurnIfMidnightIsNear()
         // Planned for today, so the Início says it was done once the session is saved. The notice after
         // saving stays 15 s: on a slow machine the app took 2,5 s to settle after the tap on save, and the
         // notice of 2,5 s was gone before the test looked for it.

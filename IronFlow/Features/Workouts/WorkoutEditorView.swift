@@ -39,6 +39,8 @@ struct WorkoutEditorView: View {
     @State private var chosenRest: UUID?
     /// The exercise whose screen "Ver exercício" opened.
     @State private var shownExercise: Exercise?
+    /// The exercise "Substituir exercício" replaces, while its picker is open.
+    @State private var swapTarget: SwapTarget?
     /// Set right before the workout is deleted, so the view stops reading it.
     @State private var isDeleted = false
     @State private var errorMessage: String?
@@ -50,6 +52,12 @@ struct WorkoutEditorView: View {
     private struct PendingRemoval {
         let item: WorkoutExercise
         let name: String
+    }
+
+    private struct SwapTarget: Identifiable {
+        /// The workout item replaced.
+        let id: UUID
+        let swap: ExerciseSwap
     }
 
     private struct TypeSheetTarget: Identifiable {
@@ -167,6 +175,13 @@ struct WorkoutEditorView: View {
         .fullScreenCover(isPresented: $isPickingExercises) {
             ExercisePickerView(workoutExerciseIDs: Set(workout.exercises.compactMap { $0.exercise?.id })) { exercises in
                 try service.addExercises(exercises, to: workout)
+            }
+        }
+        .fullScreenCover(item: $swapTarget) { target in
+            ExercisePickerView(swapping: target.swap, workoutExerciseIDs: Set(workout.exercises.compactMap { $0.exercise?.id })) { exercise in
+                guard let item = workout.exercises.first(where: { $0.id == target.id }) else { throw WorkoutError.exerciseMissing }
+                try service.replaceExercise(of: item, with: exercise)
+                rootFeedback?.show(ExerciseSwap.notice(newName: exercise.name, keepsDoneSets: false))
             }
         }
         .navigationDestination(item: $shownExercise) { exercise in
@@ -310,6 +325,7 @@ struct WorkoutEditorView: View {
                 isConfirmingRemoval: isConfirmingRemoval(of: item),
                 removalName: removal.flatMap { $0.item.id == item.id ? $0.name : nil } ?? EditorExerciseInfo.name(of: item.exercise),
                 onShowExercise: { showExercise(of: item) },
+                onSwap: { openSwap(of: item) },
                 onReorder: startOrdering,
                 onRemove: { confirmRemoval(of: item) },
                 onConfirmRemoval: confirmedRemoval
@@ -548,6 +564,22 @@ struct WorkoutEditorView: View {
         focusedField = nil
         guard commitAll() else { return }
         shownExercise = item.exercise
+    }
+
+    /// "Substituir exercício": the typed values are saved first, as for "Ver exercício"; the picker opens on
+    /// the exercise's group.
+    private func openSwap(of item: WorkoutExercise) {
+        focusedField = nil
+        guard commitAll(), swapTarget == nil else { return }
+        swapTarget = SwapTarget(
+            id: item.id,
+            swap: ExerciseSwap(
+                currentExerciseID: item.exercise?.id,
+                currentName: EditorExerciseInfo.name(of: item.exercise),
+                group: item.exercise?.muscleGroup,
+                origin: .editor
+            )
+        )
     }
 
     private func confirmRemoval(of item: WorkoutExercise) {

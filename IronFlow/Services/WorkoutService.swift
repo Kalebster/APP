@@ -110,6 +110,21 @@ struct WorkoutService {
         }
     }
 
+    /// "Substituir exercício" in the editor: `exercise` takes the item's place, in the same position, with
+    /// the same planned sets and rest. Only this workout changes; the sessions already done keep their
+    /// exercises. The rules of adding hold: an archived exercise, or one already in the workout (the
+    /// item's own included), is refused and nothing changes.
+    func replaceExercise(of item: WorkoutExercise, with exercise: Exercise) throws {
+        guard let workout = item.workout else { throw WorkoutError.exerciseMissing }
+        try Self.checkAddable([exercise], to: Set(workout.exercises.compactMap { $0.exercise?.id }))
+
+        let timestamp = now()
+        item.exercise = exercise
+        item.updatedAt = timestamp
+        workout.updatedAt = timestamp
+        try context.saveOrRollback()
+    }
+
     /// Removes the item and its planned sets, then renumbers the remaining items.
     func removeExercise(_ item: WorkoutExercise) throws {
         let timestamp = now()

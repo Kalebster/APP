@@ -30,6 +30,7 @@ final class ExerciseBaseUITests: IronFlowUITestCase {
         let card = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "exercises.card", "\(base), "))
             .firstMatch
+        swipeUpUntilExists(card, in: app)
         XCTAssertTrue(card.waitForExistence(timeout: 10), "No card for \(base)")
         card.tap()
         let title = app.descendants(matching: .any)

@@ -9,6 +9,8 @@ private let restLogger = Logger(subsystem: "com.ironflow.app", category: "rest")
 struct RestEnd: Equatable, Sendable {
     let id = UUID()
     let sessionID: UUID
+    /// The set whose check started the rest: unchecking it hides "Pronto".
+    let setID: UUID?
     /// "Próxima: Supino Reto com Barra · série 2 de 5"; `nil` when no set is left.
     let nextSet: String?
 }
@@ -84,27 +86,28 @@ final class RestController {
 
     // MARK: - The rest
 
-    /// A set was checked: starts the exercise's rest, in place of one already running. Without a rest
-    /// ("Sem timer", 0) or without a set left, no rest starts and the one running ends.
-    func start(for sessionID: UUID, seconds: Int, nextSet: String?) {
+    /// The set `setID` was checked: starts the exercise's rest, in place of one already running. Without
+    /// a rest ("Sem timer", 0) or without a set left, no rest starts and the one running ends.
+    func start(for sessionID: UUID, seconds: Int, nextSet: String?, setID: UUID? = nil) {
         guard seconds > 0, let nextSet else {
             stop()
             return
         }
-        timer.start(for: sessionID, duration: TimeInterval(seconds), at: now())
+        timer.start(for: sessionID, duration: TimeInterval(seconds), at: now(), setID: setID)
         self.nextSet = nextSet
         lastEnd = nil
         changed()
     }
 
-    /// "+15" and "−15". On "Pronto", when the rest already ended, "+15" starts a rest of 15 s and
-    /// "−15" does nothing.
+    /// "+15" and "−15". On "Pronto", when the rest already ended, "+15" starts a rest of 15 s, still
+    /// of the set that started the one that ended, and "−15" does nothing.
     func add(_ seconds: TimeInterval, for sessionID: UUID) {
         let time = now()
         if timer.isRunning(for: sessionID), !timer.isOver(at: time) {
             timer.add(seconds, at: time)
         } else if seconds > 0 {
-            timer.start(for: sessionID, duration: seconds, at: time)
+            let setID = lastEnd?.sessionID == sessionID ? lastEnd?.setID : nil
+            timer.start(for: sessionID, duration: seconds, at: time, setID: setID)
         } else {
             return
         }
@@ -117,6 +120,13 @@ final class RestController {
         timer.stop()
         nextSet = nil
         changed()
+    }
+
+    /// The set `setID` was unchecked: the rest it started ends, with its notice. The rest of another set
+    /// goes on.
+    func stop(startedBy setID: UUID) {
+        guard timer.endsAt != nil, timer.setID == setID else { return }
+        stop()
     }
 
     /// The session changed during the rest (a set or an exercise added or removed): the notice is
@@ -135,10 +145,11 @@ final class RestController {
     func endIfOver(isActive: Bool) {
         let time = now()
         guard let endsAt = timer.endsAt, let sessionID = timer.sessionID, endsAt <= time else { return }
+        let setID = timer.setID
         timer.stop()
         save()
         if isActive, time.timeIntervalSince(endsAt) < Self.lateness {
-            lastEnd = RestEnd(sessionID: sessionID, nextSet: nextSet)
+            lastEnd = RestEnd(sessionID: sessionID, setID: setID, nextSet: nextSet)
         }
     }
 

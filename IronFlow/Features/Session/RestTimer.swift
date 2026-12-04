@@ -16,6 +16,9 @@ struct RestTimer: Equatable, Sendable, Codable {
     private(set) var length: TimeInterval = 0
     /// The session the rest belongs to.
     private(set) var sessionID: UUID?
+    /// The set whose check started the rest: unchecking it ends the rest. `nil` for a rest kept before
+    /// the set was recorded with it.
+    private(set) var setID: UUID?
 
     /// Whether a rest of `session` is running (it may be over, until `stop()`).
     func isRunning(for sessionID: UUID) -> Bool {
@@ -40,11 +43,13 @@ struct RestTimer: Equatable, Sendable, Codable {
         return min(1, remaining(at: now) / length)
     }
 
-    /// Starts a rest of `duration` for `sessionID`; a rest already running starts over.
-    mutating func start(for sessionID: UUID, duration: TimeInterval, at now: Date) {
+    /// Starts a rest of `duration` for `sessionID`, started by the set `setID`; a rest already running
+    /// starts over.
+    mutating func start(for sessionID: UUID, duration: TimeInterval, at now: Date, setID: UUID? = nil) {
         endsAt = now.addingTimeInterval(duration)
         length = duration
         self.sessionID = sessionID
+        self.setID = setID
     }
 
     /// Adds (or takes away, when negative) seconds to the running rest. The time left never goes below
@@ -62,5 +67,6 @@ struct RestTimer: Equatable, Sendable, Codable {
         endsAt = nil
         length = 0
         sessionID = nil
+        setID = nil
     }
 }

@@ -87,6 +87,24 @@ struct FilterChipRow<Content: View>: View {
     }
 }
 
+/// Chips in lines, all of them in view, from the screen's margin: 6 points apart and 12 between the
+/// lines of capsules. Each chip answers on 44 points; the touch areas of two lines meet without one
+/// taking the other's.
+struct FilterChipFlow<Content: View>: View {
+    /// The height of the chips.
+    let chipHeight: CGFloat
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        let touchExtra = ChipMetrics.touchExtra(for: chipHeight)
+        FlowLayout(spacing: 6, lineSpacing: max(0, 12 - 2 * touchExtra)) {
+            content()
+        }
+        .padding(.horizontal, Theme.Metrics.screenPadding)
+        .padding(.vertical, -touchExtra)
+    }
+}
+
 enum ChipMetrics {
     /// What a chip answers on above and below its capsule, for a touch area of 44 points.
     static func touchExtra(for height: CGFloat) -> CGFloat {

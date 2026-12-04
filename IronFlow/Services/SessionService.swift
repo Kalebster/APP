@@ -9,6 +9,15 @@ enum SessionEnd: Equatable, Sendable {
     case lastCompletedSet
 }
 
+/// What "Substituir exercício" did in the session in progress.
+struct SessionReplacement {
+    /// The performed exercise that now holds the new exercise.
+    let performed: SessionExercise
+    /// Whether the sets done stayed with the old exercise and the new one came right after it, with the
+    /// sets left ("… entrou nas séries que faltam"), rather than taking its place.
+    let keepsDoneSets: Bool
+}
+
 /// Business rules for performed workouts (sessions) and their sets.
 ///
 /// At most one session is active (`endedAt == nil`). Only the active session can be
@@ -219,6 +228,74 @@ struct SessionService {
         try context.saveOrRollback()
     }
 
+    /// "Substituir exercício" in the session in progress. Changes only the session, never the planned
+    /// workout, and the sets done are never lost:
+    /// - without a set done, `exercise` takes the place of the performed exercise: its sets keep their
+    ///   number, their type and their target repetitions, without load (typed or planned) or repetitions,
+    ///   and the rest stays;
+    /// - with sets done, those stay with the performed exercise (the history keeps them with it), and
+    ///   `exercise` comes right after it with the sets not done, in the same way, and the same rest; the
+    ///   exercises after it move one place down. Should every set be done, it comes with one empty
+    ///   working set.
+    ///
+    /// The rules of adding hold: an archived exercise, or one already in the session (the performed
+    /// exercise's own included), is refused and nothing changes. All or nothing.
+    @discardableResult
+    func replaceExercise(_ performed: SessionExercise, with exercise: Exercise) throws -> SessionReplacement {
+        guard let session = performed.session, session.isActive else { throw SessionError.sessionNotActive }
+        guard !exercise.isArchived else { throw WorkoutError.exerciseArchived }
+        guard !session.exercises.contains(where: { $0.exercise?.id == exercise.id }) else {
+            throw WorkoutError.exerciseAlreadyInWorkout
+        }
+
+        let timestamp = now()
+        let logs = performed.orderedSetLogs
+        let done = logs.filter(\.isCompleted)
+        let left = logs.filter { !$0.isCompleted }
+        session.updatedAt = timestamp
+        performed.updatedAt = timestamp
+
+        guard !done.isEmpty else {
+            performed.exercise = exercise
+            performed.exerciseNameSnapshot = exercise.name
+            performed.muscleGroupSnapshotRaw = exercise.muscleGroup.rawValue
+            for log in logs {
+                clearForReplacement(log, at: timestamp)
+            }
+            try context.saveOrRollback()
+            return SessionReplacement(performed: performed, keepsDoneSets: false)
+        }
+
+        let added = SessionExercise(
+            sortIndex: performed.sortIndex + 1,
+            exerciseNameSnapshot: exercise.name,
+            muscleGroupSnapshot: exercise.muscleGroup
+        )
+        added.createdAt = timestamp
+        added.updatedAt = timestamp
+        context.insert(added)
+        added.session = session
+        added.exercise = exercise
+        added.restSeconds = performed.restSeconds
+        if left.isEmpty {
+            makeSetLog(sortIndex: 0, copying: nil, at: timestamp).sessionExercise = added
+        } else {
+            for (index, log) in left.enumerated() {
+                log.sessionExercise = added
+                log.sortIndex = index
+                clearForReplacement(log, at: timestamp)
+            }
+        }
+        SortIndexing.renumber(done, at: timestamp)
+
+        var order = session.orderedExercises.filter { $0.id != added.id }
+        let position = order.firstIndex { $0.id == performed.id }.map { $0 + 1 } ?? order.count
+        order.insert(added, at: position)
+        SortIndexing.renumber(order, at: timestamp)
+        try context.saveOrRollback()
+        return SessionReplacement(performed: added, keepsDoneSets: true)
+    }
+
     /// "Última vez" for the exercises of `session`: the sets done the last time each one was performed,
     /// by exercise id (see `LastPerformance.previousSets`). One query of the finished sessions, the most
     /// recently started first; older ones are read only while an exercise is still missing.
@@ -398,8 +475,22 @@ struct SessionService {
         return log
     }
 
+    /// A set not done, moved to another exercise: its number and type stay, and so do its target
+    /// repetitions; the load (typed or planned) and the repetitions go.
+    private func clearForReplacement(_ log: SetLog, at timestamp: Date) {
+        log.weightKg = nil
+        log.reps = nil
+        log.targetWeightKg = nil
+        log.updatedAt = timestamp
+    }
+
     /// When the most recently completed set of the session was completed; `nil` without one.
     private func lastCompletionTime(of session: Session) -> Date? {
+        Self.lastCompletionTime(of: session)
+    }
+
+    /// When the most recently completed set of `session` was completed; `nil` without one.
+    static func lastCompletionTime(of session: Session) -> Date? {
         session.exercises.flatMap(\.setLogs).compactMap { $0.isCompleted ? $0.completedAt : nil }.max()
     }
 

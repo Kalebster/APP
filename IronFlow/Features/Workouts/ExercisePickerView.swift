@@ -13,9 +13,17 @@ import SwiftUI
 ///   yet, and "Continuar" opens "Adicionar a um treino" over the picker; once it adds or creates, the picker
 ///   closes too, and "Cancelar" there comes back to the picker with the exercises still chosen.
 ///
+/// - To replace an exercise ("Substituir exercício"), in the workout editor or the session in progress: the
+///   picker opens on the exercise's group, with the line of what happens under the title and no button at
+///   the bottom. Choosing an exercise replaces at once: a direct tap (an exercise of the user's own, or a
+///   base with the equipment filter on), "Substituir" in the choice sheet, or a new exercise created here.
+///   In the sheet, the exercise being replaced shows "É o exercício atual" and one already in the workout
+///   "Já está no treino", both off. It replaces once, then closes.
+///
 /// When the search finds nothing, "+ Criar "texto"" opens the form of a new exercise over the picker; once
 /// created, the picker comes back with every filter off, the search with the new name and the new exercise
-/// chosen. The button at the bottom is off, at 35 %, while nothing is chosen, and acts once.
+/// chosen (or, to replace, it replaces with it). The button at the bottom is off, at 35 %, while nothing is
+/// chosen, and acts once.
 struct ExercisePickerView: View {
     enum Purpose {
         /// "Adicionar (N)": `onAdd` receives the chosen exercises in the order they were chosen; when it throws,
@@ -23,6 +31,9 @@ struct ExercisePickerView: View {
         case add(onAdd: @MainActor ([Exercise]) throws -> Void)
         /// "Continuar (N)": "Adicionar a um treino"; `onFinish` receives what it did, once the picker closed.
         case build(onFinish: @MainActor (AddToWorkoutOutcome) -> Void)
+        /// "Substituir exercício": `onSwap` receives the exercise chosen; when it throws, the picker stays
+        /// open and shows the error.
+        case swap(ExerciseSwap, onSwap: @MainActor (Exercise) throws -> Void)
     }
 
     let purpose: Purpose
@@ -41,8 +52,11 @@ struct ExercisePickerView: View {
     @State private var chosenGroup: ExerciseCatalog.GroupFilter = .all
     @State private var chosenEquipment: Equipment?
     @State private var errorMessage: String?
-    /// Set once the exercises were added, so a second tap while the picker closes adds nothing.
+    /// Set once the exercises were added (or one replaced), so a second tap while the picker closes does
+    /// nothing.
     @State private var isAdded = false
+    /// "Substituir" of the choice sheet: the combination chosen, replaced once the sheet has closed.
+    @State private var swapAfterChoice: UUID?
     /// The base whose choice sheet is open.
     @State private var choice: ChoiceRequest?
     /// "Adicionar a um treino", over the picker.
@@ -85,9 +99,22 @@ struct ExercisePickerView: View {
         _selection = State(initialValue: ExerciseSelection(workoutExerciseIDs: []))
     }
 
+    /// "Substituir exercício": opens on the group of the exercise replaced.
+    init(swapping swap: ExerciseSwap, workoutExerciseIDs: Set<UUID>, onSwap: @escaping @MainActor (Exercise) throws -> Void) {
+        purpose = .swap(swap, onSwap: onSwap)
+        _selection = State(initialValue: ExerciseSelection(workoutExerciseIDs: workoutExerciseIDs))
+        _chosenGroup = State(initialValue: swap.group.map(ExerciseCatalog.GroupFilter.group) ?? .all)
+    }
+
     private var isBuilding: Bool {
         if case .build = purpose { return true }
         return false
+    }
+
+    /// The exercise being replaced, in "Substituir exercício".
+    private var swap: ExerciseSwap? {
+        if case .swap(let swap, _) = purpose { return swap }
+        return nil
     }
 
     var body: some View {
@@ -99,6 +126,9 @@ struct ExercisePickerView: View {
 
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                if let swap {
+                    swapCaption(swap)
+                }
                 ExerciseFilterBar(
                     items: items,
                     group: group,
@@ -120,17 +150,28 @@ struct ExercisePickerView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             topBar
         }
-        // At the bottom, so it stays reachable over the list.
+        // At the bottom, so it stays reachable over the list; replacing has no button there.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            addBar
+            if swap == nil {
+                addBar
+            }
         }
         .screenBackground()
         .toast($toast, top: 8)
         .task {
             readTheLibrary()
         }
-        .sheet(item: $choice) { request in
-            ExerciseChoiceSheet(base: request.base, start: request.start, records: records, lastDone: lastDone, selection: $selection)
+        .sheet(item: $choice, onDismiss: replaceAfterChoice) { request in
+            ExerciseChoiceSheet(
+                base: request.base,
+                start: request.start,
+                records: records,
+                lastDone: lastDone,
+                selection: $selection,
+                swap: swap
+            ) { id in
+                swapAfterChoice = id
+            }
         }
         .sheet(item: $addRequest) { request in
             AddToWorkoutSheet(exercises: request.exercises) { done in
@@ -215,7 +256,11 @@ struct ExercisePickerView: View {
         let isSelected = selection.isSelected(id)
         let state: ExerciseCard.Selection = isInWorkout ? .inWorkout : .selectable(isSelected: isSelected)
         return Button {
-            selection.toggle(id)
+            if swap != nil {
+                replace(withExerciseID: id)
+            } else {
+                selection.toggle(id)
+            }
         } label: {
             ExerciseCard(item: item, selection: state, identifier: "picker.card")
         }
@@ -229,7 +274,11 @@ struct ExercisePickerView: View {
     private func tap(_ base: ExerciseBase, equipment: Equipment?) {
         switch Self.tapResult(of: base, equipment: equipment, selection: selection, records: records, lastDone: lastDone) {
         case .toggle(let id):
-            selection.toggle(id)
+            if swap != nil {
+                replace(withExerciseID: id)
+            } else {
+                selection.toggle(id)
+            }
         case .sheet(let start):
             guard choice == nil else { return }
             choice = ChoiceRequest(base: base, start: start)
@@ -283,7 +332,9 @@ struct ExercisePickerView: View {
         HStack(spacing: 8) {
             cancelButton
             Group {
-                if isBuilding {
+                if swap != nil {
+                    Text("Substituir exercício")
+                } else if isBuilding {
                     Text("Montar treino")
                 } else {
                     Text("Adicionar exercícios")
@@ -316,6 +367,20 @@ struct ExercisePickerView: View {
         .buttonStyle(.plain)
         .fixedSize()
         .accessibilityIdentifier("picker.cancel")
+    }
+
+    /// "Substituir exercício": what happens, under the title, centered; 24 above the search, as the
+    /// prototype's line with its 10 below and the 14 between the blocks.
+    private func swapCaption(_ swap: ExerciseSwap) -> some View {
+        Text(verbatim: swap.caption)
+            .scaledFont(13, lineHeight: 1.4, webKitLine: true)
+            .foregroundStyle(Theme.Colors.secondaryText)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, Theme.Metrics.screenPadding)
+            .padding(.bottom, 24)
+            .accessibilityIdentifier("picker.swapCaption")
     }
 
     /// "Adicionar (N)" or "Continuar (N)" over a line, off at 35 % while nothing is chosen.
@@ -366,10 +431,15 @@ struct ExercisePickerView: View {
         selection.selectedExercises(from: stored + Array(records.byKey.values))
     }
 
-    /// Back from the form with an exercise created: every filter off, the search with its name, and it chosen.
+    /// Back from the form with an exercise created: every filter off, the search with its name, and it chosen;
+    /// to replace, it replaces at once.
     private func chooseCreatedExercise() {
         guard let createdExercise else { return }
         self.createdExercise = nil
+        if swap != nil {
+            replace(with: createdExercise)
+            return
+        }
         chosenGroup = .all
         chosenEquipment = nil
         searchText = createdExercise.name
@@ -377,6 +447,30 @@ struct ExercisePickerView: View {
             selection.toggle(createdExercise.id)
         }
         toast = ToastMessage(String(localized: "Exercício criado e marcado"))
+    }
+
+    /// Once the choice sheet has closed: its "Substituir" replaces.
+    private func replaceAfterChoice() {
+        guard let id = swapAfterChoice else { return }
+        swapAfterChoice = nil
+        replace(withExerciseID: id)
+    }
+
+    private func replace(withExerciseID id: UUID) {
+        guard let exercise = (stored + Array(records.byKey.values)).first(where: { $0.id == id }) else { return }
+        replace(with: exercise)
+    }
+
+    /// "Substituir exercício": replaces once and closes; on an error the picker stays, with the error.
+    private func replace(with exercise: Exercise) {
+        guard !isAdded, case .swap(_, let onSwap) = purpose else { return }
+        do {
+            try onSwap(exercise)
+            isAdded = true
+            dismiss()
+        } catch {
+            errorMessage = UserFacingError.message(for: error)
+        }
     }
 
     private func confirm() {
@@ -394,6 +488,9 @@ struct ExercisePickerView: View {
             // A second tap while "Adicionar a um treino" opens does nothing.
             guard addRequest == nil else { return }
             addRequest = AddRequest(exercises: chosenExercises)
+        case .swap:
+            // Replacing has no button at the bottom.
+            break
         }
     }
 }
