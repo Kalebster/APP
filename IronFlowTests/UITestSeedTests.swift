@@ -328,11 +328,12 @@ struct UITestSeedTests {
 
     @Test("The prototype's history and the years of one exercise are read as items; a bad one is refused")
     func parsesTheHistories() throws {
-        #expect(try UITestSeed.parse("prototype-history,exercise-years:Supino Reto (Barra):3") == [
+        #expect(try UITestSeed.parse("prototype-history,exercise-years:Supino Reto (Barra):3,prototype-history-list") == [
             .prototypeHistory,
             .exerciseYears(exercise: "Supino Reto (Barra)", years: 3),
+            .prototypeHistoryList,
         ])
-        for list in ["prototype-history:1", "exercise-years:Supino Reto (Barra)", "exercise-years:Supino Reto (Barra):0", "exercise-years:Supino:dez"] {
+        for list in ["prototype-history:1", "prototype-history-list:1", "exercise-years:Supino Reto (Barra)", "exercise-years:Supino Reto (Barra):0", "exercise-years:Supino:dez"] {
             #expect(throws: UITestSeed.SeedError.self) { try UITestSeed.parse(list) }
         }
     }
@@ -348,6 +349,16 @@ struct UITestSeedTests {
         #expect(sessions.last?.day == DateComponents(year: 2026, month: 4, day: 24))
         #expect(sessions.last?.durationMinutes == 61)
         #expect(sessions.prefix(6).map(\.durationMinutes) == [55, 48, 62, 58, 48, 65])
+        // The totals of the prototype's list: its tonnes in kilograms, its sets and its repetitions.
+        #expect(sessions.prefix(6).map(\.volumeKg) == [8_100, 5_600, 6_200, 8_600, 5_700, 6_000])
+        #expect(sessions.prefix(6).map(\.setCount) == [16, 15, 15, 14, 15, 16])
+        #expect(sessions.prefix(6).map(\.repCount) == [152, 158, 147, 126, 150, 160])
+        #expect(sessions.last.map { [$0.volumeKg, Double($0.setCount), Double($0.repCount)] } == [5_400, 16, 144])
+        let october = sessions.filter { $0.day.month == 10 }
+        #expect(october.count == 7)
+        #expect(october.reduce(0) { $0 + $1.volumeKg } == 48_700)
+        #expect(october.reduce(0) { $0 + $1.durationMinutes } == 386)
+        #expect(sessions.filter { $0.day.month == 9 }.reduce(0) { $0 + $1.volumeKg } == 79_700)
 
         // The sets of an exercise in its sessions, the oldest first.
         func history(_ name: String) -> [(DateComponents, [String])] {
@@ -392,6 +403,25 @@ struct UITestSeedTests {
         let curlHistory = try ExerciseHistoryLoader(context: context).history(of: curl)
         #expect(curlHistory.entries.count == 104)
         #expect(curlHistory.entries.last.map { Calendar.current.isDateInToday($0.startedAt) } == false)
+    }
+
+    @Test("For the Histórico, the prototype's sessions record the totals of its list, not those of their sets")
+    func createsTheHistoryOfTheList() throws {
+        let container = try makeContainer()
+        let context = container.mainContext
+        try UITestSeed.apply([
+            .ownExercise(draft: ExerciseDraft(name: UITestPrototypeHistory.ownExerciseName, group: .back, equipment: .equipment(.machine), machine: .lever, primary: [.lats]), isArchived: false),
+            .prototypeHistoryList,
+        ], in: context)
+
+        let sessions = try context.fetch(FetchDescriptor<Session>(sortBy: [SortDescriptor(\.startedAt, order: .reverse)]))
+        #expect(sessions.count == 74)
+        #expect(sessions.prefix(3).map(\.volumeKg) == [8_100, 5_600, 6_200])
+        #expect(sessions.prefix(3).map(\.doneSetCount) == [16, 15, 15])
+        #expect(sessions.prefix(3).map(\.doneRepCount) == [152, 158, 147])
+        #expect(sessions.prefix(3).map(\.exerciseCount) == [5, 5, 6])
+        // The sets are those of the prototype's exercises, with the exercise of the user's own.
+        #expect(sessions[1].orderedExercises.map(\.exerciseNameSnapshot).last == UITestPrototypeHistory.ownExerciseName)
     }
 
     @Test("The clock is the real time, unless an interface test gives a moment with -ui-now")

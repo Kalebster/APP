@@ -118,8 +118,9 @@ private struct ExerciseSessionCard: View {
     }
 }
 
-/// One set of a session card: its number in the circle of its type's color and "kg × reps".
-private struct ExerciseSetRow: View {
+/// One set of a session card: its number in the circle of its type's color and "kg × reps". Also the sets
+/// of the detail of a finished session (`HistorySessionDetailView`).
+struct ExerciseSetRow: View {
     let record: ExerciseHistory.SetRecord
     let isBest: Bool
 

@@ -46,6 +46,8 @@ import SwiftData
 ///   (`UITestPrototypeHistory`), for the exercise screen and the Histórico with `-ui-now 2026-10-16T00:00`;
 /// - `prototype-history-own`: the same history with, in its last 6 "Pull", the prototype's exercise of the
 ///   user's own "Puxada na Máquina Articulada", which an `own-exercise` item creates before;
+/// - `prototype-history-list`: the history of `prototype-history-own` with the totals of the prototype's
+///   list (its volume, sets and repetitions, not those of its sets), for the screen Histórico;
 /// - `exercise-years:<exercise>:<years>`: that many years of finished sessions of one exercise, two a week
 ///   up to yesterday, each with a warm-up, three working sets and a failure set, the load growing slowly.
 ///
@@ -77,6 +79,7 @@ enum UITestSeed {
         case bmr(sex: BiologicalSex, age: Int, goal: WeightGoal)
         case prototypeHistory
         case prototypeHistoryWithOwn
+        case prototypeHistoryList
         case exerciseYears(exercise: String, years: Int)
     }
 
@@ -185,6 +188,8 @@ enum UITestSeed {
                 return .prototypeHistory
             case ("prototype-history-own", 1):
                 return .prototypeHistoryWithOwn
+            case ("prototype-history-list", 1):
+                return .prototypeHistoryList
             case ("exercise-years", 3):
                 guard let years = Int(parts[2]), (1...5).contains(years) else { throw SeedError.unknownItem(String(token)) }
                 return .exerciseYears(exercise: parts[1], years: years)
@@ -324,6 +329,8 @@ enum UITestSeed {
                 try insertPrototypeHistory(includingOwn: false, in: context)
             case .prototypeHistoryWithOwn:
                 try insertPrototypeHistory(includingOwn: true, in: context)
+            case .prototypeHistoryList:
+                try insertPrototypeHistory(includingOwn: true, recordingListTotals: true, in: context)
             case .exerciseYears(let name, let years):
                 try insertYears(years, of: name, in: context)
             }
@@ -361,8 +368,9 @@ enum UITestSeed {
 
     /// The prototype's sessions, at the start of their days as in the prototype (`H_S`), so the chart places
     /// them where it does, finished after their duration; with the exercise of the user's own of the
-    /// prototype when asked.
-    private static func insertPrototypeHistory(includingOwn: Bool, in context: ModelContext) throws {
+    /// prototype when asked. With `recordingListTotals`, each session records the totals of the prototype's
+    /// list instead of those of its sets, so the Histórico shows the prototype's numbers.
+    private static func insertPrototypeHistory(includingOwn: Bool, recordingListTotals: Bool = false, in context: ModelContext) throws {
         let calendar = TrainingDay.calendar
         var exercises: [String: Exercise] = [:]
         for session in UITestPrototypeHistory.sessions(includingOwn: includingOwn).reversed() {
@@ -373,7 +381,15 @@ enum UITestSeed {
                 exercises[item.name] = exercise
                 performed.append((exercise, item.sets.map { ($0.type, $0.weightKg > 0 ? $0.weightKg : nil, $0.reps) }))
             }
-            insertFinishedSession(name: session.name, start: start, minutes: session.durationMinutes, performed: performed, in: context)
+            let inserted = insertFinishedSession(name: session.name, start: start, minutes: session.durationMinutes, performed: performed, in: context)
+            if recordingListTotals {
+                SessionTotals(
+                    doneSetCount: session.setCount,
+                    doneRepCount: session.repCount,
+                    exerciseCount: inserted.exerciseCount,
+                    volumeKg: session.volumeKg
+                ).record(in: inserted)
+            }
         }
         try context.save()
     }
@@ -399,13 +415,14 @@ enum UITestSeed {
     }
 
     /// A finished session with its exercises and their sets, all done.
+    @discardableResult
     private static func insertFinishedSession(
         name: String,
         start: Date,
         minutes: Int,
         performed: [(Exercise, [(SetType, Double?, Int)])],
         in context: ModelContext
-    ) {
+    ) -> Session {
         let session = Session(startedAt: start, workoutNameSnapshot: name)
         context.insert(session)
         session.endedAt = start.addingTimeInterval(Double(minutes) * 60)
@@ -424,6 +441,7 @@ enum UITestSeed {
             }
         }
         SessionTotals(of: session).record(in: session)
+        return session
     }
 
     // MARK: - Private

@@ -525,7 +525,7 @@ struct SessionServiceTests {
         #expect(HistorySessionDetail(session).exercises.map(\.name) == ["Rosca Direta"])
     }
 
-    @Test("A session finished before keeps its sets not done, \"Não concluída\" in its detail, when another is finished")
+    @Test("A session finished before keeps its sets not done when another is finished; its detail shows the sets done")
     func finishKeepsTheOlderHistory() throws {
         // Recorded before sets not done stopped being saved: one set done and one not.
         let old = Session(startedAt: harness.clock.current.addingTimeInterval(-86_400), workoutNameSnapshot: "Push")
@@ -553,8 +553,7 @@ struct SessionServiceTests {
         #expect(old.orderedExercises.map { $0.orderedSetLogs.map(\.id) } == [[oldDone.id, oldNotDone.id]])
         #expect(old.updatedAt == oldUpdatedAt)
         let sets = try #require(HistorySessionDetail(old).exercises.first).sets
-        #expect(sets.map(\.isCompleted) == [true, false])
-        #expect(sets[1].accessibilityText == "Série 2, Meta: 6–8, Sem carga, Sem repetições, Não concluída")
+        #expect(sets == [ExerciseHistory.SetRecord(number: 1, type: .working, weightKg: 20, reps: 10)])
     }
 
     @Test("A session without any completed set cannot be finished and stays intact")

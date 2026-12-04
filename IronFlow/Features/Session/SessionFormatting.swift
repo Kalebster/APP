@@ -84,9 +84,7 @@ enum SessionFormatting {
     /// "Qui, 15 out": the abbreviated weekday, the day and the abbreviated month; the year is added for
     /// another year: "Qui, 15 out 2025". The day, month and year are those of `calendar`.
     static func weekdayDateText(_ date: Date, now: Date = AppClock.now, calendar: Calendar = .current) -> String {
-        let weekday = calendar.component(.weekday, from: date)
-        let name = weekdayAbbreviations.indices.contains(weekday - 1) ? weekdayAbbreviations[weekday - 1] : ""
-        return "\(name), \(shortDateText(date, now: now, calendar: calendar))"
+        "\(weekdayAbbreviation(calendar.component(.weekday, from: date))), \(shortDateText(date, now: now, calendar: calendar))"
     }
 
     /// "sexta-feira, 16 de outubro", in the time zone of `calendar`: what VoiceOver reads for a date.
@@ -237,6 +235,12 @@ enum SessionFormatting {
     /// The abbreviated month ("set"), from 1 for January.
     static func monthAbbreviation(_ month: Int) -> String {
         monthAbbreviations.indices.contains(month - 1) ? monthAbbreviations[month - 1] : ""
+    }
+
+    /// The abbreviated weekday with a capital letter ("Qui"), from 1 for Sunday, as `Calendar` numbers
+    /// them; empty for no weekday.
+    static func weekdayAbbreviation(_ weekday: Int) -> String {
+        weekdayAbbreviations.indices.contains(weekday - 1) ? weekdayAbbreviations[weekday - 1] : ""
     }
 
     /// The whole name of `month` (1 = January), in lowercase: "maio", "outubro"; empty for no month.
