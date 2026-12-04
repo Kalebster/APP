@@ -452,6 +452,12 @@ jobs:
         if: always()
         run: ci/build-warnings.sh
 
+      # The attachments of the test, as in ui-tests: when it fails, the report below prints what was on
+      # the app's screen.
+      - name: Export screenshots
+        if: always()
+        run: ci/export-screenshots.sh
+
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -472,6 +478,18 @@ jobs:
             ${{ env.RESULT_BUNDLE_PATH }}
           if-no-files-found: warn
           retention-days: 7
+
+      # Diagnostics of this machine (ci/ci_diagnostics.py), as in ui-tests: printed last, and added to the
+      # run summary. They never change the result of the job.
+      - name: Report CI diagnostics
+        if: always()
+        continue-on-error: true
+        env:
+          DIAGNOSTICS_TITLE: desempenho com 3 anos
+          BUILD_OUTCOME: ${{ steps.build_for_testing.outcome }}
+          SIMULATOR_OUTCOME: ${{ steps.simulator.outcome }}
+          UI_OUTCOME: ${{ steps.performance_test.outcome }}
+        run: python3 ci/ci_diagnostics.py
 
   # The unit tests and the Release build, on a machine of their own while the interface tests run. It
   # also lists the interface tests of the built bundle and fails if one is in no part of

@@ -11,7 +11,8 @@ import SwiftUI
 ///
 /// In an interface test of a Debug build launched with `-ui-perf`, each duration is also written to the
 /// log, with the opening (from the start of the process) and the scrolling of the Início and the
-/// Histórico, watched frame by frame: the time frames came late and the time scrolled. The CI job
+/// Histórico, watched frame by frame: the time frames came late and the time scrolled; with
+/// `-ui-perf-empty`, the names end in " (sem dados)". The CI job
 /// "Desempenho com 3 anos" reads them from the simulator's log (`ci/performance.py`). Nothing here reads
 /// or writes data, and nothing personal is logged: only the moment's name and its durations.
 @MainActor
@@ -59,6 +60,16 @@ enum PerformanceTrace {
         #endif
     }()
 
+    /// Added to the names in the log when the test goes through the same moments without data first
+    /// (`-ui-perf-empty`): what the simulator and the Debug build take by themselves, on the same machine.
+    private static let nameSuffix: String = {
+        #if DEBUG
+        return ProcessInfo.processInfo.arguments.contains("-ui-perf-empty") ? " (sem dados)" : ""
+        #else
+        return ""
+        #endif
+    }()
+
     // MARK: - Intervals
 
     /// Starts `moment` now; one started before and not ended is dropped.
@@ -74,7 +85,7 @@ enum PerformanceTrace {
         guard let interval = started.removeValue(forKey: moment) else { return }
         FrameTicker.once {
             endInterval(moment, interval.state)
-            report("Medição|\(moment.name)|\(milliseconds(interval.start.duration(to: .now)))")
+            report("Medição|\(moment.name)\(nameSuffix)|\(milliseconds(interval.start.duration(to: .now)))")
         }
     }
 
@@ -91,7 +102,7 @@ enum PerformanceTrace {
         FrameTicker.once {
             signposter.emitEvent("Abertura")
             guard isReporting, !ProcessInfo.processInfo.arguments.contains("-ui-seed"), let start = processStart else { return }
-            report("Medição|Abertura|\(milliseconds(Date().timeIntervalSince(start)))")
+            report("Medição|Abertura\(nameSuffix)|\(milliseconds(Date().timeIntervalSince(start)))")
         }
     }
 
@@ -109,7 +120,7 @@ enum PerformanceTrace {
         } else if new == .idle, let watch = scrolling {
             scrolling = nil
             guard let result = watch.stop() else { return }
-            report("Rolagem|\(screen)|\(milliseconds(result.late))|\(milliseconds(result.duration))")
+            report("Rolagem|\(screen)\(nameSuffix)|\(milliseconds(result.late))|\(milliseconds(result.duration))")
         }
     }
 
