@@ -176,12 +176,7 @@ Protótipo e medidas
 - Diferença aceitável: até 1 pt.
 
 Relatório final de cada etapa
-- O que foi feito, com os commits.
-- Resultado do CI, com o link do run.
-- Screenshots novos e que mudaram.
-- Achados do /code-review e o que foi feito com cada um.
-- "O que decidi sozinho" (seção 18).
-- "Para o dono decidir": cada divergência entre o protótipo e o código, sem mudar nada antes da resposta.
+- Segue a seção 20, com uma linha do que foi feito; as divergências entre o protótipo e o código entram nas perguntas no fim, sem mudar nada até a resposta.
 - Perguntas ao dono sempre no fim da mensagem (do plano ou do relatório), com opções em letras e a recomendação marcada. Nunca use uma ferramenta de pergunta que pare o trabalho no meio: termine tudo o que dá para fazer e pergunte no fim.
 
 ---
