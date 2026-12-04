@@ -5,7 +5,7 @@ import XCTest
 /// seed (`-ui-seed`); the screenshots are compared with the model. The states reached through the
 /// screens are checked by `HomeUITests` (no workouts), `HomeSessionUITests` (in progress) and
 /// `WeeklyPlanUITests` (planned and finished through the plan).
-final class HomeScreenUITests: IronFlowUITestCase {
+final class HomeScreenUITests: IronFlowUITestCase, CountsByPeriod {
     /// Push, Pull and Pernas with exercises of the built-in library, like the model.
     private let workouts = [
         "workout:Push:Supino Reto (Barra)|Supino Inclinado (Halter)|Desenvolvimento (Halter)|Tríceps Corda (Polia)",

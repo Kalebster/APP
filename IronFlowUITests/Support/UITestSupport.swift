@@ -68,6 +68,27 @@ func pixelsDiffer(_ first: [UInt8], _ second: [UInt8]) -> Bool {
 /// without it is taken after `waitForToastToLeave`, so no screenshot changes.
 let longToastArguments = ["-ui-toast-seconds", "15"]
 
+/// The moment the tests that count by day, week or month start from (`AppClock`, a test hook of Debug
+/// builds): a Wednesday at noon in the middle of a month, so no test crosses midnight, a Monday or the
+/// first of a month while it runs, whatever the time of the CI machine.
+let periodNowArguments = ["-ui-now", "2026-10-14T12:00"]
+
+/// The moment of `periodNowArguments` as the app reads it, in the device's time zone: what a test that
+/// counts by period compares with ("hoje", the day's number, the month's name), never the real date.
+let periodNow: Date = {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = .current
+    return calendar.date(from: DateComponents(year: 2026, month: 10, day: 14, hour: 12)) ?? .distantPast
+}()
+
+/// The prototype's today (16 October 2026, at its start, as its script's `H_TODAY`), for the screens
+/// compared with it that read the prototype's history (`prototype-history`).
+let prototypeNowArguments = ["-ui-now", "2026-10-16T00:00"]
+
+/// A test class whose tests count by day, week or month ("hoje", "esta semana", "no mês"): every launch
+/// starts at `periodNowArguments`, unless the test gives its own moment.
+protocol CountsByPeriod {}
+
 /// The base of every interface test. When a test fails it keeps the text of what was on the app's
 /// screen, which the CI report prints: a failure message says which element was not found, and this
 /// says what was there instead. Xcode attaches only the query that failed, not the screen.
@@ -102,6 +123,9 @@ extension XCTestCase {
             // Percent-encoded (ASCII only), so accented names reach the app as written; `UITestSeed` decodes it.
             let list = seed.joined(separator: ",")
             arguments += ["-ui-seed", list.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? list]
+        }
+        if self is CountsByPeriod, !extraArguments.contains("-ui-now") {
+            arguments += periodNowArguments
         }
         app.launchArguments = arguments + extraArguments
         app.launch()

@@ -58,9 +58,9 @@ struct SessionHeader: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("session.name")
             HStack(spacing: 8) {
-                TimelineView(.periodic(from: startedAt, by: 1)) { timeline in
+                TimelineView(.periodic(from: AppClock.realDate(of: startedAt), by: 1)) { timeline in
                     Label {
-                        Text(verbatim: SessionFormatting.elapsedText(from: startedAt, to: timeline.date))
+                        Text(verbatim: SessionFormatting.elapsedText(from: startedAt, to: AppClock.date(atReal: timeline.date)))
                     } icon: {
                         AppIcon(.clock, size: 12)
                     }

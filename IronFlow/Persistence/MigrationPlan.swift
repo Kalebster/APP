@@ -4,7 +4,7 @@ import SwiftData
 /// each with the stage that migrates from the previous version.
 enum IronFlowMigrationPlan: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] {
-        [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self, SchemaV6.self, SchemaV7.self, SchemaV8.self]
+        [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self, SchemaV6.self, SchemaV7.self, SchemaV8.self, SchemaV9.self]
     }
 
     static var stages: [MigrationStage] {
@@ -31,6 +31,16 @@ enum IronFlowMigrationPlan: SchemaMigrationPlan {
             // of the user's own chooses. The new attributes are optional or empty, so every exercise already
             // stored has none of them; every other V7 record is kept as it is.
             .lightweight(fromVersion: SchemaV7.self, toVersion: SchemaV8.self),
+            // V9 adds to the sessions their day, time zone and totals, the goal of each week and indexes.
+            // The new attributes have defaults; once they exist, every session gets the day and time zone
+            // of the device, every finished session its totals, and the current week the goal of the plan
+            // (`SessionRecordsMigration`). No record is removed.
+            .custom(
+                fromVersion: SchemaV8.self,
+                toVersion: SchemaV9.self,
+                willMigrate: nil,
+                didMigrate: { context in try SessionRecordsMigration.fill(context) }
+            ),
         ]
     }
 }

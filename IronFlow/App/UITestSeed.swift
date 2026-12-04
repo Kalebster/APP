@@ -43,7 +43,7 @@ import SwiftData
 ///   "lose"), and a date of birth on 1 January that gives that age in full years today;
 /// - `prototype-history`: the finished sessions of the approved prototype's history ("Push", "Pull" and
 ///   "Pernas", 24 April to 15 October 2026, at the start of each day), with the sets of its 15 exercises
-///   (`UITestPrototypeHistory`), for the exercise screen with `-ui-today 2026-10-16`;
+///   (`UITestPrototypeHistory`), for the exercise screen and the Histórico with `-ui-now 2026-10-16T00:00`;
 /// - `prototype-history-own`: the same history with, in its last 6 "Pull", the prototype's exercise of the
 ///   user's own "Puxada na Máquina Articulada", which an `own-exercise` item creates before;
 /// - `exercise-years:<exercise>:<years>`: that many years of finished sessions of one exercise, two a week
@@ -205,7 +205,7 @@ enum UITestSeed {
                 }
             case .planToday(let name):
                 let workout = try findWorkout(named: name, in: context)
-                let weekday = TrainingDay.planWeekday(of: .now, calendar: TrainingDay.calendar)
+                let weekday = TrainingDay.planWeekday(of: AppClock.now, calendar: TrainingDay.calendar)
                 try WeeklyPlanService(context: context).setWorkout(workout, for: weekday)
             case .plan(let name, let weekdays):
                 let workout = try findWorkout(named: name, in: context)
@@ -214,7 +214,7 @@ enum UITestSeed {
                 }
             case .finishedSessions(let name, let count):
                 let workout = try findWorkout(named: name, in: context)
-                let now = Date.now
+                let now = AppClock.now
                 for index in 0..<count {
                     let start = now.addingTimeInterval(-7_200 * Double(count - index))
                     try finishSession(of: workout, startedAt: start, in: context) { logs, service in
@@ -223,7 +223,7 @@ enum UITestSeed {
                 }
             case .sessionDetail(let name):
                 let workout = try findWorkout(named: name, in: context)
-                let session = try finishSession(of: workout, startedAt: Date.now.addingTimeInterval(-7_200), in: context) { logs, service in
+                let session = try finishSession(of: workout, startedAt: AppClock.now.addingTimeInterval(-7_200), in: context) { logs, service in
                     try service.completeSet(logs[0], weightKg: 20, reps: 10)
                     try service.completeSet(logs[1], weightKg: nil, reps: 12)
                 }
@@ -243,7 +243,7 @@ enum UITestSeed {
                 try context.save()
             case .openSession(let name):
                 let workout = try findWorkout(named: name, in: context)
-                let start = Date.now.addingTimeInterval(-10_800)
+                let start = AppClock.now.addingTimeInterval(-10_800)
                 let clock = SeedClock(start)
                 let service = SessionService(context: context, now: { clock.current })
                 let session = try service.startSession(from: workout)
@@ -252,7 +252,7 @@ enum UITestSeed {
                 try service.completeSet(session.orderedExercises[0].orderedSetLogs[0], weightKg: nil, reps: 10)
             case .finishedToday(let name):
                 let workout = try findWorkout(named: name, in: context)
-                let now = Date.now
+                let now = AppClock.now
                 let start = max(TrainingDay.calendar.startOfDay(for: now), now.addingTimeInterval(-3_300))
                 let clock = SeedClock(start)
                 let service = SessionService(context: context, now: { clock.current })
@@ -262,7 +262,7 @@ enum UITestSeed {
                 try service.finishSession(session)
             case .lastTime(let name):
                 let workout = try findWorkout(named: name, in: context)
-                let start = Date.now.addingTimeInterval(-86_400)
+                let start = AppClock.now.addingTimeInterval(-86_400)
                 let clock = SeedClock(start)
                 let service = SessionService(context: context, now: { clock.current })
                 let session = try service.startSession(from: workout)
@@ -307,7 +307,7 @@ enum UITestSeed {
                 }
             case .weights(let records):
                 for record in records {
-                    let measuredAt = TrainingDay.calendar.date(byAdding: .day, value: -record.daysAgo, to: .now) ?? .now
+                    let measuredAt = TrainingDay.calendar.date(byAdding: .day, value: -record.daysAgo, to: AppClock.now) ?? AppClock.now
                     try ProfileService(context: context, now: { measuredAt }).recordWeight(record.weightKg)
                 }
             case .profile(let heightCm, let goalKcal):
@@ -316,7 +316,7 @@ enum UITestSeed {
                 try service.setDailyCalorieGoal(goalKcal)
             case .bmr(let sex, let age, let goal):
                 let service = ProfileService(context: context)
-                let year = TrainingDay.calendar.component(.year, from: .now) - age
+                let year = TrainingDay.calendar.component(.year, from: AppClock.now) - age
                 try service.setSex(sex)
                 try service.setBirthDate(BirthDate(day: 1, month: 1, year: year))
                 try service.setWeightGoal(goal)
@@ -382,7 +382,7 @@ enum UITestSeed {
     private static func insertYears(_ years: Int, of name: String, in context: ModelContext) throws {
         let exercise = try findExercise(named: name, in: context)
         let calendar = TrainingDay.calendar
-        let today = calendar.startOfDay(for: .now)
+        let today = calendar.startOfDay(for: AppClock.now)
         let count = years * 52 * 2
         for index in 0..<count {
             // Every 3 or 4 days, the oldest first, at 18:00.
@@ -423,6 +423,7 @@ enum UITestSeed {
                 log.completedAt = start.addingTimeInterval(Double(position * 600 + index * 120))
             }
         }
+        SessionTotals(of: session).record(in: session)
     }
 
     // MARK: - Private

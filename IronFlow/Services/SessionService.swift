@@ -27,7 +27,7 @@ struct SessionService {
     let context: ModelContext
     let now: @MainActor () -> Date
 
-    init(context: ModelContext, now: @escaping @MainActor () -> Date = { Date.now }) {
+    init(context: ModelContext, now: @escaping @MainActor () -> Date = { AppClock.now }) {
         self.context = context
         self.now = now
     }
@@ -296,14 +296,30 @@ struct SessionService {
         return SessionReplacement(performed: added, keepsDoneSets: true)
     }
 
+    /// How many finished sessions "Última vez" reads at a time.
+    nonisolated static var lastPerformanceBatchSize: Int { 20 }
+
     /// "Última vez" for the exercises of `session`: the sets done the last time each one was performed,
-    /// by exercise id (see `LastPerformance.previousSets`). One query of the finished sessions, the most
-    /// recently started first; older ones are read only while an exercise is still missing.
+    /// by exercise id (see `LastPerformance.previousSets`). The finished sessions are read
+    /// `lastPerformanceBatchSize` at a time, the most recently started first, and only while an exercise
+    /// is still missing, so a long history is not read when the last workouts already have every exercise.
     func lastPerformances(for session: Session) throws -> [UUID: [PreviousSet]] {
         let exerciseIDs = Set(session.exercises.compactMap { $0.exercise?.id })
         guard !exerciseIDs.isEmpty else { return [:] }
-        let finished = try context.fetch(Self.finishedSessionsDescriptor)
-        return LastPerformance.previousSets(for: exerciseIDs, in: finished, excluding: session.id)
+        var found: [UUID: [PreviousSet]] = [:]
+        var descriptor = Self.finishedSessionsDescriptor
+        descriptor.fetchLimit = Self.lastPerformanceBatchSize
+        var offset = 0
+        while found.count < exerciseIDs.count {
+            descriptor.fetchOffset = offset
+            let batch = try context.fetch(descriptor)
+            let missing = exerciseIDs.subtracting(found.keys)
+            // A batch is newer than the next one, so what it finds is the last time.
+            found.merge(LastPerformance.previousSets(for: missing, in: batch, excluding: session.id)) { kept, _ in kept }
+            guard batch.count == Self.lastPerformanceBatchSize else { break }
+            offset += batch.count
+        }
+        return found
     }
 
     /// Changes the type of a set of the active session, done or not. Changes only the session, never
@@ -419,6 +435,8 @@ struct SessionService {
         SortIndexing.renumber(kept, at: timestamp)
         session.endedAt = endTime(of: session, at: requested, now: timestamp)
         session.updatedAt = timestamp
+        // The sets not done were deleted above and count nothing: the totals are those of what was done.
+        SessionTotals(of: session).record(in: session)
         try context.saveOrRollback()
     }
 

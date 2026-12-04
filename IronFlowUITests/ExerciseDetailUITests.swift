@@ -7,7 +7,7 @@ import XCTest
 final class ExerciseDetailUITests: IronFlowUITestCase {
     /// The prototype's history and its "today".
     private let prototype = ["prototype-history"]
-    private let prototypeToday = ["-ui-today", "2026-10-16"]
+    private let prototypeToday = prototypeNowArguments
 
     // MARK: - Helpers
 

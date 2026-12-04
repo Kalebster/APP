@@ -5,7 +5,7 @@ import XCTest
 /// Runs on an in-memory store with the built-in library; the workouts and finished sessions the tests
 /// look at come ready (`-ui-seed`). Creating a workout through the screens is checked by
 /// `WorkoutUITests`, and finishing a session through the screens by `SessionUITests`.
-final class WorkoutsScreenUITests: IronFlowUITestCase {
+final class WorkoutsScreenUITests: IronFlowUITestCase, CountsByPeriod {
     /// Push, Pull and Pernas with exercises of the built-in library, like the model.
     private let workouts = [
         "workout:Push:Supino Reto (Barra)|Supino Inclinado (Halter)|Desenvolvimento (Halter)|Tríceps Corda (Polia)",

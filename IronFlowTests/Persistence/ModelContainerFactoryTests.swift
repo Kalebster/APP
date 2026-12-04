@@ -5,8 +5,8 @@ import Testing
 
 @MainActor
 struct ModelContainerFactoryTests {
-    @Test("Store uses schema V7: the seven main models with the set type and the rest between sets, the body data with the calculator's choices, the days trained outside the app and the weekly plan")
-    func schemaV7() throws {
+    @Test("Store uses schema V9: the seven main models with the set type, the rest between sets and the session's day and totals, the body data with the calculator's choices, the days trained outside the app, the weekly plan and the goal of each week")
+    func schemaV9() throws {
         let container = try ModelContainerFactory.makeInMemory()
 
         let entityNames = Set(container.schema.entities.map(\.name))
@@ -15,7 +15,7 @@ struct ModelContainerFactoryTests {
             "Session", "SessionExercise", "SetLog",
             "BodyWeightEntry", "UserProfile",
             "ExternalWorkoutDay",
-            "WeeklyPlanDay",
+            "WeeklyPlanDay", "WeekGoal",
         ])
         let setEntities = container.schema.entities.filter { ["PlannedSet", "SetLog"].contains($0.name) }
         #expect(setEntities.count == 2)
@@ -27,6 +27,8 @@ struct ModelContainerFactoryTests {
         for entity in exerciseEntities {
             #expect(entity.attributes.contains { $0.name == "restSeconds" }, "\(entity.name) has no rest")
         }
+        let session = try #require(container.schema.entities.first { $0.name == "Session" })
+        #expect(Set(session.attributes.map(\.name)).isSuperset(of: ["dayKey", "timeZoneIdentifier", "doneSetCount", "doneRepCount", "exerciseCount", "volumeKg"]))
         let profile = try #require(container.schema.entities.first { $0.name == "UserProfile" })
         let profileAttributes = Set(profile.attributes.map(\.name))
         #expect(profileAttributes.isSuperset(of: ["sexRaw", "birthDay", "birthMonth", "birthYear", "activityLevelRaw", "weightGoalRaw"]))
@@ -61,14 +63,23 @@ struct ModelContainerFactoryTests {
         let v8 = Set(SchemaV8.models.map { ObjectIdentifier($0) })
         #expect(v7.intersection(v8) == Set(reusedBy7.map { ObjectIdentifier($0) }))
         #expect(SchemaV8.models.count == 11)
-        // The app's main models are the version 8 ones.
-        #expect(ObjectIdentifier(Exercise.self) == ObjectIdentifier(SchemaV8.Exercise.self))
-        #expect(ObjectIdentifier(PlannedSet.self) == ObjectIdentifier(SchemaV8.PlannedSet.self))
-        #expect(ObjectIdentifier(SetLog.self) == ObjectIdentifier(SchemaV8.SetLog.self))
-        #expect(ObjectIdentifier(Workout.self) == ObjectIdentifier(SchemaV8.Workout.self))
-        #expect(ObjectIdentifier(WorkoutExercise.self) == ObjectIdentifier(SchemaV8.WorkoutExercise.self))
-        #expect(ObjectIdentifier(SessionExercise.self) == ObjectIdentifier(SchemaV8.SessionExercise.self))
-        #expect(ObjectIdentifier(Session.self) == ObjectIdentifier(SchemaV8.Session.self))
+        // Version 9 redeclares the seven main models, the body weights and the days marked (for their
+        // indexes), adds the goal of each week, and reuses the profile and the weekly plan of version 8.
+        let v9 = Set(SchemaV9.models.map { ObjectIdentifier($0) })
+        let reusedBy9: [any PersistentModel.Type] = [SchemaV6.UserProfile.self, SchemaV4.WeeklyPlanDay.self]
+        #expect(v8.intersection(v9) == Set(reusedBy9.map { ObjectIdentifier($0) }))
+        #expect(SchemaV9.models.count == 12)
+        // The app's models are the version 9 ones.
+        #expect(ObjectIdentifier(Exercise.self) == ObjectIdentifier(SchemaV9.Exercise.self))
+        #expect(ObjectIdentifier(PlannedSet.self) == ObjectIdentifier(SchemaV9.PlannedSet.self))
+        #expect(ObjectIdentifier(SetLog.self) == ObjectIdentifier(SchemaV9.SetLog.self))
+        #expect(ObjectIdentifier(Workout.self) == ObjectIdentifier(SchemaV9.Workout.self))
+        #expect(ObjectIdentifier(WorkoutExercise.self) == ObjectIdentifier(SchemaV9.WorkoutExercise.self))
+        #expect(ObjectIdentifier(SessionExercise.self) == ObjectIdentifier(SchemaV9.SessionExercise.self))
+        #expect(ObjectIdentifier(Session.self) == ObjectIdentifier(SchemaV9.Session.self))
+        #expect(ObjectIdentifier(BodyWeightEntry.self) == ObjectIdentifier(SchemaV9.BodyWeightEntry.self))
+        #expect(ObjectIdentifier(ExternalWorkoutDay.self) == ObjectIdentifier(SchemaV9.ExternalWorkoutDay.self))
+        #expect(ObjectIdentifier(WeekGoal.self) == ObjectIdentifier(SchemaV9.WeekGoal.self))
 
         #expect(SchemaV1.versionIdentifier == Schema.Version(1, 0, 0))
         #expect(SchemaV2.versionIdentifier == Schema.Version(2, 0, 0))
@@ -78,12 +89,13 @@ struct ModelContainerFactoryTests {
         #expect(SchemaV6.versionIdentifier == Schema.Version(6, 0, 0))
         #expect(SchemaV7.versionIdentifier == Schema.Version(7, 0, 0))
         #expect(SchemaV8.versionIdentifier == Schema.Version(8, 0, 0))
+        #expect(SchemaV9.versionIdentifier == Schema.Version(9, 0, 0))
         #expect(IronFlowMigrationPlan.schemas.map { ObjectIdentifier($0) } == [
             ObjectIdentifier(SchemaV1.self), ObjectIdentifier(SchemaV2.self), ObjectIdentifier(SchemaV3.self),
             ObjectIdentifier(SchemaV4.self), ObjectIdentifier(SchemaV5.self), ObjectIdentifier(SchemaV6.self),
-            ObjectIdentifier(SchemaV7.self), ObjectIdentifier(SchemaV8.self),
+            ObjectIdentifier(SchemaV7.self), ObjectIdentifier(SchemaV8.self), ObjectIdentifier(SchemaV9.self),
         ])
-        #expect(IronFlowMigrationPlan.stages.count == 7)
+        #expect(IronFlowMigrationPlan.stages.count == 8)
     }
 
     @Test("In-memory stores are isolated from each other")

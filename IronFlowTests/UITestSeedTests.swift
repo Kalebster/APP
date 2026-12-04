@@ -394,15 +394,31 @@ struct UITestSeedTests {
         #expect(curlHistory.entries.last.map { Calendar.current.isDateInToday($0.startedAt) } == false)
     }
 
-    @Test("The exercise screen's today is now, unless an interface test gives a day with -ui-today")
-    func exerciseScreenToday() throws {
-        let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
-        #expect(ExerciseDetailToday.current(arguments: [], now: now) == now)
-        #expect(ExerciseDetailToday.current(arguments: ["-ui-today", "2026-10-16"], now: now) == now)
-        let day = ExerciseDetailToday.current(arguments: ["-ui-testing", "-ui-today", "2026-10-16"], now: now)
-        let components = TrainingDay.calendar.dateComponents([.year, .month, .day, .hour], from: day)
-        #expect(components == DateComponents(year: 2026, month: 10, day: 16, hour: 0))
-        #expect(ExerciseDetailToday.current(arguments: ["-ui-testing", "-ui-today", "ontem"], now: now) == now)
+    @Test("The clock is the real time, unless an interface test gives a moment with -ui-now")
+    func clockOffset() throws {
+        let realNow = Date(timeIntervalSinceReferenceDate: 800_000_000.4)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Sao_Paulo"))
+        #expect(AppClock.launchOffset(for: [], realNow: realNow, calendar: calendar) == 0)
+        #expect(AppClock.launchOffset(for: ["-ui-now", "2026-10-16T12:00"], realNow: realNow, calendar: calendar) == 0)
+        let offset = AppClock.launchOffset(for: ["-ui-testing", "-ui-now", "2026-10-16T12:00"], realNow: realNow, calendar: calendar)
+        #expect(offset == offset.rounded())
+        let moment = realNow.addingTimeInterval(offset)
+        let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: moment)
+        #expect(components == DateComponents(year: 2026, month: 10, day: 16, hour: 12, minute: 0))
+        for text in ["2026-10-16", "ontem", "2026-02-30T12:00", "2026-10-16T24:00", "2026-13-01T08:00", "2026-10-16T12"] {
+            #expect(AppClock.launchOffset(for: ["-ui-testing", "-ui-now", text], realNow: realNow, calendar: calendar) == 0, "\(text)")
+        }
+        #expect(AppClock.launchOffset(for: ["-ui-testing", "-ui-now"], realNow: realNow, calendar: calendar) == 0)
+    }
+
+    @Test("Without -ui-now the clock is the real time, and its conversions change nothing")
+    func clockWithoutTheHook() {
+        #expect(AppClock.offset == 0)
+        let date = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        #expect(AppClock.date(atReal: date) == date)
+        #expect(AppClock.realDate(of: date) == date)
+        #expect(abs(AppClock.now.timeIntervalSinceNow) < 1)
     }
 
     @Test("The list arrives percent-encoded, so an accented exercise name is found as written")

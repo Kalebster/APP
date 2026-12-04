@@ -20,8 +20,9 @@ struct WeekSummaryTests {
         try #require(calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute)))
     }
 
-    private func finishedSession(startedAt start: Date, in context: ModelContext) -> Session {
-        let session = Session(startedAt: start, workoutNameSnapshot: "Push")
+    /// A session finished an hour after it started, recorded on its day in `calendar`'s time zone.
+    private func finishedSession(startedAt start: Date, calendar: Calendar, in context: ModelContext) -> Session {
+        let session = Session(startedAt: start, workoutNameSnapshot: "Push", timeZone: calendar.timeZone)
         session.endedAt = start.addingTimeInterval(3_600)
         context.insert(session)
         return session
@@ -104,16 +105,16 @@ struct WeekSummaryTests {
         let now = try date(2026, 10, 14, 15, in: calendar)
         let week = WeekSummary.week(containing: now, calendar: calendar)
 
-        let inProgress = try Session(startedAt: date(2026, 10, 14, 14, in: calendar), workoutNameSnapshot: "Pull")
+        let inProgress = try Session(startedAt: date(2026, 10, 14, 14, in: calendar), workoutNameSnapshot: "Pull", timeZone: calendar.timeZone)
         context.insert(inProgress)
         let sessions = try [
-            finishedSession(startedAt: date(2026, 10, 12, 8, in: calendar), in: context),
-            finishedSession(startedAt: date(2026, 10, 12, 19, in: calendar), in: context),
-            finishedSession(startedAt: date(2026, 10, 14, 7, in: calendar), in: context),
+            finishedSession(startedAt: date(2026, 10, 12, 8, in: calendar), calendar: calendar, in: context),
+            finishedSession(startedAt: date(2026, 10, 12, 19, in: calendar), calendar: calendar, in: context),
+            finishedSession(startedAt: date(2026, 10, 14, 7, in: calendar), calendar: calendar, in: context),
             // Started on the Sunday before and finished on Monday: it belongs to the week before.
-            finishedSession(startedAt: date(2026, 10, 11, 23, 30, in: calendar), in: context),
+            finishedSession(startedAt: date(2026, 10, 11, 23, 30, in: calendar), calendar: calendar, in: context),
             // Started on the next Monday: it belongs to the next week.
-            finishedSession(startedAt: date(2026, 10, 19, 0, 0, in: calendar), in: context),
+            finishedSession(startedAt: date(2026, 10, 19, 0, 0, in: calendar), calendar: calendar, in: context),
             inProgress,
         ]
         try context.save()
@@ -161,8 +162,8 @@ struct WeekSummaryTests {
         let now = try date(2026, 10, 14, 15, in: calendar)
         let week = WeekSummary.week(containing: now, calendar: calendar)
         let sessions = try [
-            finishedSession(startedAt: date(2026, 10, 12, 8, in: calendar), in: context),
-            finishedSession(startedAt: date(2026, 10, 14, 7, in: calendar), in: context),
+            finishedSession(startedAt: date(2026, 10, 12, 8, in: calendar), calendar: calendar, in: context),
+            finishedSession(startedAt: date(2026, 10, 14, 7, in: calendar), calendar: calendar, in: context),
         ]
         try context.save()
 
@@ -201,7 +202,7 @@ struct WeekSummaryTests {
         // Thursday the 15th; Monday, Wednesday, Thursday and Saturday are planned.
         let now = try date(2026, 10, 15, 15, in: calendar)
         let week = WeekSummary.week(containing: now, calendar: calendar)
-        let sessions = try [finishedSession(startedAt: date(2026, 10, 12, 8, in: calendar), in: context)]
+        let sessions = try [finishedSession(startedAt: date(2026, 10, 12, 8, in: calendar), calendar: calendar, in: context)]
         try context.save()
 
         let days = WeekSummary.days(

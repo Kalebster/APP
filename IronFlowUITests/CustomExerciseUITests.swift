@@ -8,7 +8,7 @@ final class CustomExerciseUITests: IronFlowUITestCase {
     /// The prototype's exercise of the user's own, with its muscles, and its other one.
     private let puxada = "own-exercise:Puxada na Máquina Articulada:back:machine:lever:lats:biceps|upperBack"
     private let pendulo = "own-exercise:Agachamento Pêndulo:quadriceps:machine:lever:quadriceps:glutes|adductors"
-    private let prototypeToday = ["-ui-today", "2026-10-16"]
+    private let prototypeToday = prototypeNowArguments
     /// Keeps each notice 45 s on screen, for the tests that take no screenshot after a notice and do not
     /// wait for one to leave. These tests run in the first minutes of each CI machine, when the app went
     /// 20 to 23 s without being idle (runs 45670558383 and 45688000220): "Exercício criado", kept 15 s by

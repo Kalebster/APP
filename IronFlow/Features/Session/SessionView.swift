@@ -719,7 +719,7 @@ struct SessionView: View {
         finishSummary = SessionFinishSummary(
             sets: session.exercises.flatMap(\.setLogs),
             startedAt: session.startedAt,
-            now: .now,
+            now: AppClock.now,
             suggestedEnd: service.suggestedEnd(for: session)
         )
     }

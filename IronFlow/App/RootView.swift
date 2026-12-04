@@ -172,9 +172,9 @@ struct RootView: View {
     /// wait end a moment before the end time (a clock change), it waits the rest of the way.
     private func endRestWhenOver() async {
         guard let endsAt = rest.timer.endsAt else { return }
-        while rest.timer.endsAt == endsAt, endsAt.timeIntervalSinceNow > 0 {
+        while rest.timer.endsAt == endsAt, AppClock.realInterval(until: endsAt) > 0 {
             do {
-                try await Task.sleep(for: .seconds(endsAt.timeIntervalSinceNow))
+                try await Task.sleep(for: .seconds(AppClock.realInterval(until: endsAt)))
             } catch {
                 // Cancelled: the rest changed.
                 return
@@ -294,12 +294,12 @@ private struct ScreenAwakeHost: View {
     /// Keeps the screen on until `until`, then lets it dim. Should the wait end a moment early (a clock
     /// change), it waits the rest of the way; a new condition cancels it.
     private func keepOn(until: Date?) async {
-        let isOn = ScreenAwake.isOn(isWanted: isWanted, isOnScreen: isOnScreen, until: until, now: .now)
+        let isOn = ScreenAwake.isOn(isWanted: isWanted, isOnScreen: isOnScreen, until: until, now: AppClock.now)
         UIApplication.shared.isIdleTimerDisabled = isOn
         guard isOn, let until else { return }
-        while Date.now < until {
+        while AppClock.now < until {
             do {
-                try await Task.sleep(for: .seconds(until.timeIntervalSinceNow))
+                try await Task.sleep(for: .seconds(AppClock.realInterval(until: until)))
             } catch {
                 return
             }

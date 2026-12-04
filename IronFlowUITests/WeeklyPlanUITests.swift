@@ -4,7 +4,7 @@ import XCTest
 /// planned workout that is deleted. Works on any day of the week: the tests only use today's row.
 /// Runs on an in-memory store with the built-in library; the workouts the tests plan come ready
 /// (`-ui-seed`).
-final class WeeklyPlanUITests: IronFlowUITestCase {
+final class WeeklyPlanUITests: IronFlowUITestCase, CountsByPeriod {
     /// Opens "Programação semanal" from the Treinos tab.
     @MainActor
     private func openPlan(in app: XCUIApplication) {
@@ -51,9 +51,9 @@ final class WeeklyPlanUITests: IronFlowUITestCase {
         XCTAssertTrue(option.waitForNonExistence(timeout: 10), "Sheet not closed")
     }
 
-    /// Today's weekday in the plan, 1 = Monday to 7 = Sunday.
+    /// The app's today (`periodNow`) as a weekday of the plan, 1 = Monday to 7 = Sunday.
     private var todayWeekday: Int {
-        (Calendar(identifier: .gregorian).component(.weekday, from: .now) + 5) % 7 + 1
+        (Calendar(identifier: .gregorian).component(.weekday, from: periodNow) + 5) % 7 + 1
     }
 
     @MainActor

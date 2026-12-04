@@ -19,7 +19,8 @@ import Testing
 /// version 4 hashes of every other entity; version 6 adds the choices of the BMR calculator to
 /// `UserProfile`, which gets a new hash, and keeps the version 5 hashes of every other entity; version
 /// 7 adds the rest between sets to `WorkoutExercise` and `SessionExercise`, which get new hashes, and
-/// keeps the version 6 hashes of every other entity.
+/// keeps the version 6 hashes of every other entity; version 8 adds the equipment and muscles to
+/// `Exercise`; version 9 adds the day, time zone and totals to `Session` and the `WeekGoal` entity.
 enum FrozenSchemaFingerprints {
     static let v1: [String: String] = [
         "Exercise": "1BkqgcXluhyBYJH33K97S2SIFYStucTz7S5w5iun+Jo=",
@@ -116,8 +117,16 @@ enum FrozenSchemaFingerprints {
     /// keeps its version 7 fingerprint.
     static let v8: [String: String] = v7.merging(["Exercise": "Ufpr2vzbSPJlXeKwUyFMOieD5lO7p7Uuy8snx05FU8E="]) { _, new in new }
 
+    /// Version 9 adds the day, the time zone and the totals to `Session`, and the goal of each week
+    /// (`WeekGoal`). The indexes it adds are not part of the hashes, so every other entity keeps its
+    /// version 8 fingerprint.
+    static let v9: [String: String] = v8.merging([
+        "Session": "pending",
+        "WeekGoal": "pending",
+    ]) { _, new in new }
+
     /// One fingerprint per version of `IronFlowMigrationPlan.schemas`, in the same order.
-    static let byVersion: [[String: String]] = [v1, v2, v3, v4, v5, v6, v7, v8]
+    static let byVersion: [[String: String]] = [v1, v2, v3, v4, v5, v6, v7, v8, v9]
 }
 
 /// The fingerprint written into the metadata of the store at `url`, by entity name.
@@ -137,9 +146,10 @@ func fingerprintLiteral(_ fingerprint: [String: String]) -> String {
 ///
 /// Versions 1 to 4 share the seven main models of `SchemaV1`, so the records of their stores are
 /// written by `LegacyRecords` and read by `legacyHistorySnapshot`, with those classes. Versions 2 to 5
-/// share the profile of `SchemaV2`, read by `legacyBodyDataSnapshot`. A migrated store is read with the
-/// app's models (the version 5 main models and the version 6 profile) by `historySnapshot` and
-/// `bodyDataSnapshot`.
+/// share the profile of `SchemaV2`, read by `legacyBodyDataSnapshot`; versions 2 to 8 the body weights
+/// of `SchemaV2` and versions 3 to 8 the days marked of `SchemaV3`, read by `frozenBodyDataSnapshot`
+/// and `frozenExternalWorkoutDaySnapshot`. A migrated store is read with the app's models (those of
+/// version 9) by `historySnapshot`, `bodyDataSnapshot` and `externalWorkoutDaySnapshot`.
 @MainActor
 func makeStore(of version: any VersionedSchema.Type, at url: URL) throws -> ModelContainer {
     let schema = Schema(versionedSchema: version)
@@ -552,6 +562,142 @@ func frozenV7SetTypeKeys(_ context: ModelContext) throws -> [String] {
     return (planned + performed).sorted()
 }
 
+/// A version 8 store as that version wrote it, with the frozen version 8 classes: a built-in exercise and
+/// an exercise of the user's own done on a Graviton (assisted: its load is not lifted), the "Push" plan
+/// with both, a finished session with sets of every type, done and not done, a finished session without a
+/// set done, and a session still in progress with a set done.
+@MainActor
+struct FrozenV8Graph {
+    let workout: SchemaV8.Workout
+    let finished: SchemaV8.Session
+    let withoutSets: SchemaV8.Session
+    let active: SchemaV8.Session
+
+    /// The totals the migration records for `finished`: four sets done without the warm-up (a working set
+    /// on the Graviton among them), their repetitions, two exercises, and 60 × 10 + 70 × 8 + 72.5 × 6 kg
+    /// lifted (the warm-up and the Graviton left out).
+    static let finishedTotals = SessionTotals(doneSetCount: 4, doneRepCount: 10 + 8 + 6 + 12, exerciseCount: 2, volumeKg: 60 * 10 + 70 * 8 + 72.5 * 6)
+
+    static func insert(into context: ModelContext) -> FrozenV8Graph {
+        let bench = SchemaV8.Exercise(name: "Supino Reto (Barra)", muscleGroup: .chest, isCustom: false, libraryKey: "bench-press-barbell")
+        let assisted = SchemaV8.Exercise(name: "Barra Fixa no Graviton", muscleGroup: .back, isCustom: true)
+        assisted.equipmentRaw = Equipment.machine.rawValue
+        assisted.machineTypeRaw = MachineType.graviton.rawValue
+        assisted.primaryMuscleKeys = [Muscle.lats.rawValue]
+        assisted.secondaryMuscleKeys = [Muscle.biceps.rawValue]
+        context.insert(bench)
+        context.insert(assisted)
+
+        let workout = SchemaV8.Workout(name: "Push")
+        context.insert(workout)
+        for (index, exercise) in [bench, assisted].enumerated() {
+            let item = SchemaV8.WorkoutExercise(sortIndex: index)
+            context.insert(item)
+            item.workout = workout
+            item.exercise = exercise
+            item.restSeconds = index == 0 ? 120 : 60
+            let planned = SchemaV8.PlannedSet(sortIndex: 0, weightKg: index == 0 ? 60 : 30, repsMin: 8, repsMax: 10)
+            context.insert(planned)
+            planned.workoutExercise = item
+        }
+
+        let finished = insertSession(of: workout, startedAt: SampleGraph.sessionStart, into: context)
+        finished.endedAt = SampleGraph.sessionEnd
+        insertPerformed(bench, at: 0, in: finished, sets: [
+            (40, 15, .warmup, true), (60, 10, .working, true), (70, 8, .working, true),
+            (72.5, 6, .failure, true), (75, 6, .working, false),
+        ], into: context)
+        insertPerformed(assisted, at: 1, in: finished, sets: [(30, 12, .working, true)], into: context)
+
+        let withoutSets = insertSession(of: workout, startedAt: SampleGraph.sessionStart.addingTimeInterval(-7 * 86_400), into: context)
+        withoutSets.endedAt = withoutSets.startedAt.addingTimeInterval(600)
+        insertPerformed(bench, at: 0, in: withoutSets, sets: [(60, 10, .working, false)], into: context)
+
+        let active = insertSession(of: workout, startedAt: SampleGraph.sessionEnd.addingTimeInterval(86_400), into: context)
+        insertPerformed(bench, at: 0, in: active, sets: [(60, 10, .working, true), (60, nil, .working, false)], into: context)
+
+        return FrozenV8Graph(workout: workout, finished: finished, withoutSets: withoutSets, active: active)
+    }
+
+    private static func insertSession(of workout: SchemaV8.Workout, startedAt: Date, into context: ModelContext) -> SchemaV8.Session {
+        let session = SchemaV8.Session(startedAt: startedAt, workoutNameSnapshot: workout.name)
+        context.insert(session)
+        session.workout = workout
+        return session
+    }
+
+    /// A performed exercise with `sets` (load, repetitions, type, done), each done set done 5 minutes in.
+    private static func insertPerformed(
+        _ exercise: SchemaV8.Exercise,
+        at index: Int,
+        in session: SchemaV8.Session,
+        sets: [(Double, Int?, SetType, Bool)],
+        into context: ModelContext
+    ) {
+        let performed = SchemaV8.SessionExercise(sortIndex: index, exerciseNameSnapshot: exercise.name, muscleGroupSnapshot: MuscleGroup(storageKey: exercise.muscleGroupRaw))
+        context.insert(performed)
+        performed.session = session
+        performed.exercise = exercise
+        for (position, values) in sets.enumerated() {
+            let log = SchemaV8.SetLog(sortIndex: position, weightKg: values.0, reps: values.1, targetWeightKg: values.0, targetRepsMin: 8, targetRepsMax: 10, setType: values.2)
+            context.insert(log)
+            log.sessionExercise = performed
+            log.isCompleted = values.3
+            log.completedAt = values.3 ? session.startedAt.addingTimeInterval(300) : nil
+        }
+    }
+}
+
+/// The same lines as `historySnapshot`, read with the frozen version 8 classes from a version 8 store.
+@MainActor
+func frozenV8HistorySnapshot(_ context: ModelContext) throws -> [String] {
+    var lines: [String] = []
+    for item in try context.fetch(FetchDescriptor<SchemaV8.Exercise>()) {
+        lines.append("Exercise \(item.id) \(text(item.createdAt)) \(text(item.updatedAt)) name=\(item.name) group=\(item.muscleGroupRaw) custom=\(item.isCustom) archived=\(item.isArchived) key=\(text(item.libraryKey))")
+    }
+    for item in try context.fetch(FetchDescriptor<SchemaV8.Workout>()) {
+        lines.append("Workout \(item.id) \(text(item.createdAt)) \(text(item.updatedAt)) name=\(item.name)")
+    }
+    for item in try context.fetch(FetchDescriptor<SchemaV8.WorkoutExercise>()) {
+        lines.append("WorkoutExercise \(item.id) \(text(item.createdAt)) \(text(item.updatedAt)) index=\(item.sortIndex) workout=\(text(item.workout?.id)) exercise=\(text(item.exercise?.id))")
+    }
+    for item in try context.fetch(FetchDescriptor<SchemaV8.PlannedSet>()) {
+        lines.append("PlannedSet \(item.id) \(text(item.createdAt)) \(text(item.updatedAt)) index=\(item.sortIndex) kg=\(text(item.weightKg)) reps=\(item.repsMin)-\(item.repsMax) item=\(text(item.workoutExercise?.id))")
+    }
+    for item in try context.fetch(FetchDescriptor<SchemaV8.Session>()) {
+        lines.append("Session \(item.id) \(text(item.createdAt)) \(text(item.updatedAt)) start=\(text(item.startedAt)) end=\(text(item.endedAt)) name=\(item.workoutNameSnapshot) workout=\(text(item.workout?.id))")
+    }
+    for item in try context.fetch(FetchDescriptor<SchemaV8.SessionExercise>()) {
+        lines.append("SessionExercise \(item.id) \(text(item.createdAt)) \(text(item.updatedAt)) index=\(item.sortIndex) name=\(item.exerciseNameSnapshot) group=\(item.muscleGroupSnapshotRaw) session=\(text(item.session?.id)) exercise=\(text(item.exercise?.id))")
+    }
+    for item in try context.fetch(FetchDescriptor<SchemaV8.SetLog>()) {
+        lines.append("SetLog \(item.id) \(text(item.createdAt)) \(text(item.updatedAt)) index=\(item.sortIndex) kg=\(text(item.weightKg)) reps=\(text(item.reps)) done=\(item.isCompleted) at=\(text(item.completedAt)) target=\(text(item.targetWeightKg))/\(text(item.targetRepsMin))-\(text(item.targetRepsMax)) item=\(text(item.sessionExercise?.id))")
+    }
+    return lines.sorted()
+}
+
+/// The rests, set types and exercise choices of a version 8 store, read with the frozen version 8 classes,
+/// in the lines of `restSecondsSnapshot`, `storedSetTypeKeys` and `exerciseChoicesSnapshot`.
+@MainActor
+func frozenV8DetailSnapshot(_ context: ModelContext) throws -> [String] {
+    let planned = try context.fetch(FetchDescriptor<SchemaV8.WorkoutExercise>()).map { "planned \($0.id) rest=\($0.restSeconds)" }
+    let performed = try context.fetch(FetchDescriptor<SchemaV8.SessionExercise>()).map { "performed \($0.id) rest=\($0.restSeconds)" }
+    let plannedTypes = try context.fetch(FetchDescriptor<SchemaV8.PlannedSet>()).map { "planned \($0.id) type=\($0.setTypeRaw)" }
+    let performedTypes = try context.fetch(FetchDescriptor<SchemaV8.SetLog>()).map { "performed \($0.id) type=\($0.setTypeRaw)" }
+    let choices = try context.fetch(FetchDescriptor<SchemaV8.Exercise>()).map { item in
+        "\(item.id) equipment=\(text(item.equipmentRaw)) machine=\(text(item.machineTypeRaw)) primary=\(text(item.primaryMuscleKeys?.joined(separator: "|"))) secondary=\(text(item.secondaryMuscleKeys?.joined(separator: "|")))"
+    }
+    return (planned + performed + plannedTypes + performedTypes + choices).sorted()
+}
+
+/// The same lines as `frozenV8DetailSnapshot`, read with the app's models from a migrated store.
+@MainActor
+func detailSnapshot(_ context: ModelContext) throws -> [String] {
+    let plannedTypes = try context.fetch(FetchDescriptor<PlannedSet>()).map { "planned \($0.id) type=\($0.setTypeRaw)" }
+    let performedTypes = try context.fetch(FetchDescriptor<SetLog>()).map { "performed \($0.id) type=\($0.setTypeRaw)" }
+    return (try restSecondsSnapshot(context) + plannedTypes + performedTypes + exerciseChoicesSnapshot(context)).sorted()
+}
+
 /// What version 8 added to every exercise, as stored, one sorted line per exercise.
 @MainActor
 func exerciseChoicesSnapshot(_ context: ModelContext) throws -> [String] {
@@ -602,8 +748,19 @@ func bodyDataSnapshot(_ context: ModelContext) throws -> [String] {
 /// The same lines as `bodyDataSnapshot`, read with the version 2 profile from a store of versions 2 to 5.
 @MainActor
 func legacyBodyDataSnapshot(_ context: ModelContext) throws -> [String] {
-    var lines = try bodyWeightLines(context)
+    var lines = try frozenBodyWeightLines(context)
     for item in try context.fetch(FetchDescriptor<SchemaV2.UserProfile>()) {
+        lines.append("UserProfile \(item.id) \(text(item.createdAt)) \(text(item.updatedAt)) height=\(text(item.heightCm)) goal=\(text(item.dailyCalorieGoalKcal))")
+    }
+    return lines.sorted()
+}
+
+/// The same lines as `bodyDataSnapshot`, read from a store of versions 6 to 8: the body weights of
+/// version 2 and the profile of version 6, the app's.
+@MainActor
+func frozenBodyDataSnapshot(_ context: ModelContext) throws -> [String] {
+    var lines = try frozenBodyWeightLines(context)
+    for item in try context.fetch(FetchDescriptor<UserProfile>()) {
         lines.append("UserProfile \(item.id) \(text(item.createdAt)) \(text(item.updatedAt)) height=\(text(item.heightCm)) goal=\(text(item.dailyCalorieGoalKcal))")
     }
     return lines.sorted()
@@ -618,10 +775,19 @@ func profileChoicesSnapshot(_ context: ModelContext) throws -> [String] {
     .sorted()
 }
 
-/// The body weights, unchanged since version 2, so the same class reads every store.
+/// The body weights of a migrated store. Their stored values are unchanged since version 2 (version 9 only
+/// indexes them), so the same lines read every store.
 @MainActor
 private func bodyWeightLines(_ context: ModelContext) throws -> [String] {
     try context.fetch(FetchDescriptor<BodyWeightEntry>()).map { item in
+        "BodyWeightEntry \(item.id) \(text(item.createdAt)) \(text(item.updatedAt)) measured=\(text(item.measuredAt)) kg=\(item.weightKg)"
+    }
+}
+
+/// The same lines as `bodyWeightLines`, read with the version 2 class from a store of versions 2 to 8.
+@MainActor
+private func frozenBodyWeightLines(_ context: ModelContext) throws -> [String] {
+    try context.fetch(FetchDescriptor<SchemaV2.BodyWeightEntry>()).map { item in
         "BodyWeightEntry \(item.id) \(text(item.createdAt)) \(text(item.updatedAt)) measured=\(text(item.measuredAt)) kg=\(item.weightKg)"
     }
 }
@@ -630,6 +796,16 @@ private func bodyWeightLines(_ context: ModelContext) throws -> [String] {
 @MainActor
 func externalWorkoutDaySnapshot(_ context: ModelContext) throws -> [String] {
     try context.fetch(FetchDescriptor<ExternalWorkoutDay>()).map { item in
+        "ExternalWorkoutDay \(item.id) \(text(item.createdAt)) \(text(item.updatedAt)) day=\(item.day)"
+    }
+    .sorted()
+}
+
+/// The same lines as `externalWorkoutDaySnapshot`, read with the version 3 class from a store of versions
+/// 3 to 8.
+@MainActor
+func frozenExternalWorkoutDaySnapshot(_ context: ModelContext) throws -> [String] {
+    try context.fetch(FetchDescriptor<SchemaV3.ExternalWorkoutDay>()).map { item in
         "ExternalWorkoutDay \(item.id) \(text(item.createdAt)) \(text(item.updatedAt)) day=\(item.day)"
     }
     .sorted()

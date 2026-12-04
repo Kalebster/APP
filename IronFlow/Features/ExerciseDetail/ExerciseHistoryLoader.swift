@@ -29,7 +29,8 @@ struct ExerciseHistoryLoader {
             ExerciseHistory.Entry(
                 id: session.id,
                 workoutName: SessionFormatting.name(session.workoutNameSnapshot),
-                startedAt: session.startedAt,
+                // On the day it was done, whatever the time zone now.
+                startedAt: session.shownDate(in: TrainingDay.calendar),
                 sets: (setsBySession[session.id] ?? []).enumerated().map { index, log in
                     ExerciseHistory.SetRecord(number: index + 1, type: log.setType, weightKg: log.weightKg, reps: log.reps)
                 }

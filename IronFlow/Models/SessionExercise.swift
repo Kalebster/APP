@@ -1,9 +1,9 @@
 import Foundation
 import SwiftData
 
-typealias SessionExercise = SchemaV8.SessionExercise
+typealias SessionExercise = SchemaV9.SessionExercise
 
-extension SchemaV8 {
+extension SchemaV9 {
     /// An exercise performed in a session. Keeps snapshots so the history stays
     /// readable after the original exercise is renamed, archived or deleted.
     @Model

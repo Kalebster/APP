@@ -5,7 +5,7 @@ import XCTest
 /// session left open, "Nenhuma série marcada" and discarding; and the set row with the largest text size.
 /// Runs on an in-memory store with the built-in library; the workout the tests start, and the session
 /// left open, come ready (`-ui-seed`).
-final class SessionUITests: IronFlowUITestCase {
+final class SessionUITests: IronFlowUITestCase, CountsByPeriod {
     @MainActor
     private func checks(in app: XCUIApplication) -> XCUIElementQuery {
         app.buttons.matching(identifier: "session.set.check")

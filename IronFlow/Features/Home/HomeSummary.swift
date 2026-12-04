@@ -260,7 +260,7 @@ enum HomeSummary {
 
     /// "Iniciado às 19:30" for a session started today; otherwise the day comes first,
     /// so a session left open on another day does not read as today's.
-    static func startedText(_ startedAt: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+    static func startedText(_ startedAt: Date, now: Date = AppClock.now, calendar: Calendar = .current) -> String {
         let time = startedAt.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(locale))
         guard !calendar.isDate(startedAt, inSameDayAs: now) else {
             return String(localized: "Iniciado às \(time)")
@@ -288,15 +288,15 @@ enum TodayWorkoutState: Equatable {
     /// (`SessionService.activeSessionsDescriptor`).
     ///
     /// Then the workout planned for today, if it exists (`scheduled`, nil when the day is a rest day
-    /// or its workout was deleted): finished today when a finished session of that workout started
-    /// today in `calendar` (`finishedSessions` may hold any sessions; only those count), otherwise
-    /// still to do. Without it, whether workouts exist.
+    /// or its workout was deleted): finished today when a finished session of that workout has today
+    /// as its day (`Session.dayKey`; `finishedSessions` may hold any sessions; only those count),
+    /// otherwise still to do. Without it, whether workouts exist.
     static func resolve(
         activeSessions: [Session],
         hasWorkouts: Bool,
         scheduled: Workout? = nil,
         finishedSessions: [Session] = [],
-        now: Date = .now,
+        now: Date = AppClock.now,
         calendar: Calendar = TrainingDay.calendar
     ) -> TodayWorkoutState {
         if let session = activeSessions.max(by: { ($0.startedAt, $0.createdAt) < ($1.startedAt, $1.createdAt) }) {
@@ -307,7 +307,7 @@ enum TodayWorkoutState: Equatable {
             let finishedToday = finishedSessions.filter { session in
                 session.endedAt != nil
                     && session.workout?.id == scheduled.id
-                    && TrainingDay.key(for: session.startedAt, calendar: calendar) == today
+                    && session.dayKey == today
             }
             guard let latest = finishedToday.max(by: { ($0.startedAt, $0.createdAt) < ($1.startedAt, $1.createdAt) }) else {
                 return .scheduled(workoutID: scheduled.id, name: scheduled.name)
@@ -374,7 +374,7 @@ struct TodayWorkoutContent: Equatable {
         state: TodayWorkoutState,
         summary: String = "",
         muscleGroups: [String] = [],
-        now: Date = .now,
+        now: Date = AppClock.now,
         calendar: Calendar = .current
     ) {
         switch state {

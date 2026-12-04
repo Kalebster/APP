@@ -45,12 +45,11 @@ struct WeekCard: View {
         self.plannedWeekdays = plannedWeekdays
         self.hasWorkouts = hasWorkouts
         self.onPlan = onPlan
-        let start = week.start
-        let end = week.end
-        _sessions = Query(filter: #Predicate<Session> { session in
-            session.endedAt != nil && session.startedAt >= start && session.startedAt < end
-        })
+        // A session belongs to the day it was done on (`Session.dayKey`), whatever the time zone now.
         let keys = week.keys
+        _sessions = Query(filter: #Predicate<Session> { session in
+            session.endedAt != nil && keys.contains(session.dayKey)
+        })
         _markings = Query(filter: #Predicate<ExternalWorkoutDay> { marking in
             keys.contains(marking.day)
         })

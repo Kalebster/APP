@@ -65,7 +65,7 @@ final class SystemRestAlertCenter: RestAlertCenter {
         content.title = alert.title
         content.body = alert.body
         content.sound = .default
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, alert.date.timeIntervalSinceNow), repeats: false)
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, AppClock.realInterval(until: alert.date)), repeats: false)
         let request = UNNotificationRequest(identifier: Self.identifier, content: content, trigger: trigger)
         UNUserNotificationCenter.current().add(request) { error in
             if let error {

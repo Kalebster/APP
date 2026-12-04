@@ -49,7 +49,7 @@ private struct LockScreenPreview: View {
     private static let locale = Locale(identifier: "pt_BR")
 
     var body: some View {
-        let now = Date.now
+        let now = AppClock.now
         let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         VStack(spacing: 0) {
             Text(verbatim: now.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Self.locale)))
