@@ -44,8 +44,7 @@ final class PerformanceUITests: IronFlowUITestCase, CountsByPeriod {
             XCTAssertTrue(element("home.metric.bodyWeight", in: app).waitForExistence(timeout: 10), "Indicators not shown")
         }
 
-        // The months are buttons; they are looked up as any element, as the Histórico is checked here.
-        let months = app.descendants(matching: .any).matching(identifier: "history.month")
+        let months = app.buttons.matching(identifier: "history.month")
         for _ in 0..<5 {
             openTab("Histórico", in: app)
             XCTAssertTrue(element("history.subtitle", in: app).waitForExistence(timeout: 10), "Histórico not shown")

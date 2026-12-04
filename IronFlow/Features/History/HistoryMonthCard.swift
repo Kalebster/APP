@@ -61,6 +61,8 @@ struct HistoryMonthCard: View {
         .accessibilityLabel(Text(verbatim: "\(month.title), \(month.summary)"))
         .accessibilityValue(isOpen ? Text("Aberto") : Text("Fechado"))
         .accessibilityHint(isOpen ? Text("Fecha o mês.") : Text("Abre o mês."))
+        // The element made from the button's content is a button only when it says so.
+        .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("history.month")
     }
 

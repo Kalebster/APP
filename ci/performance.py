@@ -100,7 +100,7 @@ def report(moments, scrolls):
     for moment, limit in LIMITS.items():
         values = moments.get(moment, [])
         empty = moments.get(moment + EMPTY, [])
-        empty_median = f"{number(statistics.median(empty))} ms" if empty else "—"
+        empty_median = f"{number(statistics.median(empty))} ms (mais lenta {number(max(empty))} ms)" if empty else "—"
         if not values:
             problems.append(f"{moment}: nenhuma medida no log.")
             rows.append(f"| {moment} | 0 | — | — | {empty_median} | {limit} ms | não medido (falha) |")
