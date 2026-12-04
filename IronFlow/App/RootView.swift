@@ -36,12 +36,29 @@ struct RootView: View {
     /// The workout whose editor the Treinos tab opens: one created by "Adicionar a um treino" elsewhere.
     @State private var requestedWorkout: Workout?
 
+    /// The selected tab; a tap on the Início or the Histórico starts the measure of how long it takes to
+    /// show (`PerformanceTrace`), which the screen ends at its first frame.
+    private var tabSelection: Binding<AppTab> {
+        Binding {
+            selectedTab
+        } set: { tab in
+            if tab != selectedTab {
+                switch tab {
+                case .home: PerformanceTrace.begin(.home)
+                case .history: PerformanceTrace.begin(.history)
+                default: break
+                }
+            }
+            selectedTab = tab
+        }
+    }
+
     var body: some View {
         // Normally at most one; should there be more, the most recent is shown first.
         let currentSession = activeSessions.first
         @Bindable var feedback = feedback
 
-        TabView(selection: $selectedTab) {
+        TabView(selection: tabSelection) {
             Tab("Início", image: "tab-home", value: AppTab.home) {
                 // No bar here: the "Treino de hoje" card offers "Continuar" instead.
                 NavigationStack {

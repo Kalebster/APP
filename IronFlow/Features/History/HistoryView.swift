@@ -92,6 +92,12 @@ private struct HistoryScreen: View {
         .sheet(isPresented: $isShowingCalendar) {
             HistoryCalendarSheet(today: now, calendar: calendar)
         }
+        .onScrollPhaseChange { old, new in
+            PerformanceTrace.scrollPhaseChanged(on: "Histórico", from: old, to: new)
+        }
+        .onAppear {
+            PerformanceTrace.endAtNextFrame(.history)
+        }
     }
 
     // MARK: - Sections

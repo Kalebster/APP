@@ -120,6 +120,9 @@ struct SummaryCards: View {
         } catch {
             errorMessage = UserFacingError.message(for: error)
         }
+        // The Início is shown with its indicators: at the opening and at each return to its tab.
+        PerformanceTrace.opened()
+        PerformanceTrace.endAtNextFrame(.home)
     }
 }
 

@@ -420,7 +420,10 @@ struct SessionView: View {
     private func draftBinding(for log: SetLog) -> Binding<SetDraft> {
         Binding(
             get: { drafts[log.id] ?? SessionFormatting.draft(weightKg: log.weightKg, reps: log.reps) },
-            set: { drafts[log.id] = $0 }
+            set: {
+                PerformanceTrace.measureToNextFrame(.keystroke)
+                drafts[log.id] = $0
+            }
         )
     }
 
@@ -546,6 +549,7 @@ struct SessionView: View {
     /// Checks a set or unchecks it. Checking records what is typed, and the suggestion for a field left
     /// empty (the values in gray), and starts the rest.
     private func toggle(_ log: SetLog, of performed: SessionExercise, suggestion: SetSuggestion) {
+        PerformanceTrace.measureToNextFrame(.check)
         do {
             if log.isCompleted {
                 try service.uncompleteSet(log)

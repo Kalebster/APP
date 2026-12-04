@@ -139,6 +139,9 @@ struct HomeView: View {
             WeeklyPlanView(backTitle: "Início")
         }
         .updatingCurrentDate($now)
+        .onScrollPhaseChange { old, new in
+            PerformanceTrace.scrollPhaseChanged(on: "Início", from: old, to: new)
+        }
         .onAppear {
             appearances += 1
         }

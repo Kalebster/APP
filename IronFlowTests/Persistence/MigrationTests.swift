@@ -639,6 +639,61 @@ struct MigrationTests {
         #expect(try fetchSession(id: activeID, in: context)?.volumeKg == 600)
     }
 
+    @Test("A version 8 store with 3 years of training migrates to version 9 with the totals of every session, in a measured time")
+    func v8StoreWithThreeYearsMigrates() throws {
+        let directory = try makeTemporaryDirectory()
+        defer { removeTemporaryDirectory(directory) }
+        let storeURL = directory.appending(path: "IronFlow.store")
+        // Four sessions a week for 3 years, each with 5 exercises of 5 sets: a warm-up, three working sets
+        // and a failure set.
+        let sessionCount = 3 * 52 * 4
+        let sets: [(Double, Int, SetType)] = [(30, 12, .warmup), (60, 10, .working), (60, 9, .working), (60, 8, .working), (55, 12, .failure)]
+        do {
+            let container = try makeStore(of: SchemaV8.self, at: storeURL)
+            let context = container.mainContext
+            let exercises = (1...5).map { SchemaV8.Exercise(name: "Exercício \($0)", muscleGroup: .chest, isCustom: true) }
+            for exercise in exercises {
+                context.insert(exercise)
+            }
+            for index in 0..<sessionCount {
+                let start = SampleGraph.sessionStart.addingTimeInterval(-Double(index) * 7 * 86_400 / 4)
+                let session = SchemaV8.Session(startedAt: start, workoutNameSnapshot: "Push")
+                context.insert(session)
+                session.endedAt = start.addingTimeInterval(3_600)
+                for (position, exercise) in exercises.enumerated() {
+                    let performed = SchemaV8.SessionExercise(sortIndex: position, exerciseNameSnapshot: exercise.name, muscleGroupSnapshot: .chest)
+                    context.insert(performed)
+                    performed.session = session
+                    performed.exercise = exercise
+                    for (setIndex, values) in sets.enumerated() {
+                        let log = SchemaV8.SetLog(sortIndex: setIndex, weightKg: values.0, reps: values.1, setType: values.2)
+                        context.insert(log)
+                        log.sessionExercise = performed
+                        log.isCompleted = true
+                        log.completedAt = start.addingTimeInterval(300)
+                    }
+                }
+            }
+            try context.save()
+        }
+        #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v8, "Not a version 8 store")
+
+        let clock = ContinuousClock()
+        let start = clock.now
+        let migrated = try ModelContainerFactory.makePersistent(at: storeURL)
+        let elapsed = start.duration(to: clock.now)
+        // Kept in the log of the CI, for the report of the stage.
+        print("Medição: migração da versão 8 para a 9 com 3 anos (\(sessionCount) treinos, \(sessionCount * 25) séries): \(elapsed.formatted(.units(allowed: [.milliseconds], width: .narrow)))")
+
+        let sessions = try migrated.mainContext.fetch(FetchDescriptor<Session>())
+        #expect(sessions.count == sessionCount)
+        // Per exercise: 4 sets without the warm-up, 39 repetitions and 60 × 27 + 55 × 12 kg.
+        let totals = SessionTotals(doneSetCount: 20, doneRepCount: 195, exerciseCount: 5, volumeKg: 5 * (60 * 27 + 55 * 12))
+        #expect(sessions.allSatisfy { SessionTotals(recordedIn: $0) == totals })
+        #expect(sessions.allSatisfy { !$0.dayKey.isEmpty })
+        #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v9, "Store not migrated to version 9")
+    }
+
     /// What the migration to version 9 fills in: every session has the day it started on and the time zone
     /// of the device, every finished session the totals of its sets and a session in progress none, and the
     /// current week the goal of the weekly plan, `planDays`.
