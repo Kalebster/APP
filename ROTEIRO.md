@@ -37,25 +37,11 @@ Uma linha por etapa (nome e PR); o detalhe de cada uma está em `ROTEIRO-conclui
 - S4-C — Exercícios próprios (PR #41).
 - Lista base de exercícios (PR #42).
 - Ajustar o treino na hora, parte 1 — Substituir exercício e músculos à mostra (PR #43).
+- S5 — Histórico completo, parte 1 (PR #44).
 
 ## Próximas etapas
 
 Ordem aprovada pelo dono até o lançamento, nesta sequência. Cada etapa tem protótipo aprovado antes de qualquer tela nova e começa com /clear na mesma conversa do Code. Sem recursos sociais.
-
-### S5 — Histórico completo, parte 1
-- Desenho no protótipo 'Iron Flow — visual novo' (aba Histórico): períodos de 7, 30, 60 e 90 dias (sem "Tudo"); 4 indicadores personalizáveis, como no "Resumo rápido"; gráfico de volume por dia nos 7 dias e por semana nos outros, com a barra atual em azul; a lista com o mês atual aberto e os 3 anteriores recolhidos, e os meses mais antigos só na folha do calendário, com os dias treinados. A evolução de cada exercício fica no detalhe do exercício.
-- O detalhe de um treino concluído mostra o tipo de cada série e os kg só das séries válidas e de falha.
-- Os recordes (os 3 recentes do resumo, os de cada treino da lista e o indicador "Recordes") entram na etapa Recordes e progresso.
-- Mudança do banco, numa versão nova do schema e numa migração só:
-  - índices (sessões por data, pesos por data, dias marcados);
-  - em cada sessão, o dia local e o fuso de quando ela começou, para um treino não mudar de dia quando o iPhone está em outro fuso (hoje o dia é recalculado com o fuso atual do aparelho; as sessões antigas recebem o fuso do aparelho na migração);
-  - em cada sessão, ao concluir, os totais (séries feitas, exercícios e kg levantados), para a lista não abrir todas as séries de cada treino;
-  - a meta de dias de cada semana, para a Sequência contar cada semana passada com a meta que ela tinha na época; hoje a meta atual vale para todas (decisão do dono).
-- Desempenho com muitos dados: um teste no CI que cria 3 anos de treinos e mede a abertura do app, o Início (inclusive a releitura dos indicadores a cada volta à aba), o Histórico, a rolagem, o ✓ e a digitação no treino em andamento.
-  - A digitação: hoje cada tecla reordena e redesenha todos os cartões do treino; otimizar se passar do aceitável.
-  - O ✓: cada série salva muda a sessão em andamento, e isso refaz as buscas do Histórico (todas as sessões concluídas), da semana e do resumo. Medir e, se preciso, salvar só a série.
-- As buscas do Histórico e da coluna ÚLTIMA leem só o necessário. A ÚLTIMA hoje lê e ordena todas as sessões concluídas ao abrir o treino e a cada exercício adicionado; ler em lotes de 20 até achar todos os exercícios.
-- Os testes de interface que contam por período ("hoje", "esta semana", "no mês") usam um gancho só de teste, `-ui-now`, para não falhar na virada do dia, da semana ou do mês.
 
 ### Ajustar o treino na hora — parte 2
 - Protótipo aprovado antes de cada item.
@@ -213,7 +199,8 @@ Ideia 3 do dono; desenho no protótipo, aba Treinos › Cardio.
   - repetidos, da revisão completa de novembro: guardar o rascunho ao perder o foco (`SessionView` e `WorkoutEditorView`); as duas buscas da semana (`WeekCard` e `SummaryCards`); as sessões concluídas redeclaradas no `HistoryView` (já existem no `SessionService`); "hoje / ontem / data" (`SessionFormatting` e `SummaryIndicators`); o título de folha feito à mão no `SessionOptionsSheet` (o `SheetHeader` já faz isso).
 - Com a folha "Concluir treino?" aberta por mais de 1 hora, a pergunta do treino esquecido (último registro ou agora) não aparece; ela só é feita quando a folha abre (do /code-review do PR #29).
 - Diferenças antigas com o DESIGN.md nas telas ainda sem modelo, a refazer na etapa de cada uma:
-  - Histórico e Ajustes: a tela vazia do sistema (`ContentUnavailableView`) e o título do detalhe do Histórico com a fonte do sistema; o Histórico com tamanhos 17/15/13 adaptados; cores `.secondary` do sistema;
+  - Ajustes: a tela vazia do sistema (`ContentUnavailableView`);
+  - detalhe de um treino do Histórico: o título na barra do sistema, com a fonte do sistema (o protótipo ainda não tem o detalhe);
   - tela de erro ao abrir os dados: o texto técnico em SF Mono;
   - essas telas continuam com SF Symbols até ter modelo.
 - Opcional: um `.github/dependabot.yml`, para avisar de versões novas das ações do CI (hoje fixadas por SHA).
