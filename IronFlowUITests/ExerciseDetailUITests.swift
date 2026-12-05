@@ -137,9 +137,15 @@ final class ExerciseDetailUITests: IronFlowUITestCase {
         XCTAssertTrue(waitForLabel(of: date, toBe: "Volume · qua, 29 abr"), "Chosen: \(date.label)")
         XCTAssertFalse(change.exists, "The change is shown with an older session chosen")
         attachScreenshot(named: "114-exercise-detail-chart-chosen", of: app)
-        // A drag along the chart to its end chooses the most recent again, and the change comes back.
+        // A drag along the chart to its end chooses the most recent again, and the change comes back. A drag
+        // synthesized on a slow machine can be lost (seen in CI: the chart kept the first session), so it is
+        // made once more when the most recent is not chosen after 5 s.
         let start = plot.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
-        start.press(forDuration: 0.05, thenDragTo: plot.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)))
+        let end = plot.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: end)
+        if !waitForLabel(of: date, toBe: "Volume · sex, 9 out", timeout: 5) {
+            start.press(forDuration: 0.05, thenDragTo: end)
+        }
         XCTAssertTrue(waitForLabel(of: date, toBe: "Volume · sex, 9 out"), "After the drag: \(date.label)")
         XCTAssertTrue(change.waitForExistence(timeout: 10), "The change did not come back")
 
@@ -345,12 +351,14 @@ final class ExerciseDetailUITests: IronFlowUITestCase {
         continueAfterFailure = false
         let app = launchOnTab(
             "Treinos",
-            seed: ["workout:Push:Supino Reto (Barra)|Supino Inclinado (Halter)", "rest:Push:30"],
+            seed: ["workout:Push:Supino Reto (Barra)|Supino Inclinado (Halter)", "rest:Push:45"],
             extraArguments: longToastArguments
         )
         startWorkout(named: "Push", in: app)
         app.buttons.matching(identifier: "session.set.check").element(boundBy: 0).tap()
         XCTAssertTrue(element("session.rest.time", in: app).waitForExistence(timeout: 10), "No rest after checking a set")
+        // 30 s left: the rest must end on the exercise screen. With 15 s, a slow machine opened the screen in
+        // the second the rest ended (run 47437185897), and the end was shown on the session's screen.
         app.buttons["session.rest.minus"].tap()
 
         app.buttons.matching(identifier: "session.exercise.menu").element(boundBy: 0).tap()
@@ -365,7 +373,7 @@ final class ExerciseDetailUITests: IronFlowUITestCase {
 
         // The rest goes on: its end is the notice at the top, as on the app's other screens.
         XCTAssertTrue(
-            waitForToast("Descanso acabou. Próxima: Supino Reto (Barra) · série 2 de 3", in: app, timeout: 30),
+            waitForToast("Descanso acabou. Próxima: Supino Reto (Barra) · série 2 de 3", in: app, timeout: 45),
             "No notice at the end of the rest on the exercise screen"
         )
         attachScreenshot(named: "117-exercise-detail-from-session", of: app)

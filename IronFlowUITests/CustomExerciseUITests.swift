@@ -157,10 +157,18 @@ final class CustomExerciseUITests: IronFlowUITestCase {
         let discard = app.buttons["Descartar"]
         XCTAssertTrue(discard.waitForExistence(timeout: 10), "No Descartar in the question")
         let keep = app.buttons["Continuar editando"]
-        if keep.exists {
-            keep.tap()
-        } else {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+        let close = {
+            if keep.exists {
+                keep.tap()
+            } else {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+            }
+        }
+        close()
+        // A tap made while the question is still coming in can be lost (seen in CI on a slow machine), so
+        // it is made once more when the question is still there after 5 s, as in `cancelDialog`.
+        if !discard.waitForNonExistence(timeout: 5) {
+            close()
         }
         XCTAssertTrue(discard.waitForNonExistence(timeout: 10), "The question did not close")
         XCTAssertTrue(app.buttons["exerciseForm.save"].exists, "The form closed")
@@ -607,9 +615,12 @@ final class CustomExerciseUITests: IronFlowUITestCase {
         XCTAssertEqual(element("exercise.badge", in: app).label, "ARQUIVADO")
 
         // The menu of an archived exercise: Restaurar, Editar and Duplicar, and nothing that removes it.
+        // "Restaurar" is also a button of the screen (the archived card's): the menu's is told apart by its
+        // identifier, and each item is waited for, as the menu may still be coming in on a slow machine.
         app.buttons["exercise.menu"].tap()
-        XCTAssertTrue(app.buttons["Restaurar"].waitForExistence(timeout: 10), "No Restaurar")
-        XCTAssertTrue(app.buttons["Editar"].exists && app.buttons["Duplicar"].exists, "No Editar or Duplicar")
+        let restore = app.buttons.matching(NSPredicate(format: "label == %@ AND NOT (identifier BEGINSWITH %@)", "Restaurar", "exercise.")).firstMatch
+        XCTAssertTrue(restore.waitForExistence(timeout: 10), "No Restaurar")
+        XCTAssertTrue(app.buttons["Editar"].waitForExistence(timeout: 10) && app.buttons["Duplicar"].waitForExistence(timeout: 10), "No Editar or Duplicar")
         XCTAssertFalse(app.buttons["Arquivar exercício"].exists || app.buttons["Apagar exercício"].exists, "Removing offered again")
         // An archived exercise cannot take a name already used.
         app.buttons["Editar"].tap()

@@ -69,16 +69,17 @@ func pixelsDiffer(_ first: [UInt8], _ second: [UInt8]) -> Bool {
 let longToastArguments = ["-ui-toast-seconds", "15"]
 
 /// The moment the tests that count by day, week or month start from (`AppClock`, a test hook of Debug
-/// builds): a Wednesday at noon in the middle of a month, so no test crosses midnight, a Monday or the
-/// first of a month while it runs, whatever the time of the CI machine.
-let periodNowArguments = ["-ui-now", "2026-10-14T12:00"]
+/// builds): the prototype's today (Friday, 16 October 2026), so their screenshots show the day of the
+/// references, at noon, so no test crosses midnight, a Monday or the first of a month while it runs,
+/// whatever the time of the CI machine.
+let periodNowArguments = ["-ui-now", "2026-10-16T12:00"]
 
 /// The moment of `periodNowArguments` as the app reads it, in the device's time zone: what a test that
 /// counts by period compares with ("hoje", the day's number, the month's name), never the real date.
 let periodNow: Date = {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = .current
-    return calendar.date(from: DateComponents(year: 2026, month: 10, day: 14, hour: 12)) ?? .distantPast
+    return calendar.date(from: DateComponents(year: 2026, month: 10, day: 16, hour: 12)) ?? .distantPast
 }()
 
 /// The prototype's today (16 October 2026, at its start, as its script's `H_TODAY`), for the screens
@@ -150,16 +151,20 @@ extension XCTestCase {
 
     /// Opens a tab and waits until it is the selected one. The first tap right after the launch can be
     /// lost (seen in CI: the tab never opened and the first button of its screen was never found), so a
-    /// tab that is still not selected is tapped once more. Nothing waits when the first tap works.
+    /// tab that is still not selected is tapped again, up to three taps. On a machine short of capacity
+    /// a single query of the tab took 13 to 22 s and both taps of a 5 + 10 s wait were lost (run
+    /// 47457812845), so each new tap waits longer. Nothing waits when the first tap works.
     @MainActor
     func openTab(_ label: String, in app: XCUIApplication) {
         let tab = app.tabBars.buttons[label]
         XCTAssertTrue(tab.waitForExistence(timeout: 10), "Tab '\(label)' not found")
-        tab.tap()
-        if !waitUntilSelected(tab, timeout: 5) {
+        for timeout: TimeInterval in [5, 15, 30] {
             tab.tap()
-            XCTAssertTrue(waitUntilSelected(tab, timeout: 10), "Tab '\(label)' did not open")
+            if waitUntilSelected(tab, timeout: timeout) {
+                return
+            }
         }
+        XCTFail("Tab '\(label)' did not open")
     }
 
     /// Opens the session from the "Treino em andamento" bar and waits for its screen. A tap a few seconds
