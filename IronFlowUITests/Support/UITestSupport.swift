@@ -486,13 +486,27 @@ extension XCTestCase {
         XCTAssertTrue(app.buttons["workouts.add"].waitForExistence(timeout: 10), "Treinos list not shown")
     }
 
-    /// In the workout editor on screen: deletes the workout from its ⋮ menu, confirming the question.
+    /// In the workout editor on screen: deletes the workout from its ⋮ menu, confirming the question. A tap
+    /// on the menu item made while the menu was still coming in can be lost (the menu closes and no
+    /// question comes), so when the question is not there after 5 s the item is tapped once more, opening
+    /// the menu again if it closed.
     @MainActor
     func deleteWorkoutFromEditor(in app: XCUIApplication) {
-        app.buttons["workout.menu"].tap()
         let delete = app.buttons["Excluir treino"]
+        let question = element(labelStartingWith: "Excluir “", in: app)
+        app.buttons["workout.menu"].tap()
         XCTAssertTrue(delete.waitForExistence(timeout: 10), "Delete option not found")
         delete.tap()
+        if !question.waitForExistence(timeout: 5) {
+            if !delete.exists {
+                app.buttons["workout.menu"].tap()
+                XCTAssertTrue(delete.waitForExistence(timeout: 10), "Delete option not found again")
+            }
+            // The question's own "Excluir treino" is not tapped here, should it have come in meanwhile.
+            if !question.exists {
+                delete.tap()
+            }
+        }
         confirmationButton("Excluir treino", title: "Excluir “", in: app).tap()
     }
 
