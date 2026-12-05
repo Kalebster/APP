@@ -408,9 +408,12 @@ final class HistoryUITests: IronFlowUITestCase, CountsByPeriod {
         XCTAssertEqual(twoMonths.minY - week.maxY, 6 - 2 * 5, accuracy: 1, "60 days not 6 points below 7 days")
         XCTAssertEqual(twoMonths.minX, week.minX, accuracy: 1, "60 days not under 7 days")
 
-        // The summary in one column.
+        // The summary in one column, "Personalizar" below its title, at the left: side by side they do not fit.
         let workouts = element("history.metric.workouts", in: app).frame
         let time = element("history.metric.trainingTime", in: app).frame
+        let customize = app.buttons["history.customize"].frame
+        XCTAssertEqual(customize.minX, workouts.minX, accuracy: 1, "Personalizar not at the left, below the title")
+        XCTAssertLessThanOrEqual(customize.maxY, workouts.minY, "Personalizar not above the summary")
         XCTAssertEqual(time.minX, workouts.minX, accuracy: 1, "The summary is not in one column")
         XCTAssertGreaterThan(time.minY, workouts.maxY, "Tempo de treino not below Treinos")
         XCTAssertLessThanOrEqual(workouts.maxX, width, "A card wider than the screen")

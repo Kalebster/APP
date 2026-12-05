@@ -170,27 +170,41 @@ struct FlowLayout: Layout {
 }
 
 /// A section title with an action on the right in light gray, such as "Personalizar" or "Ver tudo".
-/// The action keeps a touch area of at least 44 points.
+/// The action keeps a touch area of at least 44 points. With the accessibility text sizes the two do not
+/// fit side by side: the action goes below the title, at its left.
 struct SectionHeader: View {
     let title: LocalizedStringKey
     let actionTitle: LocalizedStringKey
     let actionIdentifier: String
     let action: @MainActor () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
-        HStack(alignment: .center, spacing: 8) {
-            SectionTitle(title)
-            Spacer(minLength: 8)
-            Button(action: action) {
-                Text(actionTitle)
-                    .scaledFont(13, weight: .semibold)
-                    .foregroundStyle(Theme.Colors.lightAccent)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 0) {
+                SectionTitle(title)
+                actionButton
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier(actionIdentifier)
+        } else {
+            HStack(alignment: .center, spacing: 8) {
+                SectionTitle(title)
+                Spacer(minLength: 8)
+                actionButton
+            }
         }
+    }
+
+    private var actionButton: some View {
+        Button(action: action) {
+            Text(actionTitle)
+                .scaledFont(13, weight: .semibold)
+                .foregroundStyle(Theme.Colors.lightAccent)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(actionIdentifier)
     }
 }
 
