@@ -653,7 +653,7 @@ final class CustomExerciseUITests: IronFlowUITestCase {
         openMenuItem("Apagar exercício", in: app)
         XCTAssertTrue(element(labelStartingWith: "Ele sai do treino Pernas e é apagado. Não dá para desfazer.", in: app).waitForExistence(timeout: 10),
                       "The question does not say what happens")
-        confirmationButton("Apagar exercício", title: "Apagar “Agachamento Pêndulo”?", in: app).tap()
+        confirm("Apagar exercício", title: "Apagar “Agachamento Pêndulo”?", in: app)
 
         // Back where it opened from, without it.
         XCTAssertTrue(app.textFields["exercises.search"].waitForExistence(timeout: 15), "Not back on the list")

@@ -315,6 +315,18 @@ extension XCTestCase {
         return buttons.firstMatch
     }
 
+    /// Taps the button of the confirmation on screen. A tap made while the question is still coming in can
+    /// be lost (seen in CI on a slow machine: the question stayed, with its button), so it is made once more
+    /// when the question and its button are still there after 5 s, as in `cancelDialog`.
+    @MainActor
+    func confirm(_ label: String, title: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let button = confirmationButton(label, title: title, in: app, file: file, line: line)
+        button.tap()
+        if !element(labelStartingWith: title, in: app).waitForNonExistence(timeout: 5), button.exists {
+            button.tap()
+        }
+    }
+
     /// Closes a confirmation dialog without confirming it. Depending on the system layout the dialog has a
     /// "Cancelar" button or is dismissed by tapping outside it. A tap made while the dialog was still
     /// coming in can be lost, so it is made once more when the dialog is still there after 5 s.
@@ -507,7 +519,7 @@ extension XCTestCase {
                 delete.tap()
             }
         }
-        confirmationButton("Excluir treino", title: "Excluir “", in: app).tap()
+        confirm("Excluir treino", title: "Excluir “", in: app)
     }
 
     /// Chooses one exercise in the exercise picker on screen (the one of a workout or of a session), and

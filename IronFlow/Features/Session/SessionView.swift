@@ -27,8 +27,8 @@ struct SessionView: View {
     @Environment(RootFeedback.self) private var rootFeedback: RootFeedback?
     /// The notice of the last change on this screen ("Série removida").
     @State private var toast: ToastMessage?
-    /// Typed values not saved yet, by set id.
-    @State private var drafts: [UUID: SetDraft] = [:]
+    /// Typed values not saved yet, by set id; each row watches only its set's.
+    @State private var drafts = SetDrafts()
     @FocusState private var focusedField: SetField?
     /// "Última vez": the sets done the last time each exercise was performed, by exercise id. Read once
     /// when the screen opens and again when its exercises change.
@@ -353,7 +353,7 @@ struct SessionView: View {
             isFinished: isFinished,
             isClosed: isClosed,
             focusedField: $focusedField,
-            draft: { (log: SetLog) -> Binding<SetDraft> in draftBinding(for: log) },
+            drafts: drafts,
             onToggle: { (log: SetLog, suggestion: SetSuggestion) in toggle(log, of: performed, suggestion: suggestion) },
             onAddSet: { addSet(to: performed) },
             onRemoveSet: { (log: SetLog) in requestRemoval(of: log) },
@@ -417,16 +417,6 @@ struct SessionView: View {
 
     // MARK: - Typed values
 
-    private func draftBinding(for log: SetLog) -> Binding<SetDraft> {
-        Binding(
-            get: { drafts[log.id] ?? SessionFormatting.draft(weightKg: log.weightKg, reps: log.reps) },
-            set: {
-                PerformanceTrace.measureToNextFrame(.keystroke)
-                drafts[log.id] = $0
-            }
-        )
-    }
-
     private func setLog(id: UUID) -> SetLog? {
         for performed in session.exercises {
             if let log = performed.setLogs.first(where: { $0.id == id }) {
@@ -457,7 +447,7 @@ struct SessionView: View {
     @discardableResult
     private func commitAll() -> Bool {
         var succeeded = true
-        for logID in Array(drafts.keys) {
+        for logID in drafts.ids {
             if !commit(logID) {
                 succeeded = false
             }
@@ -662,7 +652,7 @@ struct SessionView: View {
 
     private func remove(_ performed: SessionExercise) {
         let logIDs = Set(performed.setLogs.map(\.id))
-        drafts = drafts.filter { !logIDs.contains($0.key) }
+        drafts.removeValues(forKeys: logIDs)
         if let field = focusedField, logIDs.contains(field.logID) {
             focusedField = nil
         }
@@ -705,7 +695,7 @@ struct SessionView: View {
         guard let performed = session.exercises.first(where: { $0.id == performedID }) else { throw WorkoutError.exerciseMissing }
         let logIDs = Set(performed.setLogs.filter { !$0.isCompleted }.map(\.id))
         let replacement = try service.replaceExercise(performed, with: exercise)
-        drafts = drafts.filter { !logIDs.contains($0.key) }
+        drafts.removeValues(forKeys: logIDs)
         toast = ToastMessage(ExerciseSwap.notice(newName: exercise.name, keepsDoneSets: replacement.keepsDoneSets))
     }
 
@@ -764,7 +754,7 @@ struct SessionView: View {
         isClosed = true
         do {
             try service.discardSession(session)
-            drafts = [:]
+            drafts.removeAll()
             rest.stop()
             rootFeedback?.show(String(localized: "Treino descartado"))
             onClose()

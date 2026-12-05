@@ -18,11 +18,12 @@ final class MusclesUITests: IronFlowUITestCase {
     /// lines from the margin, and the equipment in one row.
     @MainActor
     private func checkMusclesInView(prefix: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        // The first test on a simulator just created (the job of the screen widths) can take a few seconds
-        // for each query: up to 30 s for the chips to be shown and stay in place.
+        // The first test on a simulator just created (the job of the screen widths) can take long for each
+        // query: one query of the chips took 54 s in CI (run 47487451159, 375 pt), so up to 90 s for the
+        // chips to be shown and stay in place. Nothing waits once they are.
         let all = app.buttons["\(prefix).filter.all"]
-        XCTAssertTrue(all.waitForExistence(timeout: 30), "No Todos", file: file, line: line)
-        XCTAssertTrue(waitUntilSettled(all, timeout: 30), "The chips did not settle", file: file, line: line)
+        XCTAssertTrue(all.waitForExistence(timeout: 90), "No Todos", file: file, line: line)
+        XCTAssertTrue(waitUntilSettled(all, timeout: 90), "The chips did not settle", file: file, line: line)
         let chips = app.buttons
             .matching(NSPredicate(format: "identifier BEGINSWITH %@", "\(prefix).filter."))
             .allElementsBoundByIndex

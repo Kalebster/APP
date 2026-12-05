@@ -14,7 +14,8 @@ struct SessionExerciseCard: View {
     let isFinished: Bool
     let isClosed: Bool
     let focusedField: FocusState<SetField?>.Binding
-    let draft: @MainActor (SetLog) -> Binding<SetDraft>
+    /// The values typed in the session's sets, kept by the screen.
+    let drafts: SetDrafts
     let onToggle: @MainActor (SetLog, SetSuggestion) -> Void
     let onAddSet: @MainActor () -> Void
     let onRemoveSet: @MainActor (SetLog) -> Void
@@ -60,7 +61,7 @@ struct SessionExerciseCard: View {
                         previous: previous,
                         suggestion: suggestion,
                         isCurrent: log.id == currentSetID,
-                        draft: draft(log),
+                        drafts: drafts,
                         focusedField: focusedField,
                         onToggle: { onToggle(log, suggestion) },
                         onChooseType: { onChooseType(log, index + 1) }
