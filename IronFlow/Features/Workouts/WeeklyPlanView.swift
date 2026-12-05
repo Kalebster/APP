@@ -19,7 +19,7 @@ struct WeeklyPlanView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     /// The moment "Hoje" and the dates are shown for; follows the day, as the Home does.
-    @State private var now = Date.now
+    @State private var now = AppClock.now
     @State private var editingDay: WeeklyPlanSummary.Row?
     /// The day just changed, outlined for a moment.
     @State private var changedWeekday: Int?

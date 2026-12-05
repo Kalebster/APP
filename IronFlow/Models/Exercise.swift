@@ -1,9 +1,9 @@
 import Foundation
 import SwiftData
 
-typealias Exercise = SchemaV8.Exercise
+typealias Exercise = SchemaV9.Exercise
 
-extension SchemaV8 {
+extension SchemaV9 {
     /// An exercise in the library: built into the app or created by the user.
     @Model
     final class Exercise {

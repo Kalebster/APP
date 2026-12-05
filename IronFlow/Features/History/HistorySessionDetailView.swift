@@ -1,22 +1,26 @@
 import SwiftUI
 
-/// A finished session, read-only: when it started, how long it took, and every exercise and set
-/// as recorded. It receives plain values only, so it never reads or changes the store, the
-/// planned workout or the exercise library.
+/// A finished session, read-only: the day and time it started, its duration and its volume at the top, and
+/// each exercise in the card of an exercise's history (`ExerciseSetRow`): the sets done in two columns, each
+/// with its number in the color of its type and "kg × reps". It receives plain values only, so it never
+/// reads or changes the store, the planned workout or the exercise library.
 struct HistorySessionDetailView: View {
     let detail: HistorySessionDetail
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: Theme.Metrics.cardSpacing) {
+            VStack(alignment: .leading, spacing: 9) {
                 header
-                    .padding(.bottom, 4)
+                    .padding(.bottom, 15)
 
                 if detail.exercises.isEmpty {
                     Text("Nenhum exercício registrado.")
-                        .foregroundStyle(.secondary)
+                        .scaledFont(13)
+                        .foregroundStyle(Theme.Colors.secondaryText)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 24)
+                        .cardStyle(padding: EdgeInsets(top: 18, leading: 14, bottom: 18, trailing: 14), cornerRadius: 17)
                         .accessibilityIdentifier("history.detail.empty")
                 }
 
@@ -24,7 +28,9 @@ struct HistorySessionDetailView: View {
                     HistoryExerciseCard(exercise: exercise)
                 }
             }
-            .padding(Theme.Metrics.screenPadding)
+            .padding(.horizontal, Theme.Metrics.screenPadding)
+            .padding(.top, 8)
+            .padding(.bottom, Theme.Metrics.screenPadding)
         }
         .screenBackground()
         .accessibilityElement(children: .contain)
@@ -32,94 +38,62 @@ struct HistorySessionDetailView: View {
         .navigationTitle(detail.name)
     }
 
+    /// "15 de outubro, 18:04", then the duration and the volume side by side; one below the other with the
+    /// accessibility text sizes.
     private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label(SessionFormatting.dateText(detail.startedAt), systemImage: "calendar")
+        let cards = Group {
+            if let duration = detail.durationTile {
+                HistoryValueCard(title: String(localized: "Duração"), tile: duration, identifier: "history.detail.duration")
+            }
+            HistoryValueCard(title: String(localized: "Volume"), tile: detail.volumeTile, identifier: "history.detail.volume")
+        }
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(verbatim: SessionFormatting.dateText(detail.startedAt, calendar: detail.calendar))
+                .scaledFont(13)
+                .foregroundStyle(Theme.Colors.secondaryText)
                 .accessibilityIdentifier("history.detail.date")
-            if let duration = detail.duration {
-                let durationText = SessionFormatting.durationText(duration)
-                Label(durationText, systemImage: "timer")
-                    .accessibilityLabel(Text("Duração: \(durationText)"))
-                    .accessibilityIdentifier("history.detail.duration")
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(spacing: 9) { cards }
+            } else {
+                HStack(alignment: .top, spacing: 9) { cards }
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .scaledFont(15)
-        .foregroundStyle(.secondary)
     }
 }
 
-/// A performed exercise: its name and muscle group as recorded, and its sets.
+/// A performed exercise: its name ("kg é a ajuda" for a Graviton) and its sets done, as the card of an
+/// exercise's history shows a session.
 private struct HistoryExerciseCard: View {
     let exercise: HistorySessionDetail.ExerciseRecord
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(exercise.name)
-                    .scaledFont(17, weight: .semibold)
-                Text(exercise.muscleGroup.displayName)
-                    .scaledFont(15)
-                    .foregroundStyle(.secondary)
-            }
-
-            ForEach(exercise.sets) { record in
-                HistorySetRow(record: record)
-            }
-        }
-        .cardStyle()
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("history.detail.exercise")
-    }
-}
-
-/// A recorded set: its number and whether it was done, then its target, load and repetitions.
-/// A set not done shows "Não concluída" and its values in the secondary color.
-private struct HistorySetRow: View {
-    let record: HistorySessionDetail.SetRecord
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 4) {
-                    number
-                    state
-                }
-            } else {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    number
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    state
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .leading), count: dynamicTypeSize.isAccessibilitySize ? 1 : 2)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(verbatim: exercise.name)
+                    .scaledFont(14, weight: .bold)
+                    .foregroundStyle(Theme.Colors.brightText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if exercise.isAssisted {
+                    Text("kg é a ajuda")
+                        .scaledFont(12)
+                        .foregroundStyle(Theme.Colors.secondaryText)
                 }
             }
-            // One text, so it wraps instead of truncating with large text sizes.
-            Text(record.valuesText)
-                .scaledFont(15)
-                .monospacedDigit()
-                .foregroundStyle(record.isCompleted ? Color.primary : Color.secondary)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(record.accessibilityText)
-        .accessibilityIdentifier("history.detail.set")
-    }
-
-    private var number: some View {
-        Text("Série \(record.number)")
-            .scaledFont(15, weight: .semibold)
-            .monospacedDigit()
-    }
-
-    private var state: some View {
-        Group {
-            if record.isCompleted {
-                Label("Concluída", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(Color.accentColor)
-            } else {
-                Label("Não concluída", systemImage: "circle")
-                    .foregroundStyle(.secondary)
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 6) {
+                ForEach(exercise.sets, id: \.number) { record in
+                    ExerciseSetRow(record: record, isBest: false)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text(verbatim: record.detailAccessibilityText))
+                        .accessibilityIdentifier("history.detail.set")
+                }
             }
         }
-        .scaledFont(15, weight: .semibold)
+        .cardStyle(padding: EdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14), cornerRadius: 17)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("history.detail.exercise")
     }
 }

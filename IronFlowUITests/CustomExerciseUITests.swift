@@ -8,7 +8,7 @@ final class CustomExerciseUITests: IronFlowUITestCase {
     /// The prototype's exercise of the user's own, with its muscles, and its other one.
     private let puxada = "own-exercise:Puxada na Máquina Articulada:back:machine:lever:lats:biceps|upperBack"
     private let pendulo = "own-exercise:Agachamento Pêndulo:quadriceps:machine:lever:quadriceps:glutes|adductors"
-    private let prototypeToday = ["-ui-today", "2026-10-16"]
+    private let prototypeToday = prototypeNowArguments
     /// Keeps each notice 45 s on screen, for the tests that take no screenshot after a notice and do not
     /// wait for one to leave. These tests run in the first minutes of each CI machine, when the app went
     /// 20 to 23 s without being idle (runs 45670558383 and 45688000220): "Exercício criado", kept 15 s by
@@ -157,17 +157,29 @@ final class CustomExerciseUITests: IronFlowUITestCase {
         let discard = app.buttons["Descartar"]
         XCTAssertTrue(discard.waitForExistence(timeout: 10), "No Descartar in the question")
         let keep = app.buttons["Continuar editando"]
-        if keep.exists {
-            keep.tap()
-        } else {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+        let close = {
+            if keep.exists {
+                keep.tap()
+            } else {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+            }
+        }
+        close()
+        // A tap made while the question is still coming in can be lost (seen in CI on a slow machine), so
+        // it is made once more when the question is still there after 5 s, as in `cancelDialog`.
+        if !discard.waitForNonExistence(timeout: 5) {
+            close()
         }
         XCTAssertTrue(discard.waitForNonExistence(timeout: 10), "The question did not close")
         XCTAssertTrue(app.buttons["exerciseForm.save"].exists, "The form closed")
     }
 
+    /// Chooses `label` in the ⋯ menu of the exercise screen. With `result`, what the item shows: a tap on
+    /// the item can be lost (seen in CI on a slow machine, while a notification banner was dismissed: the
+    /// menu stayed open with the item), so when `result` is not there after 5 s the item is tapped once
+    /// more, opening the menu again if it closed.
     @MainActor
-    private func openMenuItem(_ label: String, in app: XCUIApplication) {
+    private func openMenuItem(_ label: String, expecting result: XCUIElement? = nil, in app: XCUIApplication) {
         let menu = app.buttons["exercise.menu"]
         XCTAssertTrue(menu.waitForExistence(timeout: 10), "No ⋯ on the exercise screen")
         menu.tap()
@@ -175,6 +187,15 @@ final class CustomExerciseUITests: IronFlowUITestCase {
         let item = app.buttons.matching(NSPredicate(format: "label == %@ AND NOT (identifier BEGINSWITH %@)", label, "exercise.")).firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 10), "No “\(label)” in the menu")
         item.tap()
+        guard let result, !result.waitForExistence(timeout: 5) else { return }
+        if !item.exists {
+            menu.tap()
+            XCTAssertTrue(item.waitForExistence(timeout: 10), "No “\(label)” in the menu opened again")
+        }
+        // A button of what the item shows, with the same name, is not tapped, should it have come in meanwhile.
+        if !result.exists {
+            item.tap()
+        }
     }
 
     /// On the Exercícios tab: searches and opens the exercise.
@@ -607,9 +628,12 @@ final class CustomExerciseUITests: IronFlowUITestCase {
         XCTAssertEqual(element("exercise.badge", in: app).label, "ARQUIVADO")
 
         // The menu of an archived exercise: Restaurar, Editar and Duplicar, and nothing that removes it.
+        // "Restaurar" is also a button of the screen (the archived card's): the menu's is told apart by its
+        // identifier, and each item is waited for, as the menu may still be coming in on a slow machine.
         app.buttons["exercise.menu"].tap()
-        XCTAssertTrue(app.buttons["Restaurar"].waitForExistence(timeout: 10), "No Restaurar")
-        XCTAssertTrue(app.buttons["Editar"].exists && app.buttons["Duplicar"].exists, "No Editar or Duplicar")
+        let restore = app.buttons.matching(NSPredicate(format: "label == %@ AND NOT (identifier BEGINSWITH %@)", "Restaurar", "exercise.")).firstMatch
+        XCTAssertTrue(restore.waitForExistence(timeout: 10), "No Restaurar")
+        XCTAssertTrue(app.buttons["Editar"].waitForExistence(timeout: 10) && app.buttons["Duplicar"].waitForExistence(timeout: 10), "No Editar or Duplicar")
         XCTAssertFalse(app.buttons["Arquivar exercício"].exists || app.buttons["Apagar exercício"].exists, "Removing offered again")
         // An archived exercise cannot take a name already used.
         app.buttons["Editar"].tap()
@@ -639,10 +663,10 @@ final class CustomExerciseUITests: IronFlowUITestCase {
             extraArguments: lastingToastArguments
         )
         openExercise("Agachamento Pêndulo", search: "pendulo", in: app)
-        openMenuItem("Apagar exercício", in: app)
+        openMenuItem("Apagar exercício", expecting: element(labelStartingWith: "Apagar “Agachamento Pêndulo”?", in: app), in: app)
         XCTAssertTrue(element(labelStartingWith: "Ele sai do treino Pernas e é apagado. Não dá para desfazer.", in: app).waitForExistence(timeout: 10),
                       "The question does not say what happens")
-        confirmationButton("Apagar exercício", title: "Apagar “Agachamento Pêndulo”?", in: app).tap()
+        confirm("Apagar exercício", title: "Apagar “Agachamento Pêndulo”?", in: app)
 
         // Back where it opened from, without it.
         XCTAssertTrue(app.textFields["exercises.search"].waitForExistence(timeout: 15), "Not back on the list")

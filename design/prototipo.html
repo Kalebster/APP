@@ -689,6 +689,7 @@ body.vn-b .hs .hero { background: rgba(22, 22, 24, .42); -webkit-backdrop-filter
 #s-hist .h-mhead[aria-expanded="true"] { border-bottom: 1px solid var(--sep); }
 #s-hist .h-mhead[aria-expanded="true"] .chev { transform: rotate(180deg); }
 #s-hist .h-tot .h-empty-tile { color: var(--muted); font-size: 13px; }
+.proto-app #s-hist .js-h-cd { display: none; }
 
 #s-set { gap: 24px; padding-block: 21px 120px; }
 #s-set .st-wrap { display: flex; flex-direction: column; gap: 24px; }
@@ -946,6 +947,21 @@ body.vn-sheet-glass .sheet { zoom: .96; width: calc(100% / .96); max-width: calc
 .wk-empty > span:not(.wke-tile) { font-size: 12px; color: var(--muted); }
 .wk-empty button { position: relative; height: 34px; padding: 0 14px; border-radius: 999px; outline: 1px solid var(--accent-soft); outline-offset: -1px; color: var(--accent-soft); font-size: 13px; font-weight: 700; }
 .wk-empty button::after { content: ''; position: absolute; inset: -5px 0; }
+/* Voltar arrastando da borda esquerda (03/12): a tela que sai leva uma sombra na borda, como no iOS */
+.screen.is-swiping { box-shadow: -10px 0 28px rgba(0, 0, 0, .55); will-change: transform; }
+/* Ordenar segurando (03/12): o topo do exercício não seleciona texto nem abre o menu do sistema ao segurar */
+#s-editor .card-head { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* Teclado (03/12): a folha fica acima do teclado, na parte visível da tela */
+.scrim { top: var(--vvt, 0px); bottom: var(--vvb, 0px); }
+.scrim .sheet { max-height: min(90dvh, calc(100% - 8px)); }
+/* Músculos por região (03/12): o nome da região numa coluna à esquerda, alinhado à primeira linha de botões */
+.js-groups.rg, .js-pk-groups.rg { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 12px; }
+.rg-row { display: flex; align-items: flex-start; gap: 8px; }
+.rg-lab { width: 54px; flex-shrink: 0; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); line-height: 32px; }
+.rg-chips { display: flex; flex-wrap: wrap; gap: 12px 6px; flex: 1; min-width: 0; }
+
+/* Gêmeo (PR #43): o exercício concluído aberto de novo tem a seta para cima, que fecha, ao lado do ⋯ */
+.b-close .chev.up { transform: rotate(180deg); }
 /* Cardio (ideia 3, 26/11) */
 .js-cd-recent { display: contents; }
 #s-cardio { gap: 18px; padding-block: 12px 150px; }
@@ -3392,6 +3408,7 @@ body.vn-sheet-glass .sheet { zoom: .96; width: calc(100% / .96); max-width: calc
   closePicker = function () { closePickerOne(); pkEl.classList.remove('is-swap'); var cap = $('.js-pk-swap'); if (cap) cap.remove(); };
   /* o item do ⋯: no treino em andamento, com série já marcada, avisa que vale para as séries que faltam */
   function swapItem(target, i) {
+    if (target === 'session' && S.ex[i].sets.length && S.ex[i].sets.every(function (x) { return x.done; })) return ''; /* exercício concluído: sem Substituir (PR #43, resposta A) */
     var done = target === 'session' && S.ex[i].sets.some(function (x) { return x.done; });
     return iosItem('swap-open', 'swap', done ? 'Substituir exercício<small>Nas séries que faltam</small>' : 'Substituir exercício', ' data-t="' + target + '" data-ex="' + i + '"' + (done ? ' aria-label="Substituir exercício, nas séries que faltam"' : ''));
   }
@@ -3421,6 +3438,182 @@ body.vn-sheet-glass .sheet { zoom: .96; width: calc(100% / .96); max-width: calc
     if (!H_S.length) $('.js-h-list').innerHTML = '<h2>TREINOS</h2><div class="card h-empty"><b style="display:block;color:var(--fg);font-size:14px;margin-bottom:4px">Nenhum treino realizado</b>Seus treinos concluídos aparecerão aqui.</div>';
   };
   renderWorkouts(); renderRecent();
+
+
+  /* Voltar arrastando da borda esquerda (ideia do dono, 03/12). O app já faz isso em toda tela empilhada (editor do treino,
+     Programação semanal, detalhe do exercício e detalhe de um treino do Histórico): arrastar da borda esquerda para a direita
+     leva a tela junto e, soltando depois de 1/3 da largura ou num gesto rápido, volta como o toque no "‹". As telas que abrem
+     por cima (treino em andamento, seletor, formulário) e as abas não voltam assim, como no iOS. No protótipo, a faixa da
+     borda é um pouco mais larga (44 px) para não brigar com o gesto do navegador, e a tela anterior aparece ao soltar. */
+  (function () {
+    var g = null, EDGE = 44, swiped = 0;
+    function begin(x, y) {
+      g = null;
+      var sc = SCREENS[current]; if (!sc || sc.hidden) return;
+      var b = sc.querySelector('.ed-back'); if (!b || b.hidden || b.closest('[hidden]')) return;
+      /* a faixa conta da borda do app (no iPhone, a borda da tela), não do conteúdo, que começa 16 px para dentro */
+      var r = sc.getBoundingClientRect(), a = (sc.closest('.app') || document.body).getBoundingClientRect();
+      if (x < a.left - 8 || x > a.left + EDGE) return;
+      /* folha, menu ou seletor por cima: não volta (o teste do que está debaixo do dedo é feito dentro da tela, porque
+         a tela começa alguns pontos depois da borda) */
+      var hit = document.elementFromPoint(Math.max(x, r.left + 2), y); if (!hit || !sc.contains(hit)) return;
+      g = { x0: x, y0: y, lx: x, lt: Date.now(), vx: 0, sc: sc, b: b, w: r.width, on: false };
+    }
+    function drag(x, y, ev) {
+      if (!g) return;
+      var dx = x - g.x0, dy = y - g.y0;
+      if (!g.on) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { g = null; return; }
+        if (dx < 8) return;
+        g.on = true; g.sc.style.transition = 'none'; g.sc.classList.add('is-swiping');
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      }
+      if (ev && ev.cancelable) ev.preventDefault();
+      var now = Date.now(); g.vx = (x - g.lx) / Math.max(1, now - g.lt); g.lx = x; g.lt = now;
+      g.sc.style.transform = 'translateX(' + Math.max(0, dx) + 'px)';
+    }
+    function finish() {
+      var s = g; g = null; if (!s || !s.on) return;
+      swiped = Date.now();
+      var dx = s.lx - s.x0, back = dx > s.w / 3 || (s.vx > 0.5 && dx > 30);
+      s.sc.style.transition = 'transform .22s cubic-bezier(.2, .8, .2, 1)';
+      s.sc.style.transform = 'translateX(' + (back ? s.w : 0) + 'px)';
+      setTimeout(function () {
+        if (back) s.b.click();
+        s.sc.style.transition = ''; s.sc.style.transform = ''; s.sc.classList.remove('is-swiping');
+      }, 230);
+    }
+    var touch = false;
+    document.addEventListener('touchstart', function (e) { touch = true; if (e.touches.length === 1) begin(e.touches[0].clientX, e.touches[0].clientY); else g = null; }, { passive: true });
+    document.addEventListener('touchmove', function (e) { if (g) drag(e.touches[0].clientX, e.touches[0].clientY, e); }, { passive: false });
+    document.addEventListener('touchend', finish); document.addEventListener('touchcancel', finish);
+    document.addEventListener('mousedown', function (e) { if (!touch && e.button === 0) begin(e.clientX, e.clientY); });
+    document.addEventListener('mousemove', function (e) { if (!touch && g) drag(e.clientX, e.clientY, e); });
+    document.addEventListener('mouseup', function () { if (!touch) finish(); });
+    /* um arraste que voltou não vira toque no que estava embaixo do dedo */
+    document.addEventListener('click', function (e) { if (e.isTrusted && Date.now() - swiped < 300) { e.stopPropagation(); e.preventDefault(); } }, true);
+  })();
+
+
+  /* Ordenar segurando (ideia do dono, 03/12). No editor, tocar e segurar o topo de um exercício (o ícone e o nome) por meio
+     segundo encolhe os exercícios na lista do "Ordenar exercícios", com ele já levantado debaixo do dedo; arrastar leva para
+     qualquer posição e, ao soltar, os exercícios voltam a abrir, com o que mudou de lugar à vista. Mexer o dedo antes do meio
+     segundo é rolar a tela. Os campos, o número da série e o ⋯ continuam como antes. O "Ordenar exercícios" do ⋯, com as setas,
+     continua (é também o caminho do VoiceOver). No app: vibração leve ao levantar e ao soltar. */
+  (function () {
+    var hold = 0, q = null, swallowUntil = 0, parking = document.createElement('div');
+    parking.hidden = true; document.body.appendChild(parking);
+    function stopTouch(e) { if (q && e.cancelable) e.preventDefault(); }
+    function place(y) {
+      var d = q, dy = d.off + (y - d.sy), r0 = d.rects[d.from], c = r0.top + r0.height / 2 + dy, to = d.from;
+      d.rects.forEach(function (r, k) { var m = r.top + r.height / 2; if (k < d.from && c < m) to = Math.min(to, k); if (k > d.from && c > m) to = Math.max(to, k); });
+      d.to = to;
+      var shift = r0.height + d.gap;
+      d.rows.forEach(function (r, k) {
+        if (k === d.from) { r.style.transform = 'translateY(' + dy + 'px) scale(1.03)'; return; }
+        var s = d.from < to && k > d.from && k <= to ? -shift : (to < d.from && k >= to && k < d.from ? shift : 0);
+        r.style.transform = s ? 'translateY(' + s + 'px)' : '';
+      });
+    }
+    edList.addEventListener('pointerdown', function (ev) {
+      if (ordering || q || ev.button > 0 || ev.target.closest('button, input')) return;
+      var head = ev.target.closest('.card-head'); if (!head || EW().ex.length < 2) return;
+      var card = head.closest('.card'), from = [].slice.call(edList.querySelectorAll('.card')).indexOf(card); if (from < 0) return;
+      var sx = ev.clientX, sy = ev.clientY, y = sy, tgt = ev.target;
+      clearTimeout(hold);
+      hold = setTimeout(function () {
+        hold = 0;
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        parking.appendChild(card); /* o que o dedo tocou continua na página, e os toques seguem chegando */
+        ordering = true; renderEditor(); window.scrollTo(0, 0);
+        var rows = [].slice.call(edList.querySelectorAll('.ord')), rects = rows.map(function (r) { return r.getBoundingClientRect(); }), r0 = rects[from];
+        q = { rows: rows, rects: rects, from: from, to: from, sy: y, off: y - (r0.top + r0.height / 2), gap: rects.length > 1 ? rects[1].top - rects[0].bottom : 0 };
+        rows[from].classList.add('lift'); place(y);
+      }, 500);
+      tgt.addEventListener('touchmove', stopTouch, { passive: false });
+      function move(e) {
+        y = e.clientY;
+        if (!q) { if (hold && (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8)) { clearTimeout(hold); hold = 0; } return; }
+        place(y);
+      }
+      function up(e) {
+        document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
+        tgt.removeEventListener('touchmove', stopTouch);
+        clearTimeout(hold); hold = 0;
+        if (!q) return;
+        var d = q; q = null; parking.innerHTML = ''; swallowUntil = Date.now() + 350;
+        if (e.type === 'pointerup' && d.to !== d.from) { var L = EW().ex; L.splice(d.to, 0, L.splice(d.from, 1)[0]); }
+        ordering = false; renderEditor();
+        var c = edList.querySelectorAll('.card')[d.to]; if (c) c.scrollIntoView({ block: 'center' });
+      }
+      document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+    });
+    /* enquanto o exercício está levantado, o dedo arrasta ele e não rola a tela; o soltar não vira toque */
+    document.addEventListener('touchmove', function (e) { if (q && e.cancelable) e.preventDefault(); }, { passive: false });
+    document.addEventListener('click', function (e) { if (e.isTrusted && Date.now() < swallowUntil) { e.stopPropagation(); e.preventDefault(); } }, true);
+    edList.addEventListener('contextmenu', function (e) { if (e.target.closest('.card-head')) e.preventDefault(); });
+  })();
+
+
+  /* Teclado (pedido do dono, 03/12): com o teclado aberto, a folha sobe e fica logo acima dele, com o campo à vista,
+     como no iPhone (no app, o iOS já faz isso). O fundo escuro e a folha ocupam só a parte visível da tela. */
+  (function () {
+    var vv = window.visualViewport; if (!vv) return;
+    function fit() {
+      var top = Math.max(0, vv.offsetTop), bottom = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      document.documentElement.style.setProperty('--vvt', top + 'px');
+      document.documentElement.style.setProperty('--vvb', bottom + 'px');
+    }
+    vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit();
+  })();
+
+
+  /* Músculos por região (pedido do dono, 03/12): na aba Exercícios e no seletor, os grupos ficam em linhas por região, com
+     o nome da região à esquerda: no alto Todos, Meus e Corpo inteiro; TRONCO (Peito, Abdômen); COSTAS (Dorsais, Costas
+     superiores, Trapézio, Lombar); BRAÇOS (Ombros, Bíceps, Tríceps, Antebraços); PERNAS (Quadríceps, Posteriores de coxa,
+     Glúteos, Adutores, Panturrilhas). Os botões e o que eles fazem não mudam. */
+  (function () {
+    var REG = [['', ['Todos', 'Meus', 'Corpo inteiro']], ['Tronco', ['Peito', 'Abdômen']], ['Costas', ['Dorsais', 'Costas superiores', 'Trapézio', 'Lombar']],
+      ['Braços', ['Ombros', 'Bíceps', 'Tríceps', 'Antebraços']], ['Pernas', ['Quadríceps', 'Posteriores de coxa', 'Glúteos', 'Adutores', 'Panturrilhas']]];
+    function regionize(box) {
+      if (!box) return;
+      /* "Só o app": o app ainda não tem as regiões (vão na parte 2, com o visual refeito); os botões voltam à ordem de antes */
+      if (document.body.classList.contains('proto-app')) {
+        if (box.classList.contains('rg') && box._order) { box._order.forEach(function (c) { box.appendChild(c); }); [].slice.call(box.querySelectorAll(':scope > .rg-row')).forEach(function (r) { r.remove(); }); box.classList.remove('rg'); }
+        return;
+      }
+      if (box.querySelector(':scope > .rg-row')) return;
+      var chips = [].slice.call(box.children).filter(function (c) { return c.dataset && c.dataset.g; }); if (!chips.length) return;
+      box._order = chips.slice();
+      var by = {}; chips.forEach(function (c) { by[c.dataset.g] = c; });
+      var frag = document.createDocumentFragment();
+      REG.forEach(function (r) {
+        var list = r[1].map(function (g) { var c = by[g]; delete by[g]; return c; }).filter(Boolean); if (!list.length) return;
+        var row = document.createElement('div'); row.className = 'rg-row' + (r[0] ? '' : ' rg-top'); row.setAttribute('role', 'group'); if (r[0]) row.setAttribute('aria-label', r[0]);
+        if (r[0]) { var lab = document.createElement('span'); lab.className = 'rg-lab'; lab.setAttribute('aria-hidden', 'true'); lab.textContent = r[0]; row.appendChild(lab); }
+        var cs = document.createElement('div'); cs.className = 'rg-chips'; list.forEach(function (c) { cs.appendChild(c); }); row.appendChild(cs); frag.appendChild(row);
+      });
+      Object.keys(by).forEach(function (g) { frag.firstChild.lastChild.appendChild(by[g]); }); /* grupo novo, fora das regiões: vai para o alto */
+      box.classList.add('rg'); box.appendChild(frag);
+    }
+    var boxes = [$('#s-ex .js-groups'), $('.js-pk-groups')];
+    boxes.forEach(function (box) {
+      if (!box) return; regionize(box);
+      new MutationObserver(function () { regionize(box); }).observe(box, { childList: true });
+    });
+    new MutationObserver(function () { boxes.forEach(regionize); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  })();
+
+
+  /* Gêmeo do app (PR #43, resposta A): o exercício com todas as séries feitas, aberto de novo, fica como o cartão do app:
+     o nome no alto, a seta para cima que fecha e o ⋯ com "Ver exercício" e "Remover do treino" (sem o Substituir). */
+  var doneCardClosed = doneCard;
+  doneCard = function (e, i) {
+    if (!e.open) return doneCardClosed(e, i);
+    var close = '<button type="button" class="more-btn b-close" data-act="toggle-ex" data-ex="' + i + '" aria-label="Fechar ' + esc(e.n) + '">' + CHEV_D.replace('class="chev"', 'class="chev up"') + '</button>';
+    var at = '<button type="button" class="more-btn" data-act="ex-menu-s"';
+    return liveCard(e, i, false).replace(at, close + at);
+  };
   /* ---------- Cardio (ideia 3 do dono, 26/11) ---------- */
   /* Na aba Treinos, "Cardio": corrida, caminhada, bicicleta, elíptico e natação. Corrida, caminhada e bicicleta na rua
      usam o GPS (distância, pace e percurso); esteira, ergométrica e elíptico só cronometram e a distância entra no fim;
@@ -3480,7 +3673,9 @@ body.vn-sheet-glass .sheet { zoom: .96; width: calc(100% / .96); max-width: calc
      para o lado ou tocar no seletor troca. Na página Cardio, as atividades em cartões, como os treinos, com ▶. */
   var CD_LAST = {}, TR_PAGE = 0, FOOT0 = '';
   /* "Só o app" (para as referências do CI): esconde os desenhos de etapas futuras que mudam telas que o app já tem,
-     para as referências continuarem medindo o app de hoje. Hoje: o seletor Musculação | Cardio da aba Treinos (M9 — Cardio).
+     para as referências continuarem medindo o app de hoje. Hoje: o seletor Musculação | Cardio da aba Treinos (M9 — Cardio) e,
+     no Histórico, o que ainda não está no app (S5, 04/12): RECORDES RECENTES e "★ N recordes" nos treinos (etapa Recordes e
+     progresso), o indicador "Recordes" (sai da lista do Personalizar e, no padrão, dá lugar a "Séries") e o bloco CARDIO (M9).
      O "Substituir exercício" e os músculos à mostra saíram desta lista na etapa "Ajustar o treino na hora" (03/12). O workflow "Referências do protótipo" toca no botão
      escondido [data-act="proto-app"] antes das referências; a cada etapa construída, o que ela faz sai desta lista. */
   var PROTO_APP = false;
@@ -3493,6 +3688,9 @@ body.vn-sheet-glass .sheet { zoom: .96; width: calc(100% / .96); max-width: calc
     var foot = $('.foot', p1); if (foot && FOOT0) foot.textContent = FOOT0;
     while (p1.firstChild) sec.insertBefore(p1.firstChild, p1);
     p1.remove(); sec.classList.remove('is-cardio');
+    H_S.forEach(function (s) { s.rec = 0; }); H_REC.length = 0; delete H_TDEF.recordes;
+    var hr = H_TILES.indexOf('recordes'); if (hr >= 0) H_TILES.splice(hr, 1, 'series');
+    if (current === 'hist') renderHist();
   }
   var CD_SUB = { corrida: 'Rua ou esteira', caminhada: 'Rua ou esteira', bicicleta: 'Rua ou ergométrica', eliptico: 'Na academia', natacao: 'Registre depois de nadar' };
   function renderCdGrid() {

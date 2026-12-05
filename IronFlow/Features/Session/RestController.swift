@@ -58,7 +58,7 @@ final class RestController {
         settings: SessionSettings,
         center: any RestAlertCenter,
         store: UserDefaults,
-        now: @escaping @MainActor () -> Date = { Date.now }
+        now: @escaping @MainActor () -> Date = { AppClock.now }
     ) {
         self.settings = settings
         self.center = center

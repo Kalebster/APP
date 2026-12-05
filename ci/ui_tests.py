@@ -2,7 +2,8 @@
 """The interface tests of the CI, split among its machines.
 
 ci/ui-test-shards.json assigns every interface test to exactly one part, with the time it took in
-recent runs; each part runs on its own machine. This script:
+recent runs; each part runs on its own machine. The few tests listed under "separate" run in a job of
+their own (the performance test with 3 years of training) and in no part. This script:
 
   arguments   prints the xcodebuild arguments of one part, or of the short diagnostic run (the tests
               and repetitions typed when the run was started by hand, read from the environment
@@ -80,6 +81,23 @@ def load_parts(path=SHARDS_PATH):
     return parts
 
 
+def load_separate(parts, path=SHARDS_PATH):
+    """{test: seconds} of the tests that run in a job of their own, in no part."""
+    with open(path) as f:
+        separate = json.load(f).get("separate", {})
+    if not isinstance(separate, dict):
+        fail(f"{os.path.basename(path)}: separate is not a list of tests with their times")
+    for test, seconds in separate.items():
+        if not TEST_ID.match(test):
+            fail(f"{os.path.basename(path)}: '{test}' in separate is not Class/testMethod")
+        if not isinstance(seconds, (int, float)) or seconds <= 0:
+            fail(f"{os.path.basename(path)}: '{test}' in separate has no time")
+    in_parts = sorted(set(separate) & set(owner_of(parts)))
+    if in_parts:
+        fail(f"{os.path.basename(path)}: in separate and in a part: {', '.join(in_parts)}")
+    return separate
+
+
 def owner_of(parts):
     return {test: part for part, tests in parts.items() for test in tests}
 
@@ -121,11 +139,13 @@ def repetitions(text):
 
 def arguments(args):
     parts = load_parts()
+    separate = load_separate(parts)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if args.part == "diagnostico":
-        chosen = requested_tests(os.environ.get("TESTES", ""), owner_of(parts))
+        # The separate tests may be chosen too: the short run is for diagnosing any test.
+        seconds = {test: time for tests in parts.values() for test, time in tests.items()} | separate
+        chosen = requested_tests(os.environ.get("TESTES", ""), seconds)
         times = repetitions(os.environ.get("REPETICOES", ""))
-        seconds = {test: time for tests in parts.values() for test, time in tests.items()}
         selected = {test for test in seconds for item in chosen if test == item or test.split("/")[0] == item}
         estimate = sum(seconds[test] for test in selected) * times
         if estimate > MAX_SHORT_RUN_SECONDS:
@@ -211,15 +231,19 @@ def enumerated(args):
     with open(args.output, "w") as f:
         json.dump({"tests": tests}, f, indent=2)
     print(f"{len(tests)} interface tests in the built bundle.")
-    compare_with_parts(set(tests), load_parts())
-    print("Every interface test of the bundle is in exactly one part.")
+    parts = load_parts()
+    compare_with_parts(set(tests), parts, load_separate(parts))
+    print("Every interface test of the bundle is in exactly one part, or among the separate ones.")
 
 
-def compare_with_parts(tests, parts):
+def compare_with_parts(tests, parts, separate):
     owners = owner_of(parts)
-    missing = sorted(tests - set(owners))
+    missing = sorted(tests - set(owners) - set(separate))
     unknown = sorted(set(owners) - tests)
     problems = []
+    absent = sorted(set(separate) - tests)
+    if absent:
+        problems.append(f"In separate but not in the bundle ({len(absent)}): {', '.join(absent)}. Remove them from ci/ui-test-shards.json.")
     if missing:
         problems.append(
             f"In no part ({len(missing)}): {', '.join(missing)}. Add each one to ci/ui-test-shards.json, "
@@ -281,6 +305,7 @@ def read_executed(folder):
 
 def complete(args):
     parts = load_parts()
+    separate = load_separate(parts)
     owners = owner_of(parts)
     problems = []
     try:
@@ -291,10 +316,11 @@ def complete(args):
         problems.append("The list of tests in the built bundle is missing (the unit tests job did not produce it).")
     if bundle is not None:
         try:
-            compare_with_parts(bundle, parts)
+            compare_with_parts(bundle, parts, separate)
         except Problem as problem:
             problems.append(str(problem))
-    expected = bundle if bundle is not None else set(owners)
+    # The separate tests run in their own job, which reports them.
+    expected = bundle - set(separate) if bundle is not None else set(owners)
 
     runs = read_executed(args.executed)
     for part in sorted(set(parts) - set(runs)):
@@ -325,7 +351,8 @@ def complete(args):
         problems.append(f"Did not pass ({len(not_passed)}): {', '.join(not_passed)}")
 
     lines = ["## Testes de interface completos", ""]
-    lines.append(f"- Testes no pacote compilado: {len(bundle) if bundle is not None else 'indisponível'}")
+    lines.append(f"- Testes no pacote compilado: {len(bundle) if bundle is not None else 'indisponível'}"
+                 + (f" ({len(separate)} num job próprio: {', '.join(sorted(separate))})" if separate else ""))
     lines.append(f"- Testes executados: {len(rows)}, em {len(runs)} partes; passaram {sum(r[2] == 'passed' for r in rows)}")
     lines.append("")
     lines.append("| Parte | Testes | Previsto | Medido |")
@@ -371,6 +398,8 @@ def balance(args):
         fail("No times found.")
     median = {test: round(statistics.median(values), 1) for test, values in times.items()}
     tests = set(median) | set(owner_of(load_parts())) if os.path.exists(SHARDS_PATH) and not args.only_runs else set(median)
+    if os.path.exists(SHARDS_PATH):
+        tests -= set(load_separate(load_parts()))
     default = round(statistics.median(median.values()), 1)
     seconds = {test: median.get(test, default) for test in tests}
     parts = {str(n + 1): {} for n in range(args.parts)}

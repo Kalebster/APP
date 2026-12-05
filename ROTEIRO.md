@@ -37,10 +37,11 @@ Uma linha por etapa (nome e PR); o detalhe de cada uma está em `ROTEIRO-conclui
 - S4-C — Exercícios próprios (PR #41).
 - Lista base de exercícios (PR #42).
 - Ajustar o treino na hora, parte 1 — Substituir exercício e músculos à mostra (PR #43).
+- S5 — Histórico completo, parte 1 (PR #44).
 
 ## Próximas etapas
 
-Ordem aprovada pelo dono até o lançamento, nesta sequência. Cada etapa tem protótipo aprovado antes de qualquer tela nova e começa numa conversa nova do Code. Sem recursos sociais.
+Ordem aprovada pelo dono até o lançamento, nesta sequência. Cada etapa tem protótipo aprovado antes de qualquer tela nova e começa com /clear na mesma conversa do Code. Sem recursos sociais.
 
 ### Ajustar o treino na hora — parte 2
 - Protótipo aprovado antes de cada item.
@@ -54,6 +55,13 @@ Ordem aprovada pelo dono até o lançamento, nesta sequência. Cada etapa tem pr
   - o "Ordenar exercícios" com as setas continua (é o caminho do VoiceOver);
   - vibração leve ao levantar e ao soltar.
 
+### S5 — Histórico completo, parte 2
+- Protótipo aprovado antes.
+- Filtros.
+- Apagar ou corrigir um treino concluído.
+- Mapa do ano com os dias treinados.
+- O total de kg levantados desde o começo.
+
 ### Notas e esforço
 - M3 — Nota fixa por exercício.
 - Notas do treino e RPE/RIR por série.
@@ -64,31 +72,7 @@ Ordem aprovada pelo dono até o lançamento, nesta sequência. Cada etapa tem pr
 - M16 — Tipos de série drop set e rest-pause.
 - Os três mudam as regras do descanso e o banco, então ficam juntos: um protótipo e uma migração.
 
-### M5 — Sugestão de carga e estagnação
-- Sugestão de carga: subir a carga quando todas as séries válidas chegam ao topo da faixa de repetições. Ela diz o porquê ("bateu 12 em todas") e nunca troca um valor sozinha.
-- Aviso de estagnação: um exercício que parou de progredir.
-
-### S5 — Histórico completo
-- Skills e plugins (o dono instala antes da etapa): swift-charts.
-- Desenho no protótipo 'Iron Flow — visual novo': resumo e lista; períodos de 7, 30, 60 e 90 dias (sem "Tudo"); 4 indicadores personalizáveis, como no "Resumo rápido"; gráfico de volume por dia nos 7 dias e por semana nos outros, com a barra atual em azul; a lista com o mês atual aberto e os 3 anteriores recolhidos, e os meses mais antigos só na folha do calendário. A evolução de cada exercício fica no detalhe do exercício.
-- Calendário com os dias treinados, mapa do ano com os dias treinados e o total de kg levantados desde o começo.
-- Filtros; apagar ou corrigir um treino concluído.
-- O detalhe de um treino concluído mostra o tipo de cada série e os kg só das séries válidas e de falha.
-- Os recordes (os 3 recentes do resumo e os de cada treino da lista) entram na etapa Recordes e progresso.
-- Os recordes recentes do Histórico abrem o detalhe do exercício.
-- Mudança do banco, numa versão nova do schema e numa migração só:
-  - índices (sessões por data, pesos por data, dias marcados);
-  - em cada sessão, o dia local e o fuso de quando ela começou, para um treino não mudar de dia quando o iPhone está em outro fuso (hoje o dia é recalculado com o fuso atual do aparelho; as sessões antigas recebem o fuso do aparelho na migração);
-  - em cada sessão, ao concluir, os totais (séries feitas, exercícios e kg levantados), para a lista não abrir todas as séries de cada treino;
-  - a meta de dias de cada semana, para a Sequência contar cada semana passada com a meta que ela tinha na época; hoje a meta atual vale para todas (decisão do dono).
-- Desempenho com muitos dados: um teste no CI que cria 3 anos de treinos e mede a abertura do app, o Início (inclusive a releitura dos indicadores a cada volta à aba), o Histórico, a rolagem, o ✓ e a digitação no treino em andamento.
-  - A digitação: hoje cada tecla reordena e redesenha todos os cartões do treino; otimizar se passar do aceitável.
-  - O ✓: cada série salva muda a sessão em andamento, e isso refaz as buscas do Histórico (todas as sessões concluídas), da semana e do resumo. Medir e, se preciso, salvar só a série.
-- As buscas do Histórico e da coluna ÚLTIMA leem só o necessário. A ÚLTIMA hoje lê e ordena todas as sessões concluídas ao abrir o treino e a cada exercício adicionado; ler em lotes de 20 até achar todos os exercícios.
-- Os testes de interface que contam por período ("hoje", "esta semana", "no mês") semeiam os treinos a partir do meio-dia de hoje, ou usam um gancho só de teste `-ui-now`, para não falhar na virada do dia, da semana ou do mês.
-
 ### Recordes e progresso
-- Skills e plugins (o dono instala antes da etapa): swift-charts.
 - Recordes pessoais e 1RM estimado, com o aviso de recorde na hora, durante o treino; os 3 recordes recentes do Histórico e os recordes de cada treino da lista.
 - O 1RM estimado e a lista de recordes entram no detalhe do exercício (o gráfico ganha a métrica 1RM).
 - Nos 4 exercícios Graviton o kg é a ajuda da máquina: o recorde é com menos kg, como a melhor série do detalhe (decisão do dono).
@@ -96,18 +80,21 @@ Ordem aprovada pelo dono até o lançamento, nesta sequência. Cada etapa tem pr
 - M8 — Resumo da semana e do mês com mapa do corpo: as séries válidas e de falha por grupo principal, semana contra semana, sem pontuar músculos secundários. Reaproveita o boneco do detalhe do exercício.
 - M17 — Gráfico do peso do corpo com a linha da meta e o ritmo por semana.
 - Apagar um registro de peso errado, com confirmação (hoje só dá para mudar o de hoje, e um peso errado de outro dia fica para sempre).
+- Os recordes recentes do Histórico abrem o detalhe do exercício.
+- M5 — Sugestão de carga e estagnação (faz parte desta etapa):
+  - Sugestão de carga: subir a carga quando todas as séries válidas chegam ao topo da faixa de repetições. Ela diz o porquê ("bateu 12 em todas") e nunca troca um valor sozinha.
+  - Aviso de estagnação: um exercício que parou de progredir.
 
-### M1 — Treino na tela bloqueada e na Ilha Dinâmica (Live Activity)
+### M1 e M2 — Treino na tela bloqueada, na Ilha Dinâmica (Live Activity) e widgets
 - Skills e plugins (o dono instala antes da etapa): activitykit e app-intents.
 - Descanso, série atual e botões para usar sem abrir o app. Tocar no aviso do fim do descanso abre o treino direto (hoje o app só abre onde estava).
 - Instalar o plugin context7 no Code antes de começar esta etapa.
 - Tirar da Central de Notificações o aviso do fim do descanso que já foi entregue, quando o descanso acaba com o app aberto.
 - Decidir se o aviso do fim do descanso fica "sensível ao tempo", para passar pelo modo Foco (pede uma capacidade nova do app; decisão do dono).
 - O banco continua com a proteção de arquivo padrão do iOS (ver Decisões), porque esta etapa grava séries com o iPhone bloqueado.
-
-### M2 — Widgets na tela inicial e na tela bloqueada
-- Skills e plugins (o dono instala antes da etapa): widgetkit e app-intents.
-- Mesma base técnica da M1. O widget roda em outro processo e só lê um contêiner compartilhado (App Group): o app grava ali um resumo pequeno, sem mover o banco.
+- M2 — Widgets na tela inicial e na tela bloqueada (faz parte desta etapa):
+  - Skills e plugins (o dono instala antes da etapa): widgetkit e app-intents.
+  - Mesma base técnica da M1. O widget roda em outro processo e só lê um contêiner compartilhado (App Group): o app grava ali um resumo pequeno, sem mover o banco.
 
 ### S7 — Ajustes
 - Skills e plugins (o dono instala antes da etapa): usernotifications.
@@ -212,7 +199,8 @@ Ideia 3 do dono; desenho no protótipo, aba Treinos › Cardio.
   - repetidos, da revisão completa de novembro: guardar o rascunho ao perder o foco (`SessionView` e `WorkoutEditorView`); as duas buscas da semana (`WeekCard` e `SummaryCards`); as sessões concluídas redeclaradas no `HistoryView` (já existem no `SessionService`); "hoje / ontem / data" (`SessionFormatting` e `SummaryIndicators`); o título de folha feito à mão no `SessionOptionsSheet` (o `SheetHeader` já faz isso).
 - Com a folha "Concluir treino?" aberta por mais de 1 hora, a pergunta do treino esquecido (último registro ou agora) não aparece; ela só é feita quando a folha abre (do /code-review do PR #29).
 - Diferenças antigas com o DESIGN.md nas telas ainda sem modelo, a refazer na etapa de cada uma:
-  - Histórico e Ajustes: a tela vazia do sistema (`ContentUnavailableView`) e o título do detalhe do Histórico com a fonte do sistema; o Histórico com tamanhos 17/15/13 adaptados; cores `.secondary` do sistema;
+  - Ajustes: a tela vazia do sistema (`ContentUnavailableView`);
+  - detalhe de um treino do Histórico: o título na barra do sistema, com a fonte do sistema (o protótipo ainda não tem o detalhe);
   - tela de erro ao abrir os dados: o texto técnico em SF Mono;
   - essas telas continuam com SF Symbols até ter modelo.
 - Opcional: um `.github/dependabot.yml`, para avisar de versões novas das ações do CI (hoje fixadas por SHA).
@@ -231,6 +219,7 @@ Fora do plano: desafios entre amigos e feed social. Ideias avaliadas e não esco
 Detalhes pequenos achados no caminho ficam aqui e não viram etapa sozinhos: cada um entra junto da próxima etapa que mexe naquela tela, com a aprovação do dono, como o resto do escopo.
 
 - Tela do treino: deslizar uma série para apagar (com Desfazer) ou para copiar.
+- Testes dos músculos à mostra (screenshots 143 a 146): os dados dos testes não têm exercício próprio, então o chip "Meus" não aparece e os cartões abaixo dos chips ficam uma linha acima do protótipo. Pôr um exercício próprio ("Meus") nos dados desses testes, na próxima etapa que mexer nessas telas (resposta B do dono na parte 1 do "Ajustar o treino na hora").
 - "Escolher treino" e Programação semanal: um treino com muitos grupos fica cortado com "…". Mostrar no máximo alguns grupos e "+N"; os detalhes se decidem quando a tela for mexida.
 - Início: o ponto do dia programado fica branco dentro das abas, e na referência 42 ele é azul. O `Color.accentColor` segue o tint, que nas abas é o branco da aba escolhida; o ponto passa a usar o `Theme.Colors.accent`. Conferir também o arco do anel da semana, que deve ter o mesmo problema (achado na etapa Detalhe do exercício).
 - Botão principal desligado nas telas de antes da S4-C: o `SheetButton` primário das folhas de antes (por exemplo, "Salvar" do editor das métricas com o campo vazio) fica com opacidade 0,4 e o estilo `.plain`, que escurece o texto de novo e o deixa quase invisível (o "Adicionar" do seletor e as folhas novas já passaram ao `PrototypeButtonStyle` na lista base; nas folhas de antes, basta `usesPrototypeStyle: true` no `SheetButton`). No protótipo, o botão branco inteiro fica a 35 % (`button:disabled { opacity: .35 }`), com o texto preto legível; o `PrototypeButtonStyle`, usado no formulário do exercício próprio e no "Restaurar" desde a S4-C, faz isso (achado do dono na S4-C).
@@ -253,8 +242,9 @@ Detalhes pequenos achados no caminho ficam aqui e não viram etapa sozinhos: cad
 - O app precisa de um nome novo antes do lançamento, porque já existe na App Store o "IronFlow: Gym Strength Tracker". O dono decide o nome depois. Antes do TestFlight, trocar também o bundle ID `com.ironflow.app`, que é o mesmo de um app de Android com esse nome. Os nomes internos do código (pastas, alvos e o arquivo do banco) ficam como estão.
 - Conferir no iPhone de verdade, no TestFlight, o que o CI não consegue testar na S4-F: o aviso do fim do descanso com o celular bloqueado e com o app fechado, a pergunta real do iPhone sobre as notificações (com o texto do sistema) e o toque na notificação.
 - Com o iOS 26 mínimo, ver se dá para aproximar as linhas dos títulos de duas linhas como no protótipo (sugestão; precisa da aprovação do dono).
+- Conferir no iPhone de verdade, no TestFlight, se o VoiceOver lê "Nas séries que faltam" no item "Substituir exercício" do menu ⋯ do treino em andamento, com uma série feita (o CI não consegue conferir o que o VoiceOver lê nos menus do sistema).
 - Nomes de treino repetidos ficam ambíguos no VoiceOver ("Opções de Push") e no menu de iniciar.
-- O banco é aberto de forma síncrona ao iniciar o app; uma migração num banco grande atrasaria a abertura.
+- O banco é aberto de forma síncrona ao iniciar o app; uma migração num banco grande atrasaria a abertura. Na S5, a migração da versão 8 para a 9 com 3 anos de treino (624 treinos, 15.600 séries) levou de 5,2 a 12,1 s no simulador do CI com código otimizado (-O), em 4 runs (a velocidade das máquinas varia), e 8,5 s no build Debug, uma vez só, na primeira abertura depois da atualização; medir no iPhone antes do TestFlight.
 - Após uma falha ao salvar, o rollback() do SwiftData não restaura os valores alterados nos objetos em memória. O banco fica correto e o erro é mostrado, mas a tela pode exibir o valor não salvo até o objeto ser lido de novo. Raro (ex.: disco cheio). Prioridade baixa: resolver antes da S10. Coberto por teste com withKnownIssue.
 - No editor do treino, "‹ Treinos" e "Iniciar" ficam na tela quando um valor digitado não pode ser salvo (PR #29). As outras ações que abrem algo (adicionar exercícios, tipo da série, ordenar, remover exercício) mostram o erro, mas seguem. Decidir se elas também devem parar.
 - HomeUITests.testEditSummaryValues falhou uma vez por um toque perdido durante animação (run 39884902708) e falhou de novo no CI da main em db5c717 (run 40437064904, digitação antes de o campo ficar ativo); corrigido no PR #27, que também deixa mais lento o arraste do WorkoutUITests.testReorderExercises.

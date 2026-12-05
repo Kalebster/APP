@@ -129,19 +129,36 @@ struct SummaryIndicatorsTests {
 
     @Test("The sequence counts back from the current week, which only counts once it reaches the goal")
     func streakRule() {
-        #expect(SummaryIndicators.streak(weekCounts: [4, 4, 4, 3], goal: 4) == 3)
+        func weeks(_ counts: [Int], goal: Int) -> [(count: Int, goal: Int)] {
+            counts.map { (count: $0, goal: goal) }
+        }
+        #expect(SummaryIndicators.streakLength(of: weeks([4, 4, 4, 3], goal: 4)) == 3)
         // The current week below the goal does not break the sequence.
-        #expect(SummaryIndicators.streak(weekCounts: [2, 4, 5, 1, 4], goal: 4) == 2)
-        #expect(SummaryIndicators.streak(weekCounts: [4, 4, 0], goal: 4) == 2)
-        #expect(SummaryIndicators.streak(weekCounts: [2], goal: 4) == 0)
-        #expect(SummaryIndicators.streak(weekCounts: [0, 0], goal: 1) == 0)
-        #expect(SummaryIndicators.streak(weekCounts: [], goal: 3) == 0)
-        #expect(SummaryIndicators.streak(weekCounts: [5, 5], goal: 0) == 0)
+        #expect(SummaryIndicators.streakLength(of: weeks([2, 4, 5, 1, 4], goal: 4)) == 2)
+        #expect(SummaryIndicators.streakLength(of: weeks([4, 4, 0], goal: 4)) == 2)
+        #expect(SummaryIndicators.streakLength(of: weeks([2], goal: 4)) == 0)
+        #expect(SummaryIndicators.streakLength(of: weeks([0, 0], goal: 1)) == 0)
+        #expect(SummaryIndicators.streakLength(of: weeks([], goal: 3)) == 0)
+        #expect(SummaryIndicators.streakLength(of: weeks([5, 5], goal: 0)) == 0)
 
-        #expect(SummaryIndicators.streakContinues(weekCounts: [0], goal: 2))
-        #expect(SummaryIndicators.streakContinues(weekCounts: [0, 2, 3], goal: 2))
-        #expect(!SummaryIndicators.streakContinues(weekCounts: [2, 2, 1], goal: 2))
-        #expect(!SummaryIndicators.streakContinues(weekCounts: [2], goal: 0))
+        #expect(SummaryIndicators.streakContinues(weeks: weeks([0], goal: 2)))
+        #expect(SummaryIndicators.streakContinues(weeks: weeks([0, 2, 3], goal: 2)))
+        #expect(!SummaryIndicators.streakContinues(weeks: weeks([2, 2, 1], goal: 2)))
+        #expect(!SummaryIndicators.streakContinues(weeks: weeks([2, 2], goal: 0)))
+    }
+
+    @Test("Each week reaches the goal it had: a lower goal in the past still counts, a week without a plan ends the sequence")
+    func streakRuleWithEachWeeksGoal() {
+        // Now 4 days; two weeks ago the goal was 2.
+        #expect(SummaryIndicators.streakLength(of: [(4, 4), (4, 4), (2, 2), (2, 3)]) == 3)
+        // Today's goal would have broken it two weeks ago; the goal of then does not.
+        #expect(SummaryIndicators.streakContinues(weeks: [(0, 4), (4, 4), (2, 2)]))
+        // A week whose goal was 0 (no weekly plan then) is not a week on the goal.
+        #expect(SummaryIndicators.streakLength(of: [(3, 3), (3, 3), (5, 0), (3, 3)]) == 2)
+        #expect(!SummaryIndicators.streakContinues(weeks: [(3, 3), (5, 0)]))
+        // The current week only counts once it reaches its goal, and never breaks the sequence.
+        #expect(SummaryIndicators.streakLength(of: [(1, 3), (2, 2)]) == 1)
+        #expect(SummaryIndicators.streakLength(of: [(3, 0), (2, 2)]) == 1)
     }
 
     @Test("The change of the weight is the latest record minus the oldest; one record is not enough")
@@ -265,6 +282,41 @@ struct SummaryIndicatorsTests {
         #expect(try loader().values(for: [.streak], known: higher)[.streak]?.value == "0 sem.")
     }
 
+    @Test("The sequence counts each past week with the goal recorded for it; the weeks before the first record have the first one; a week without a plan ends it")
+    func streakWithRecordedGoals() throws {
+        // Today's goal is 3. The plan had 2 days from four weeks back and 3 from two weeks back. The two
+        // weeks before have 3 days with a workout, the four before them 2, and the seventh none.
+        let currentMonday = Self.moment(2026, 10, 26, 0, 0)
+        func monday(weeksBack: Int) throws -> Date {
+            try #require(Self.saoPaulo.date(byAdding: .weekOfYear, value: -weeksBack, to: currentMonday))
+        }
+        func weekKey(weeksBack: Int) throws -> String {
+            try TrainingDay.key(for: monday(weeksBack: weeksBack), calendar: Self.saoPaulo)
+        }
+        for weeksBack in 1...6 {
+            let start = try monday(weeksBack: weeksBack).addingTimeInterval(8 * 3_600)
+            finished("A", at: start)
+            finished("B", at: start.addingTimeInterval(86_400))
+            if weeksBack <= 2 {
+                finished("C", at: start.addingTimeInterval(2 * 86_400))
+            }
+        }
+        try context.save()
+        let known = SummaryIndicatorLoader.Known(latestWeightKg: nil, profile: nil, planGoal: 3)
+        // Without records, every week has today's goal.
+        #expect(try loader().values(for: [.streak], known: known)[.streak]?.value == "2 sem.")
+
+        try context.insert(WeekGoal(weekStartKey: weekKey(weeksBack: 4), days: 2))
+        try context.insert(WeekGoal(weekStartKey: weekKey(weeksBack: 2), days: 3))
+        try context.save()
+        #expect(try loader().values(for: [.streak], known: known)[.streak]?.value == "6 sem.")
+
+        // Five weeks back there was no plan: that week ends the sequence.
+        try context.insert(WeekGoal(weekStartKey: weekKey(weeksBack: 5), days: 0))
+        try context.save()
+        #expect(try loader().values(for: [.streak], known: known)[.streak]?.value == "4 sem.")
+    }
+
     @Test("The week's load and time: finished sessions of the week, only working and failure sets done")
     func weekFromTheStore() throws {
         let monday = finished("Push", at: Self.moment(2026, 10, 26, 18, 0), minutes: 61.5)
@@ -343,7 +395,7 @@ struct SummaryIndicatorsTests {
 
     @discardableResult
     private func finished(_ name: String, at start: Date, minutes: Double = 45) -> Session {
-        let session = Session(startedAt: start, workoutNameSnapshot: name)
+        let session = Session(startedAt: start, workoutNameSnapshot: name, timeZone: Self.saoPaulo.timeZone)
         context.insert(session)
         session.endedAt = start.addingTimeInterval(minutes * 60)
         return session

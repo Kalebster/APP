@@ -370,6 +370,151 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  # The app with 3 years of training (PerformanceUITests: 624 sessions on a store on disk), on a machine of
+  # its own while the other jobs run: its opening, the Início and the Histórico from their tabs, their
+  # scrolling, and the ✓ and the typing in a session. Launched with -ui-perf, the app measures each moment
+  # and writes it to the simulator's log; ci/performance.py shows the numbers and fails when a median is
+  # above twice the limits of the stage (the simulator and the Debug build are slower than an iPhone with
+  # the app from the App Store), or when a moment was not measured. Its test is under "separate" in
+  # ci/ui-test-shards.json: it runs in no part, and ui-tests-complete does not count it.
+  performance:
+    name: ${{ inputs.testes && 'Desempenho com 3 anos (não roda na rodada curta)' || 'Desempenho com 3 anos (iPhone 17)' }}
+    if: ${{ !inputs.testes }}
+    runs-on: macos-26
+    # Build, simulator, the 3 years written at the first launch, the test and the migration: about 30
+    # minutes with the optimized build; 60 leave room for a slow machine.
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select and verify pinned Xcode
+        run: ci/select-xcode.sh
+
+      # The code optimized as in the Release build (-O, whole module), with the Debug test hooks the test
+      # needs (-ui-perf, the seeds): the numbers are those of the code a person runs, not of the Debug
+      # build without optimization.
+      - name: Build for testing
+        id: build_for_testing
+        run: |
+          set -euo pipefail
+          mkdir -p build/diagnostics
+          ci/build-for-testing.sh SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule
+
+      - name: Boot simulator
+        id: simulator
+        run: ci/boot-simulator.sh
+
+      # As in ui-tests: the first launch on a simulator that has just booted, before the test. Only an aid.
+      - name: Warm up simulator
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          app="$DERIVED_DATA_PATH/Build/Products/Debug-iphonesimulator/IronFlow.app"
+          bundle_id="$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")"
+          xcrun simctl install "$SIMULATOR_UDID" "$app"
+          xcrun simctl launch "$SIMULATOR_UDID" "$bundle_id" -ui-testing
+          xcrun simctl terminate "$SIMULATOR_UDID" "$bundle_id"
+
+      - name: Run performance test
+        id: performance_test
+        run: |
+          set -euo pipefail
+          xcodebuild test-without-building \
+            -project IronFlow.xcodeproj \
+            -scheme IronFlow \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -derivedDataPath "$DERIVED_DATA_PATH" \
+            -resultBundlePath "$RESULT_BUNDLE_PATH" \
+            -only-testing:IronFlowUITests/PerformanceUITests \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee build/ui-test.log
+
+      # The migration of a version 8 store with 3 years to version 9 (MigrationTests), in this optimized
+      # build: the test prints its time, shown below with the numbers. Also when the test above failed.
+      - name: Measure the migration with 3 years
+        id: migration_test
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          xcodebuild test-without-building \
+            -project IronFlow.xcodeproj \
+            -scheme IronFlow \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -derivedDataPath "$DERIVED_DATA_PATH" \
+            -resultBundlePath "$RUNNER_TEMP/migration-test.xcresult" \
+            '-only-testing:IronFlowTests/MigrationTests/v8StoreWithThreeYearsMigrates()' \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee build/migration-test.log
+
+      # Only the lines of the app's measures (subsystem com.ironflow.app, category performance): a moment's
+      # name and its milliseconds, nothing else. Also when the test failed, so what was measured is shown.
+      - name: Read the measures from the simulator's log
+        id: performance_log
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          xcrun simctl spawn "$SIMULATOR_UDID" log show --last 60m --style ndjson \
+            --predicate 'subsystem == "com.ironflow.app" AND category == "performance"' \
+            > build/diagnostics/performance-log.ndjson
+          wc -l build/diagnostics/performance-log.ndjson
+
+      - name: Show the numbers and check the limits
+        if: ${{ !cancelled() && steps.performance_log.outcome == 'success' }}
+        run: |
+          python3 ci/performance.py build/diagnostics/performance-log.ndjson \
+            --migration-log build/migration-test.log \
+            --output build/diagnostics/performance.json
+
+      - name: Summarize build warnings
+        if: always()
+        run: ci/build-warnings.sh
+
+      # The attachments of the test, as in ui-tests: when it fails, the report below prints what was on
+      # the app's screen.
+      - name: Export screenshots
+        if: always()
+        run: ci/export-screenshots.sh
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: build-logs-performance
+          path: |
+            build/*.log
+            build/diagnostics/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: test-results-performance
+          path: |
+            ${{ env.RESULT_BUNDLE_PATH }}
+          if-no-files-found: warn
+          retention-days: 7
+
+      # Diagnostics of this machine (ci/ci_diagnostics.py), as in ui-tests: printed last, and added to the
+      # run summary. They never change the result of the job.
+      - name: Report CI diagnostics
+        if: always()
+        continue-on-error: true
+        env:
+          DIAGNOSTICS_TITLE: desempenho com 3 anos
+          BUILD_OUTCOME: ${{ steps.build_for_testing.outcome }}
+          SIMULATOR_OUTCOME: ${{ steps.simulator.outcome }}
+          UI_OUTCOME: ${{ steps.performance_test.outcome }}
+        run: python3 ci/ci_diagnostics.py
+
   # The unit tests and the Release build, on a machine of their own while the interface tests run. It
   # also lists the interface tests of the built bundle and fails if one is in no part of
   # ci/ui-test-shards.json, or in two, or listed there without existing.
@@ -536,7 +681,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           # Every launch argument the test hooks read, each only inside #if DEBUG, and texts of the hooks' code.
           for marker in "-simulate-persistence-failure" "-ui-testing" "-ui-seed" "-ui-store" "-ui-store-new" \
-            "-ui-notifications" "-ui-notification-answer" "-ui-rest-ready-seconds" "-ui-toast-seconds" "-ui-today" \
+            "-ui-notifications" "-ui-notification-answer" "-ui-rest-ready-seconds" "-ui-toast-seconds" "-ui-now" \
+            "-ui-perf-empty" "-ui-perf" \
             "-ui-delete-tapped-session" "com.ironflow.app.ui-testing" "UI test seed failed" "UITestSeed" \
             "The test hook could not delete the session"; do
             in_debug=não

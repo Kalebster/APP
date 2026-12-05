@@ -23,7 +23,7 @@ struct WorkoutListView: View {
     /// Shows "Treino criado", "Nome salvo" and "Treino excluído".
     @Environment(RootFeedback.self) private var rootFeedback: RootFeedback?
     /// The moment today's workout is found for; follows the day, as the Início does.
-    @State private var now = Date.now
+    @State private var now = AppClock.now
     @State private var isShowingPlan = false
     @State private var isCreating = false
     /// Workout created in the name sheet, opened once the sheet is dismissed.

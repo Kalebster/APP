@@ -43,12 +43,10 @@ struct SummaryCards: View {
         self.known = known
         self.refreshCount = refreshCount
         self.onAction = onAction
-        let start = week.start
-        let end = week.end
-        _weekSessions = Query(filter: #Predicate<Session> { session in
-            session.endedAt != nil && session.startedAt >= start && session.startedAt < end
-        })
         let keys = week.keys
+        _weekSessions = Query(filter: #Predicate<Session> { session in
+            session.endedAt != nil && keys.contains(session.dayKey)
+        })
         _weekMarkings = Query(filter: #Predicate<ExternalWorkoutDay> { marking in
             keys.contains(marking.day)
         })
@@ -122,6 +120,9 @@ struct SummaryCards: View {
         } catch {
             errorMessage = UserFacingError.message(for: error)
         }
+        // The Início is shown with its indicators: at the opening and at each return to its tab.
+        PerformanceTrace.opened()
+        PerformanceTrace.endAtNextFrame(.home)
     }
 }
 

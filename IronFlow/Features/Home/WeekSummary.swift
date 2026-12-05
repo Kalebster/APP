@@ -190,10 +190,11 @@ enum WeekSummary {
         )
     }
 
-    /// The days of `week` at `now`. A finished session counts on the day it started; the session in
-    /// progress does not count. A day counts as marked once, however many markings it has, so a
-    /// duplicate never counts twice. `plannedWeekdays` are the weekdays of the weekly plan with a
-    /// workout, 1 = Monday to 7 = Sunday (`WeeklyPlanSummary.plannedWeekdays(plan:workouts:)`).
+    /// The days of `week` at `now`. A finished session counts on its day (`Session.dayKey`: the day it
+    /// started, in the time zone it started in); the session in progress does not count. A day counts as
+    /// marked once, however many markings it has, so a duplicate never counts twice. `plannedWeekdays` are
+    /// the weekdays of the weekly plan with a workout, 1 = Monday to 7 = Sunday
+    /// (`WeeklyPlanSummary.plannedWeekdays(plan:workouts:)`).
     static func days(
         of week: Week,
         now: Date,
@@ -204,7 +205,7 @@ enum WeekSummary {
     ) -> [Day] {
         var appWorkouts: [String: Int] = [:]
         for session in sessions where session.endedAt != nil {
-            appWorkouts[TrainingDay.key(for: session.startedAt, calendar: calendar), default: 0] += 1
+            appWorkouts[session.dayKey, default: 0] += 1
         }
         let marked = Set(markedDays)
         let today = TrainingDay.key(for: now, calendar: calendar)

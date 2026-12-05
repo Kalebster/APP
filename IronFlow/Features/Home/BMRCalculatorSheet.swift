@@ -26,7 +26,7 @@ struct BMRCalculatorSheet: View {
 
     var body: some View {
         let calendar = TrainingDay.calendar
-        let now = Date.now
+        let now = AppClock.now
         let inputs = BMRCalculator.inputs(profile: profiles.first, weightKg: latestWeight.first?.weightKg)
         let estimate = BMRCalculator.estimate(inputs, now: now, calendar: calendar)
 

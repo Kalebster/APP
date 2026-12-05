@@ -328,11 +328,12 @@ struct UITestSeedTests {
 
     @Test("The prototype's history and the years of one exercise are read as items; a bad one is refused")
     func parsesTheHistories() throws {
-        #expect(try UITestSeed.parse("prototype-history,exercise-years:Supino Reto (Barra):3") == [
+        #expect(try UITestSeed.parse("prototype-history,exercise-years:Supino Reto (Barra):3,prototype-history-list") == [
             .prototypeHistory,
             .exerciseYears(exercise: "Supino Reto (Barra)", years: 3),
+            .prototypeHistoryList,
         ])
-        for list in ["prototype-history:1", "exercise-years:Supino Reto (Barra)", "exercise-years:Supino Reto (Barra):0", "exercise-years:Supino:dez"] {
+        for list in ["prototype-history:1", "prototype-history-list:1", "exercise-years:Supino Reto (Barra)", "exercise-years:Supino Reto (Barra):0", "exercise-years:Supino:dez"] {
             #expect(throws: UITestSeed.SeedError.self) { try UITestSeed.parse(list) }
         }
     }
@@ -348,6 +349,16 @@ struct UITestSeedTests {
         #expect(sessions.last?.day == DateComponents(year: 2026, month: 4, day: 24))
         #expect(sessions.last?.durationMinutes == 61)
         #expect(sessions.prefix(6).map(\.durationMinutes) == [55, 48, 62, 58, 48, 65])
+        // The totals of the prototype's list: its tonnes in kilograms, its sets and its repetitions.
+        #expect(sessions.prefix(6).map(\.volumeKg) == [8_100, 5_600, 6_200, 8_600, 5_700, 6_000])
+        #expect(sessions.prefix(6).map(\.setCount) == [16, 15, 15, 14, 15, 16])
+        #expect(sessions.prefix(6).map(\.repCount) == [152, 158, 147, 126, 150, 160])
+        #expect(sessions.last.map { [$0.volumeKg, Double($0.setCount), Double($0.repCount)] } == [5_400, 16, 144])
+        let october = sessions.filter { $0.day.month == 10 }
+        #expect(october.count == 7)
+        #expect(october.reduce(0) { $0 + $1.volumeKg } == 48_700)
+        #expect(october.reduce(0) { $0 + $1.durationMinutes } == 386)
+        #expect(sessions.filter { $0.day.month == 9 }.reduce(0) { $0 + $1.volumeKg } == 79_700)
 
         // The sets of an exercise in its sessions, the oldest first.
         func history(_ name: String) -> [(DateComponents, [String])] {
@@ -394,15 +405,50 @@ struct UITestSeedTests {
         #expect(curlHistory.entries.last.map { Calendar.current.isDateInToday($0.startedAt) } == false)
     }
 
-    @Test("The exercise screen's today is now, unless an interface test gives a day with -ui-today")
-    func exerciseScreenToday() throws {
-        let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
-        #expect(ExerciseDetailToday.current(arguments: [], now: now) == now)
-        #expect(ExerciseDetailToday.current(arguments: ["-ui-today", "2026-10-16"], now: now) == now)
-        let day = ExerciseDetailToday.current(arguments: ["-ui-testing", "-ui-today", "2026-10-16"], now: now)
-        let components = TrainingDay.calendar.dateComponents([.year, .month, .day, .hour], from: day)
-        #expect(components == DateComponents(year: 2026, month: 10, day: 16, hour: 0))
-        #expect(ExerciseDetailToday.current(arguments: ["-ui-testing", "-ui-today", "ontem"], now: now) == now)
+    @Test("For the Histórico, the prototype's sessions record the totals of its list, not those of their sets")
+    func createsTheHistoryOfTheList() throws {
+        let container = try makeContainer()
+        let context = container.mainContext
+        try UITestSeed.apply([
+            .ownExercise(draft: ExerciseDraft(name: UITestPrototypeHistory.ownExerciseName, group: .back, equipment: .equipment(.machine), machine: .lever, primary: [.lats]), isArchived: false),
+            .prototypeHistoryList,
+        ], in: context)
+
+        let sessions = try context.fetch(FetchDescriptor<Session>(sortBy: [SortDescriptor(\.startedAt, order: .reverse)]))
+        #expect(sessions.count == 74)
+        #expect(sessions.prefix(3).map(\.volumeKg) == [8_100, 5_600, 6_200])
+        #expect(sessions.prefix(3).map(\.doneSetCount) == [16, 15, 15])
+        #expect(sessions.prefix(3).map(\.doneRepCount) == [152, 158, 147])
+        #expect(sessions.prefix(3).map(\.exerciseCount) == [5, 5, 6])
+        // The sets are those of the prototype's exercises, with the exercise of the user's own.
+        #expect(sessions[1].orderedExercises.map(\.exerciseNameSnapshot).last == UITestPrototypeHistory.ownExerciseName)
+    }
+
+    @Test("The clock is the real time, unless an interface test gives a moment with -ui-now")
+    func clockOffset() throws {
+        let realNow = Date(timeIntervalSinceReferenceDate: 800_000_000.4)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Sao_Paulo"))
+        #expect(AppClock.launchOffset(for: [], realNow: realNow, calendar: calendar) == 0)
+        #expect(AppClock.launchOffset(for: ["-ui-now", "2026-10-16T12:00"], realNow: realNow, calendar: calendar) == 0)
+        let offset = AppClock.launchOffset(for: ["-ui-testing", "-ui-now", "2026-10-16T12:00"], realNow: realNow, calendar: calendar)
+        #expect(offset == offset.rounded())
+        let moment = realNow.addingTimeInterval(offset)
+        let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: moment)
+        #expect(components == DateComponents(year: 2026, month: 10, day: 16, hour: 12, minute: 0))
+        for text in ["2026-10-16", "ontem", "2026-02-30T12:00", "2026-10-16T24:00", "2026-13-01T08:00", "2026-10-16T12"] {
+            #expect(AppClock.launchOffset(for: ["-ui-testing", "-ui-now", text], realNow: realNow, calendar: calendar) == 0, "\(text)")
+        }
+        #expect(AppClock.launchOffset(for: ["-ui-testing", "-ui-now"], realNow: realNow, calendar: calendar) == 0)
+    }
+
+    @Test("Without -ui-now the clock is the real time, and its conversions change nothing")
+    func clockWithoutTheHook() {
+        #expect(AppClock.offset == 0)
+        let date = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        #expect(AppClock.date(atReal: date) == date)
+        #expect(AppClock.realDate(of: date) == date)
+        #expect(abs(AppClock.now.timeIntervalSinceNow) < 1)
     }
 
     @Test("The list arrives percent-encoded, so an accented exercise name is found as written")

@@ -1,9 +1,9 @@
 import Foundation
 import SwiftData
 
-typealias Workout = SchemaV8.Workout
+typealias Workout = SchemaV9.Workout
 
-extension SchemaV8 {
+extension SchemaV9 {
     /// A planned workout (template).
     @Model
     final class Workout {

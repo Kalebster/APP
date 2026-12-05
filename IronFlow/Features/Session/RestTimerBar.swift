@@ -21,11 +21,11 @@ struct RestTimerBar: View {
         // Ticks on the seconds of the end, so the time shown changes right on each second.
         Group {
             if isReady {
-                bar(at: .now)
+                bar(at: AppClock.now)
             } else {
-                let ticks = (timer.endsAt ?? .now).addingTimeInterval(-86_400)
+                let ticks = AppClock.realDate(of: timer.endsAt ?? AppClock.now).addingTimeInterval(-86_400)
                 TimelineView(.periodic(from: ticks, by: 1)) { context in
-                    bar(at: context.date)
+                    bar(at: AppClock.date(atReal: context.date))
                 }
             }
         }

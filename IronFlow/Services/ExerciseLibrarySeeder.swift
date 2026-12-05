@@ -66,7 +66,7 @@ struct ExerciseLibrarySeeder {
     let context: ModelContext
     let now: @MainActor () -> Date
 
-    init(context: ModelContext, now: @escaping @MainActor () -> Date = { Date.now }) {
+    init(context: ModelContext, now: @escaping @MainActor () -> Date = { AppClock.now }) {
         self.context = context
         self.now = now
     }

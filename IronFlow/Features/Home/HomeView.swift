@@ -20,7 +20,7 @@ struct HomeView: View {
     @Environment(\.modelContext) private var context
     /// The moment the week and today's workout are shown for. Updated when the day changes with the
     /// app open, when the time or time zone changes, and when the app comes back to the foreground.
-    @State private var now = Date.now
+    @State private var now = AppClock.now
     @State private var editingMetric: BodyMetric?
     /// The notice of the last save ("Peso salvo").
     @State private var toast: ToastMessage?
@@ -139,6 +139,9 @@ struct HomeView: View {
             WeeklyPlanView(backTitle: "Início")
         }
         .updatingCurrentDate($now)
+        .onScrollPhaseChange { old, new in
+            PerformanceTrace.scrollPhaseChanged(on: "Início", from: old, to: new)
+        }
         .onAppear {
             appearances += 1
         }
@@ -215,7 +218,7 @@ struct HomeView: View {
     /// The same weight on a new day is a new measurement; an unchanged height or goal needs no write.
     private func savesUnchangedValue(for metric: BodyMetric) -> Bool {
         guard metric == .bodyWeight, let latest = latestWeight.first else { return false }
-        return !TrainingDay.calendar.isDateInToday(latest.measuredAt)
+        return !TrainingDay.calendar.isDate(latest.measuredAt, inSameDayAs: AppClock.now)
     }
 
     private func save(_ value: Double, for metric: BodyMetric) throws {
@@ -270,11 +273,9 @@ private struct TodayWorkoutSection: View {
         _scheduledWorkouts = Query(filter: #Predicate<Workout> { workout in
             workout.id == workoutID
         })
-        let day = TrainingDay.dayInterval(of: now, calendar: calendar)
-        let start = day.start
-        let end = day.end
+        let today = TrainingDay.key(for: now, calendar: calendar)
         _finishedToday = Query(filter: #Predicate<Session> { session in
-            session.endedAt != nil && session.startedAt >= start && session.startedAt < end
+            session.endedAt != nil && session.dayKey == today
         })
     }
 

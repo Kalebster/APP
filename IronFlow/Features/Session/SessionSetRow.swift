@@ -77,7 +77,8 @@ struct SessionSetRow: View {
     let previous: PreviousSet?
     let suggestion: SetSuggestion
     let isCurrent: Bool
-    @Binding var draft: SetDraft
+    /// The values typed in the session's sets, kept by the screen; the row reads and writes its set's.
+    let drafts: SetDrafts
     let focusedField: FocusState<SetField?>.Binding
     let onToggle: @MainActor () -> Void
     let onChooseType: @MainActor () -> Void
@@ -92,6 +93,20 @@ struct SessionSetRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var isDone: Bool { log.isCompleted }
+
+    /// What is typed in the set's fields, or its stored values when nothing is. Read here, in the row,
+    /// so a keystroke updates only this row; each one is measured to the frame that shows it.
+    private var draft: Binding<SetDraft> {
+        let drafts = drafts
+        let log = log
+        return Binding(
+            get: { drafts[log.id] ?? SessionFormatting.draft(weightKg: log.weightKg, reps: log.reps) },
+            set: {
+                PerformanceTrace.measureToNextFrame(.keystroke)
+                drafts[log.id] = $0
+            }
+        )
+    }
 
     var body: some View {
         Group {
@@ -201,12 +216,12 @@ struct SessionSetRow: View {
     }
 
     private var weightField: some View {
-        TextField("kg", text: $draft.weight, prompt: prompt(weightPrompt))
+        TextField("kg", text: draft.weight, prompt: prompt(weightPrompt))
             .keyboardType(.decimalPad)
             .focused(focusedField, equals: .weight(log.id))
             .modifier(fieldStyle { focusedField.wrappedValue = .weight(log.id) })
             .accessibilityLabel(Text("Carga da série \(number)"))
-            .modifier(DoneSetLoadValue(isDone: isDone, text: draft.weight))
+            .modifier(DoneSetLoadValue(isDone: isDone, text: draft.wrappedValue.weight))
             .accessibilityIdentifier("session.set.weight")
     }
 
@@ -221,7 +236,7 @@ struct SessionSetRow: View {
 
     private var repsField: some View {
         let hint = suggestion.reps.map { $0.formatted() }
-        return TextField("Reps", text: $draft.reps, prompt: prompt(hint ?? String(localized: "Reps")))
+        return TextField("Reps", text: draft.reps, prompt: prompt(hint ?? String(localized: "Reps")))
             .keyboardType(.numberPad)
             .focused(focusedField, equals: .reps(log.id))
             .modifier(fieldStyle { focusedField.wrappedValue = .reps(log.id) })

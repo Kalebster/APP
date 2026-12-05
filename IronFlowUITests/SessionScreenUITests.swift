@@ -118,7 +118,15 @@ final class SessionScreenUITests: IronFlowUITestCase {
         XCTAssertTrue(rest.waitForNonExistence(timeout: 10), "Pular did not end the rest")
 
         // Checking another set starts the rest again; −15 takes it to zero and no further, which ends it.
-        checks(in: app).element(boundBy: 1).tap()
+        // The ✓ right after Pular can be lost while the rest leaves the screen (seen in CI on a slow
+        // machine: the tap was made and the set stayed not done), so it is tapped once more when the set is
+        // still not done after 5 s; never when it is, which would undo it.
+        let second = checks(in: app).element(boundBy: 1)
+        second.tap()
+        let done = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: second)
+        if XCTWaiter().wait(for: [done], timeout: 5) != .completed {
+            second.tap()
+        }
         XCTAssertTrue(rest.waitForExistence(timeout: 10), "No rest after checking the second set")
         let minus = app.buttons["session.rest.minus"]
         var taps = 0

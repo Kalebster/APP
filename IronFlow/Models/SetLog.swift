@@ -1,9 +1,9 @@
 import Foundation
 import SwiftData
 
-typealias SetLog = SchemaV8.SetLog
+typealias SetLog = SchemaV9.SetLog
 
-extension SchemaV8 {
+extension SchemaV9 {
     /// One set of a performed exercise. A set that was not done stays recorded with
     /// `isCompleted == false` and `completedAt == nil`.
     @Model

@@ -7,7 +7,7 @@ import XCTest
 /// "Continuar". The screenshots 127 to 131 use the prototype's history, its "today" (16 October 2026) and its
 /// three workouts.
 final class ExerciseBaseUITests: IronFlowUITestCase {
-    private let prototypeToday = ["-ui-today", "2026-10-16"]
+    private let prototypeToday = prototypeNowArguments
     /// The prototype's workouts, with 3 sets in each exercise.
     private let workouts = [
         "workout:Push:Supino Reto (Barra)|Supino Inclinado (Halter)|Desenvolvimento (Halter)|Tríceps Corda (Polia)",
