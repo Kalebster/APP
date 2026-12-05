@@ -174,8 +174,12 @@ final class CustomExerciseUITests: IronFlowUITestCase {
         XCTAssertTrue(app.buttons["exerciseForm.save"].exists, "The form closed")
     }
 
+    /// Chooses `label` in the ⋯ menu of the exercise screen. With `result`, what the item shows: a tap on
+    /// the item can be lost (seen in CI on a slow machine, while a notification banner was dismissed: the
+    /// menu stayed open with the item), so when `result` is not there after 5 s the item is tapped once
+    /// more, opening the menu again if it closed.
     @MainActor
-    private func openMenuItem(_ label: String, in app: XCUIApplication) {
+    private func openMenuItem(_ label: String, expecting result: XCUIElement? = nil, in app: XCUIApplication) {
         let menu = app.buttons["exercise.menu"]
         XCTAssertTrue(menu.waitForExistence(timeout: 10), "No ⋯ on the exercise screen")
         menu.tap()
@@ -183,6 +187,15 @@ final class CustomExerciseUITests: IronFlowUITestCase {
         let item = app.buttons.matching(NSPredicate(format: "label == %@ AND NOT (identifier BEGINSWITH %@)", label, "exercise.")).firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 10), "No “\(label)” in the menu")
         item.tap()
+        guard let result, !result.waitForExistence(timeout: 5) else { return }
+        if !item.exists {
+            menu.tap()
+            XCTAssertTrue(item.waitForExistence(timeout: 10), "No “\(label)” in the menu opened again")
+        }
+        // A button of what the item shows, with the same name, is not tapped, should it have come in meanwhile.
+        if !result.exists {
+            item.tap()
+        }
     }
 
     /// On the Exercícios tab: searches and opens the exercise.
@@ -650,7 +663,7 @@ final class CustomExerciseUITests: IronFlowUITestCase {
             extraArguments: lastingToastArguments
         )
         openExercise("Agachamento Pêndulo", search: "pendulo", in: app)
-        openMenuItem("Apagar exercício", in: app)
+        openMenuItem("Apagar exercício", expecting: element(labelStartingWith: "Apagar “Agachamento Pêndulo”?", in: app), in: app)
         XCTAssertTrue(element(labelStartingWith: "Ele sai do treino Pernas e é apagado. Não dá para desfazer.", in: app).waitForExistence(timeout: 10),
                       "The question does not say what happens")
         confirm("Apagar exercício", title: "Apagar “Agachamento Pêndulo”?", in: app)
