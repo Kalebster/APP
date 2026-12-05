@@ -38,6 +38,26 @@ struct HistorySessionDetailTests {
         #expect(detail.volumeTile == HistoryTile(value: "200", unit: "kg", caption: "de volume", spoken: "200 kg de volume"))
     }
 
+    @Test("The date of the detail is that of where the session was done, as its day in the Histórico")
+    func dateInTheSessionTimeZone() throws {
+        let saoPaulo = try #require(TimeZone(identifier: "America/Sao_Paulo"))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = saoPaulo
+        let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 10, hour: 23, minute: 30)))
+        let container = try ModelContainerFactory.makeInMemory()
+        let session = Session(startedAt: start, workoutNameSnapshot: "Push", timeZone: saoPaulo)
+        session.endedAt = start.addingTimeInterval(3_600)
+        container.mainContext.insert(session)
+        try container.mainContext.save()
+
+        let detail = HistorySessionDetail(session)
+
+        #expect(session.dayKey == "2026-03-10")
+        #expect(detail.calendar.timeZone == saoPaulo)
+        let now = start.addingTimeInterval(86_400 * 30)
+        #expect(SessionFormatting.dateText(detail.startedAt, now: now, calendar: detail.calendar) == "10 de março, 23:30")
+    }
+
     @Test("Renaming the workout and the exercise, archiving the exercise and deleting the workout change nothing in the detail")
     func independentOfPlanAndLibrary() throws {
         let harness = try ServiceTestHarness()

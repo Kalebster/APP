@@ -60,12 +60,17 @@ enum SessionFormatting {
         return String(localized: "\(hours) h \(String(format: "%02ld", rest))")
     }
 
-    /// "7 de outubro, 19:30"; the year is added for another year: "7 de outubro de 2025, 19:30".
+    /// "7 de outubro, 19:30"; the year is added for another year: "7 de outubro de 2025, 19:30". In the
+    /// time zone of `calendar`: a session's own (`Session.calendar`) shows the day and the time of where it
+    /// was done.
     static func dateText(_ date: Date, now: Date = AppClock.now, calendar: Calendar = .current) -> String {
         let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
-        let dayStyle = Date.FormatStyle.dateTime.day().month(.wide).locale(locale)
+        var dayStyle = Date.FormatStyle.dateTime.day().month(.wide).locale(locale)
+        dayStyle.timeZone = calendar.timeZone
         let day = date.formatted(sameYear ? dayStyle : dayStyle.year())
-        let time = date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(locale))
+        var timeStyle = Date.FormatStyle.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(locale)
+        timeStyle.timeZone = calendar.timeZone
+        let time = date.formatted(timeStyle)
         return "\(day), \(time)"
     }
 

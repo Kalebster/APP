@@ -16,9 +16,9 @@ struct HistoryMonthCard: View {
             head
             if isOpen {
                 ForEach(month.records) { record in
-                    // A line under the month and between the sessions.
-                    separator
+                    // A line under the month and between the sessions; none for a session not read.
                     if let session = sessions[record.id] {
+                        separator
                         NavigationLink(value: session) {
                             HistorySessionRow(record: record, exerciseNames: exerciseNames(of: session), calendar: calendar)
                         }

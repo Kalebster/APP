@@ -21,6 +21,8 @@ struct HistorySessionDetail: Equatable, Sendable {
     /// The session's name; a session without a planned workout is a "Treino livre".
     let name: String
     let startedAt: Date
+    /// The session's calendar, in the time zone it started in: the date shows the day of the Histórico.
+    let calendar: Calendar
     let duration: TimeInterval?
     /// The load lifted: kg × repetitions of the working and failure sets done, the Graviton left out
     /// (`SessionTotals.volumeKg`, recorded when the session was finished).
@@ -30,6 +32,7 @@ struct HistorySessionDetail: Equatable, Sendable {
     init(_ session: Session) {
         name = SessionFormatting.name(session.workoutNameSnapshot)
         startedAt = session.startedAt
+        calendar = session.calendar
         duration = session.duration
         volumeKg = session.volumeKg
         exercises = session.orderedExercises.compactMap { performed in

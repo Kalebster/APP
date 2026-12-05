@@ -67,7 +67,7 @@ final class PerformanceUITests: IronFlowUITestCase, CountsByPeriod {
             XCTAssertEqual(months.count, 4, "The list does not have the current month and the 3 before it")
             for index in [1, 2] {
                 months.element(boundBy: index).tap()
-                XCTAssertEqual(months.element(boundBy: index).value as? String, "Aberto")
+                XCTAssertTrue(waitForValue(of: months.element(boundBy: index), toBe: "Aberto"), "The month did not open")
             }
             for _ in 0..<5 {
                 app.swipeUp()

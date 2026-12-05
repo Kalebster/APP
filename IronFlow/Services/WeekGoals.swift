@@ -37,6 +37,17 @@ enum WeekGoals {
         }
     }
 
+    /// `recordCurrentWeek`, after the plan was changed in `context`: if it fails, the change of the plan is
+    /// undone too, so nothing of the failed operation is left to a later save.
+    static func recordCurrentWeekOrRollBack(in context: ModelContext, now: Date, calendar: Calendar) throws {
+        do {
+            try recordCurrentWeek(in: context, now: now, calendar: calendar)
+        } catch {
+            context.rollback()
+            throw error
+        }
+    }
+
     /// The goals recorded, the oldest week first.
     static func recorded(in context: ModelContext) throws -> [(weekStartKey: String, days: Int)] {
         try context.fetch(FetchDescriptor<WeekGoal>(sortBy: [SortDescriptor(\.weekStartKey)]))

@@ -31,7 +31,7 @@ struct WeeklyPlanService {
             record.createdAt = timestamp
             record.updatedAt = timestamp
             context.insert(record)
-            try WeekGoals.recordCurrentWeek(in: context, now: timestamp, calendar: TrainingDay.calendar)
+            try WeekGoals.recordCurrentWeekOrRollBack(in: context, now: timestamp, calendar: TrainingDay.calendar)
             try context.saveOrRollback()
             return record
         }
@@ -44,7 +44,7 @@ struct WeeklyPlanService {
         for extra in found.dropFirst() {
             context.delete(extra)
         }
-        try WeekGoals.recordCurrentWeek(in: context, now: now(), calendar: TrainingDay.calendar)
+        try WeekGoals.recordCurrentWeekOrRollBack(in: context, now: now(), calendar: TrainingDay.calendar)
         try context.saveOrRollback()
         return kept
     }
@@ -58,7 +58,7 @@ struct WeeklyPlanService {
         for record in found {
             context.delete(record)
         }
-        try WeekGoals.recordCurrentWeek(in: context, now: now(), calendar: TrainingDay.calendar)
+        try WeekGoals.recordCurrentWeekOrRollBack(in: context, now: now(), calendar: TrainingDay.calendar)
         try context.saveOrRollback()
     }
 

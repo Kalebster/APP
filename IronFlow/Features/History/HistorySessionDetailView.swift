@@ -48,7 +48,7 @@ struct HistorySessionDetailView: View {
             HistoryValueCard(title: String(localized: "Volume"), tile: detail.volumeTile, identifier: "history.detail.volume")
         }
         return VStack(alignment: .leading, spacing: 12) {
-            Text(verbatim: SessionFormatting.dateText(detail.startedAt))
+            Text(verbatim: SessionFormatting.dateText(detail.startedAt, calendar: detail.calendar))
                 .scaledFont(13)
                 .foregroundStyle(Theme.Colors.secondaryText)
                 .accessibilityIdentifier("history.detail.date")

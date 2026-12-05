@@ -64,7 +64,7 @@ struct WorkoutService {
         context.delete(workout)
         if !plannedDays.isEmpty {
             // The plan lost days: the goal of the current week changes with it.
-            try WeekGoals.recordCurrentWeek(in: context, now: now(), calendar: TrainingDay.calendar)
+            try WeekGoals.recordCurrentWeekOrRollBack(in: context, now: now(), calendar: TrainingDay.calendar)
         }
         try context.saveOrRollback()
     }

@@ -47,8 +47,9 @@ extension SchemaV9 {
         var exerciseCount: Int = 0
         var volumeKg: Double = 0
 
-        /// A session started at `startedAt` in `timeZone`, which gives its day.
-        init(startedAt: Date, workoutNameSnapshot: String, timeZone: TimeZone = .current) {
+        /// A session started at `startedAt` in `timeZone`, which gives its day; by default the device's, as
+        /// the app's days follow it (`TrainingDay.calendar`), changes included.
+        init(startedAt: Date, workoutNameSnapshot: String, timeZone: TimeZone = TrainingDay.calendar.timeZone) {
             let now = Date.now
             self.createdAt = now
             self.updatedAt = now
