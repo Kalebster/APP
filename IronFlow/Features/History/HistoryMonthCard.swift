@@ -20,7 +20,7 @@ struct HistoryMonthCard: View {
                     if let session = sessions[record.id] {
                         separator
                         NavigationLink(value: session) {
-                            HistorySessionRow(record: record, exerciseNames: exerciseNames(of: session), calendar: calendar)
+                            HistorySessionRow(record: record, exerciseNames: HistorySummary.exerciseNames(of: session), calendar: calendar)
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("history.session")
@@ -40,7 +40,7 @@ struct HistoryMonthCard: View {
                         .scaledFont(15, weight: .bold)
                         .foregroundStyle(Theme.Colors.brightText)
                     Text(verbatim: month.summary)
-                        .scaledFont(12)
+                        .scaledFont(12, lineHeight: HistorySessionRow.smallLineHeight)
                         .foregroundStyle(Theme.Colors.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -71,16 +71,15 @@ struct HistoryMonthCard: View {
             .frame(height: 1)
             .accessibilityHidden(true)
     }
-
-    /// The names of the session's exercises as they were done, in order: "Supino Reto (Barra), Flexão".
-    private func exerciseNames(of session: Session) -> String {
-        session.orderedExercises.map(\.exerciseNameSnapshot).joined(separator: ", ")
-    }
 }
 
 /// A session of an open month: its name and day, "55 min · 8,1 t" and its exercises on one line, and a
 /// chevron. With the accessibility text sizes, the exercises wrap instead of being cut.
 private struct HistorySessionRow: View {
+    /// The line of the rows' 12-point texts: 15 points, as the prototype's WebKit gives them (14,3 on iOS),
+    /// so the rows and the months are as tall as there.
+    static let smallLineHeight: CGFloat = 1.25
+
     let record: HistoryRecord
     let exerciseNames: String
     let calendar: Calendar
@@ -102,12 +101,12 @@ private struct HistorySessionRow: View {
                         .fixedSize()
                 }
                 Text(verbatim: summary)
-                    .scaledFont(12)
+                    .scaledFont(12, lineHeight: Self.smallLineHeight)
                     .monospacedDigit()
                     .foregroundStyle(Theme.Colors.secondaryText)
                 if !exerciseNames.isEmpty {
                     Text(verbatim: exerciseNames)
-                        .scaledFont(12)
+                        .scaledFont(12, lineHeight: Self.smallLineHeight)
                         .foregroundStyle(Theme.Colors.dimText)
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                 }

@@ -414,6 +414,16 @@ enum HistorySummary {
         "\(SessionFormatting.compactDurationText(record.duration)) · \(tonnesText(record.volumeKg)) t"
     }
 
+    /// The names of the session's exercises with a set done, as they were done, in order: "Supino Reto
+    /// (Barra), Flexão". An exercise left without a set done (kept by a session finished before the app
+    /// removed them) is not shown, as in the detail.
+    static func exerciseNames(of session: Session) -> String {
+        session.orderedExercises
+            .filter { $0.setLogs.contains(where: \.isCompleted) }
+            .map(\.exerciseNameSnapshot)
+            .joined(separator: ", ")
+    }
+
     // MARK: - Calendar
 
     /// The days of the month of `month` (any moment in it), with how many empty places come before the

@@ -102,6 +102,10 @@ private struct HistoryScreen: View {
 
     // MARK: - Sections
 
+    /// The prototype's WebKit draws the 11-point section titles about a point lower in their line than
+    /// iOS: each title goes a point lower, taken from the space below it, so what follows stays in place.
+    private static let sectionTitleDrop: CGFloat = 1
+
     /// "Histórico", "Últimos 30 dias" and the calendar.
     private var header: some View {
         HStack(alignment: .center, spacing: 10) {
@@ -125,10 +129,11 @@ private struct HistoryScreen: View {
     /// RESUMO DO PERÍODO: the indicators chosen, in the order they were chosen.
     private func summary(_ records: [HistoryRecord]) -> some View {
         let metrics = HistorySummary.metrics(fromStored: storedMetrics)
-        return VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: 12 - Self.sectionTitleDrop) {
             SectionHeader(title: "Resumo do período", actionTitle: "Personalizar", actionIdentifier: "history.customize") {
                 isCustomizing = true
             }
+            .padding(.top, Self.sectionTitleDrop)
             if metrics.isEmpty {
                 Text("Nenhum indicador escolhido. Toque em Personalizar.")
                     .scaledFont(13)
@@ -145,8 +150,9 @@ private struct HistoryScreen: View {
     /// VOLUME POR DIA (7 days) or POR SEMANA.
     private func chart(_ records: [HistoryRecord]) -> some View {
         let isByDay = period == .week
-        return VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: 12 - Self.sectionTitleDrop) {
             SectionTitle(isByDay ? "Volume por dia" : "Volume por semana")
+                .padding(.top, Self.sectionTitleDrop)
             HistoryVolumeChart(
                 bars: HistorySummary.volumeBars(records: records, period: period, today: now, calendar: calendar),
                 title: isByDay ? String(localized: "Volume por dia") : String(localized: "Volume por semana")
@@ -163,8 +169,8 @@ private struct HistoryScreen: View {
         return VStack(alignment: .leading, spacing: 10) {
             SectionTitle("Treinos")
                 // The prototype's 14 above the title (38 below the chart) and 2 below it.
-                .padding(.top, 14)
-                .padding(.bottom, 2)
+                .padding(.top, 14 + Self.sectionTitleDrop)
+                .padding(.bottom, 2 - Self.sectionTitleDrop)
             if months.isEmpty {
                 emptyList(hasOlderSessions: !anyFinished.isEmpty)
             } else {

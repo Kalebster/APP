@@ -30,13 +30,14 @@ struct HistoryCalendarSheet: View {
 
     var body: some View {
         FittedSheet {
-            VStack(alignment: .leading, spacing: 14) {
+            // 8 below the title, as in the prototype's sheets without an explanation.
+            VStack(alignment: .leading, spacing: 8) {
                 SheetHeader(Text("Calendário"))
                 VStack(spacing: 10) {
                     navigation
                     grid
                     Text(verbatim: HistorySummary.calendarSummary(count: sessionDays.count, month: month, calendar: calendar))
-                        .scaledFont(12)
+                        .scaledFont(12, lineHeight: 1.4, webKitLine: true)
                         .foregroundStyle(Theme.Colors.secondaryText)
                         .frame(maxWidth: .infinity)
                         .accessibilityIdentifier("history.calendar.summary")

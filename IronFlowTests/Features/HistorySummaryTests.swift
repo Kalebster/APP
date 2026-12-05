@@ -262,6 +262,28 @@ struct HistorySummaryTests {
         #expect(record.repCount == 152)
     }
 
+    @Test("A row names only the exercises with a set done, in their order")
+    func exerciseNamesOfTheRow() throws {
+        let container = try ModelContainerFactory.makeInMemory()
+        let context = container.mainContext
+        let session = Session(startedAt: date(2026, 10, 15, hour: 18), workoutNameSnapshot: "Push")
+        context.insert(session)
+        session.endedAt = session.startedAt.addingTimeInterval(55 * 60)
+        // Kept by a session finished before the app removed the exercises without a set done.
+        for (index, name, done) in [(1, "Flexão", true), (0, "Supino Reto (Barra)", true), (2, "Crucifixo (Halter)", false)] {
+            let performed = SessionExercise(sortIndex: index, exerciseNameSnapshot: name, muscleGroupSnapshot: .chest)
+            context.insert(performed)
+            performed.session = session
+            let log = SetLog(sortIndex: 0, weightKg: 20, reps: 10)
+            context.insert(log)
+            log.sessionExercise = performed
+            log.isCompleted = done
+        }
+        try context.save()
+
+        #expect(HistorySummary.exerciseNames(of: session) == "Supino Reto (Barra), Flexão")
+    }
+
     // MARK: - Calendar
 
     @Test("The calendar: weeks from Monday, the days trained, today and the days after it")
