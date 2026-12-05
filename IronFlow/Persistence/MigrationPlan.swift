@@ -31,7 +31,8 @@ enum IronFlowMigrationPlan: SchemaMigrationPlan {
             // of the user's own chooses. The new attributes are optional or empty, so every exercise already
             // stored has none of them; every other V7 record is kept as it is.
             .lightweight(fromVersion: SchemaV7.self, toVersion: SchemaV8.self),
-            // V9 adds to the sessions their day, time zone and totals, the goal of each week and indexes.
+            // V9 adds to the sessions their day, time zone and totals, to their exercises whether they were
+            // assisted, the goal of each week and indexes.
             // The new attributes have defaults; once they exist, every session gets the day and time zone
             // of the device, every finished session its totals, and the current week the goal of the plan
             // (`SessionRecordsMigration`). No record is removed.

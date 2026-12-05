@@ -490,6 +490,7 @@ enum UITestSeed {
             }
         }
         SessionTotals(of: session).record(in: session)
+        session.recordAssistedExercises()
         return session
     }
 

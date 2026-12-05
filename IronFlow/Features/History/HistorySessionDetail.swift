@@ -41,7 +41,7 @@ struct HistorySessionDetail: Equatable, Sendable {
             return ExerciseRecord(
                 id: performed.id,
                 name: performed.exerciseNameSnapshot,
-                isAssisted: DefaultExerciseMuscles.isAssisted(performed.exercise),
+                isAssisted: performed.wasAssisted,
                 sets: done.enumerated().map { index, log in
                     ExerciseHistory.SetRecord(number: index + 1, type: log.setType, weightKg: log.weightKg, reps: log.reps)
                 }

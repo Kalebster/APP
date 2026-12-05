@@ -56,3 +56,14 @@ struct SessionTotals: Equatable, Sendable {
         session.volumeKg = volumeKg
     }
 }
+
+extension Session {
+    /// Records in each of its exercises whether it is assisted now (`SessionExercise.wasAssisted`): when the
+    /// session is finished (`SessionService.finishSession`), and at the migration for the sessions finished
+    /// before version 9.
+    func recordAssistedExercises() {
+        for performed in exercises {
+            performed.wasAssisted = DefaultExerciseMuscles.isAssisted(performed.exercise)
+        }
+    }
+}

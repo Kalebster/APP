@@ -21,6 +21,11 @@ extension SchemaV9 {
         /// for an exercise added during it); 0 is "Sem timer". Added in version 7; the exercises of older
         /// stores are migrated with the default.
         var restSeconds: Int = RestDuration.defaultSeconds
+        /// Whether the exercise was assisted (a Graviton machine, whose kg is the help) when its session was
+        /// finished (`Session.recordAssistedExercises`), so its detail keeps saying so after the exercise
+        /// changes or is deleted; `false` while the session is in progress. Added in version 9; the
+        /// finished sessions of older stores get it from their exercise at the migration.
+        var wasAssisted: Bool = false
 
         var session: Session?
         /// The library exercise; `nil` once that exercise is deleted.

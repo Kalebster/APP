@@ -160,7 +160,7 @@ struct HistorySessionDetailTests {
         #expect(detail.exercises.isEmpty)
     }
 
-    @Test("A Graviton exercise is marked, since its kg is the help of the machine")
+    @Test("A Graviton exercise is marked, since its kg is the help of the machine, as it was when the session was finished")
     func assistedExercise() throws {
         let container = try ModelContainerFactory.makeInMemory()
         let context = container.mainContext
@@ -177,7 +177,9 @@ struct HistorySessionDetailTests {
         context.insert(log)
         log.sessionExercise = performed
         log.isCompleted = true
+        // As finishing the session records them.
         SessionTotals(of: session).record(in: session)
+        session.recordAssistedExercises()
         try context.save()
 
         let detail = HistorySessionDetail(session)
@@ -186,6 +188,12 @@ struct HistorySessionDetailTests {
         #expect(detail.exercises[0].sets == [ExerciseHistory.SetRecord(number: 1, type: .working, weightKg: 25, reps: 8)])
         // Its kg never count in the volume.
         #expect(detail.volumeKg == 0)
+
+        // The exercise deleted afterwards: the session still says it was assisted.
+        context.delete(assisted)
+        try context.save()
+        #expect(performed.exercise == nil)
+        #expect(HistorySessionDetail(session).exercises.map(\.isAssisted) == [true])
     }
 
     @Test("The duration's card in minutes or hours, none without an end, and the volume's card in kg")

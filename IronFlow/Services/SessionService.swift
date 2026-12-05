@@ -437,6 +437,7 @@ struct SessionService {
         session.updatedAt = timestamp
         // The sets not done were deleted above and count nothing: the totals are those of what was done.
         SessionTotals(of: session).record(in: session)
+        session.recordAssistedExercises()
         try context.saveOrRollback()
     }
 

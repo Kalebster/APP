@@ -68,6 +68,22 @@ struct SessionRecordsTests {
         #expect(SessionTotals(recordedIn: session) == SessionTotals(doneSetCount: 1, doneRepCount: 10, exerciseCount: 1, volumeKg: 0))
     }
 
+    @Test("Finishing records whether each exercise was assisted; in progress, none is, and a change of the exercise afterwards changes nothing")
+    func finishRecordsAssisted() throws {
+        let session = try harness.sessions.startSession(from: push)
+        try harness.sessions.completeSet(session.orderedExercises[0].orderedSetLogs[0], weightKg: 40, reps: 8)
+        try harness.sessions.completeSet(session.orderedExercises[1].orderedSetLogs[0], weightKg: 30, reps: 12)
+        #expect(session.orderedExercises.map(\.wasAssisted) == [false, false])
+
+        harness.clock.advance(by: 600)
+        try harness.sessions.finishSession(session)
+
+        #expect(session.orderedExercises.map(\.wasAssisted) == [false, true])
+        assisted.machineType = nil
+        try harness.context.save()
+        #expect(session.orderedExercises.map(\.wasAssisted) == [false, true])
+    }
+
     // MARK: - Goal of each week
 
     @Test("Changing the weekly plan records the goal of the current week, in the same save; the same goal writes nothing")
@@ -208,6 +224,29 @@ struct SessionRecordsTests {
         #expect(SessionTotals(recordedIn: active) == SessionTotals())
         #expect(try goals().map(\.weekStartKey) == ["2026-10-12"])
         #expect(try goals().map(\.days) == [2])
+        #expect(!context.hasChanges)
+    }
+
+    @Test("The migration records whether each exercise of a finished session is assisted, from its exercise; an active session's wait for its end")
+    func migrationRecordsAssisted() throws {
+        let context = harness.context
+        let finished = try harness.sessions.startSession(from: push)
+        try harness.sessions.completeSet(finished.orderedExercises[0].orderedSetLogs[0], weightKg: 40, reps: 8)
+        try harness.sessions.completeSet(finished.orderedExercises[1].orderedSetLogs[0], weightKg: 30, reps: 12)
+        try harness.sessions.finishSession(finished)
+        harness.clock.advance(by: 3_600)
+        let active = try harness.sessions.startSession(from: push)
+        try harness.sessions.completeSet(active.orderedExercises[1].orderedSetLogs[0], weightKg: 30, reps: 12)
+        // As a version 8 store holds them: nothing recorded.
+        for performed in finished.exercises + active.exercises {
+            performed.wasAssisted = false
+        }
+        try context.save()
+
+        try SessionRecordsMigration.fill(context)
+
+        #expect(finished.orderedExercises.map(\.wasAssisted) == [false, true])
+        #expect(active.orderedExercises.map(\.wasAssisted) == [false, false])
         #expect(!context.hasChanges)
     }
 }
