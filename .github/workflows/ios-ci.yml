@@ -381,9 +381,9 @@ jobs:
     name: ${{ inputs.testes && 'Desempenho com 3 anos (não roda na rodada curta)' || 'Desempenho com 3 anos (iPhone 17)' }}
     if: ${{ !inputs.testes }}
     runs-on: macos-26
-    # Build, simulator, the 3 years written at the first launch and the test: about 20 minutes; 45 leave
-    # room for a slow machine.
-    timeout-minutes: 45
+    # Build, simulator, the 3 years written at the first launch, the test and the migration: about 30
+    # minutes with the optimized build; 60 leave room for a slow machine.
+    timeout-minutes: 60
 
     steps:
       - name: Check out repository
@@ -394,12 +394,15 @@ jobs:
       - name: Select and verify pinned Xcode
         run: ci/select-xcode.sh
 
+      # The code optimized as in the Release build (-O, whole module), with the Debug test hooks the test
+      # needs (-ui-perf, the seeds): the numbers are those of the code a person runs, not of the Debug
+      # build without optimization.
       - name: Build for testing
         id: build_for_testing
         run: |
           set -euo pipefail
           mkdir -p build/diagnostics
-          ci/build-for-testing.sh
+          ci/build-for-testing.sh SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule
 
       - name: Boot simulator
         id: simulator
@@ -431,6 +434,24 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee build/ui-test.log
 
+      # The migration of a version 8 store with 3 years to version 9 (MigrationTests), in this optimized
+      # build: the test prints its time, shown below with the numbers. Also when the test above failed.
+      - name: Measure the migration with 3 years
+        id: migration_test
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          xcodebuild test-without-building \
+            -project IronFlow.xcodeproj \
+            -scheme IronFlow \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -derivedDataPath "$DERIVED_DATA_PATH" \
+            -resultBundlePath "$RUNNER_TEMP/migration-test.xcresult" \
+            '-only-testing:IronFlowTests/MigrationTests/v8StoreWithThreeYearsMigrates()' \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee build/migration-test.log
+
       # Only the lines of the app's measures (subsystem com.ironflow.app, category performance): a moment's
       # name and its milliseconds, nothing else. Also when the test failed, so what was measured is shown.
       - name: Read the measures from the simulator's log
@@ -446,7 +467,10 @@ jobs:
 
       - name: Show the numbers and check the limits
         if: ${{ !cancelled() && steps.performance_log.outcome == 'success' }}
-        run: python3 ci/performance.py build/diagnostics/performance-log.ndjson --output build/diagnostics/performance.json
+        run: |
+          python3 ci/performance.py build/diagnostics/performance-log.ndjson \
+            --migration-log build/migration-test.log \
+            --output build/diagnostics/performance.json
 
       - name: Summarize build warnings
         if: always()

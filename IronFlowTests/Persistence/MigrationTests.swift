@@ -682,8 +682,10 @@ struct MigrationTests {
         let start = clock.now
         let migrated = try ModelContainerFactory.makePersistent(at: storeURL)
         let elapsed = start.duration(to: clock.now)
-        // Kept in the log of the CI, for the report of the stage.
-        print("Medição: migração da versão 8 para a 9 com 3 anos (\(sessionCount) treinos, \(sessionCount * 25) séries): \(elapsed.formatted(.units(allowed: [.milliseconds], width: .narrow)))")
+        // Kept in the log of the CI as "Medição|<what>|<milliseconds>": the job "Desempenho com 3 anos" runs
+        // this test in its optimized build and shows the time with its numbers (ci/performance.py).
+        let milliseconds = Double(elapsed.components.seconds) * 1_000 + Double(elapsed.components.attoseconds) / 1e15
+        print("Medição|Migração da versão 8 para a 9 com 3 anos (\(sessionCount) treinos, \(sessionCount * 25) séries)|\(milliseconds)")
 
         let sessions = try migrated.mainContext.fetch(FetchDescriptor<Session>())
         #expect(sessions.count == sessionCount)

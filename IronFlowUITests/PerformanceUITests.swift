@@ -2,48 +2,65 @@ import XCTest
 
 /// The app with 3 years of training (`training-years:3`: 624 sessions and 14 560 sets, and a body
 /// weight a week) on a store on disk: its opening, the Início and the Histórico from their tabs, the
-/// scrolling of both, and the ✓ and the typing in a session. The same moments go first on a store without
-/// sessions (`-ui-perf-empty`), so the numbers with the 3 years come beside what the simulator and the
-/// Debug build take by themselves, on the same machine. The app measures each moment itself and, launched
-/// with `-ui-perf`, writes it to its log (`PerformanceTrace`); the CI job "Desempenho com 3 anos" reads the
-/// log, shows the numbers and fails above twice the limits (`ci/performance.py`). This test only goes
-/// through the moments, as a person would, and checks that each screen shows its data. It runs only in
-/// that job, never in the parts of the interface tests.
+/// scrolling of both, and the ✓ and the typing in a session. The same moments are measured on a store
+/// without sessions (`-ui-perf-empty`), so what the 3 years add is told apart from what the simulator and
+/// the build take by themselves, on the same machine: the openings alternate, five of each, one without
+/// data and one with the 3 years in turn, and the last of each goes on through the other moments. The app
+/// measures each moment itself and, launched with `-ui-perf`, writes it to its log (`PerformanceTrace`); the
+/// CI job "Desempenho com 3 anos" builds it optimized, reads the log, shows the numbers and fails when what
+/// the 3 years add is above twice the limits (`ci/performance.py`). This test only goes through the
+/// moments, as a person would, and checks that each screen shows its data. It runs only in that job,
+/// never in the parts of the interface tests.
 final class PerformanceUITests: IronFlowUITestCase, CountsByPeriod {
     /// The workout of the session, with exercises of the 3 years, so the column ÚLTIMA has values.
     private let push = "workout:Push:Supino Reto (Barra)|Supino Inclinado (Halter)|Tríceps Corda (Polia)"
+    /// The openings measured of each store.
+    private let openings = 5
 
     @MainActor
     func testThreeYearsOfTraining() throws {
         continueAfterFailure = false
 
-        // Without sessions: only the workout.
+        // Both stores are written first, at launches that are not measured: one with only the workout, and
+        // one with the 3 years.
         let empty = "perf-empty-\(UUID().uuidString.prefix(8))"
         let withoutData = launchApp(seed: [push], extraArguments: ["-ui-store", empty, "-ui-store-new", "-ui-perf", "-ui-perf-empty"])
         XCTAssertTrue(element("home.header", in: withoutData).waitForExistence(timeout: 30), "Início not shown")
-        goThroughTheMoments(of: withoutData, arguments: ["-ui-testing", "-ui-store", empty, "-ui-perf", "-ui-perf-empty"] + periodNowArguments, hasSessions: false)
         withoutData.terminate()
-
-        // The 3 years are written at the first launch, which is not measured.
         let store = "perf-\(UUID().uuidString.prefix(8))"
         let app = launchApp(seed: [push, "training-years:3"], extraArguments: ["-ui-store", store, "-ui-store-new", "-ui-perf"])
         XCTAssertTrue(element("home.header", in: app).waitForExistence(timeout: 180), "Início not shown after writing the 3 years")
-        goThroughTheMoments(of: app, arguments: ["-ui-testing", "-ui-store", store, "-ui-perf"] + periodNowArguments, hasSessions: true)
+        app.terminate()
+
+        let emptyArguments = ["-ui-testing", "-ui-store", empty, "-ui-perf", "-ui-perf-empty"] + periodNowArguments
+        let arguments = ["-ui-testing", "-ui-store", store, "-ui-perf"] + periodNowArguments
+        for opening in 1...openings {
+            open(withoutData, with: emptyArguments)
+            if opening == openings {
+                goThroughTheMoments(of: withoutData, hasSessions: false)
+            }
+            withoutData.terminate()
+            open(app, with: arguments)
+            if opening == openings {
+                goThroughTheMoments(of: app, hasSessions: true)
+            }
+            app.terminate()
+        }
     }
 
-    /// The opening 3 times, the Início and the Histórico from their tabs 5 times each, the scrolling of the
-    /// Início and, with sessions, of the Histórico with three months open, and the typing and the ✓ in a
-    /// session of Push.
+    /// Opens the app on its store, as a person does from the Home Screen, until the Início shows its data.
     @MainActor
-    private func goThroughTheMoments(of app: XCUIApplication, arguments: [String], hasSessions: Bool) {
-        for _ in 0..<3 {
-            app.terminate()
-            app.launchArguments = arguments
-            app.launch()
-            XCTAssertTrue(element("home.header", in: app).waitForExistence(timeout: 30), "Início not shown")
-            XCTAssertTrue(element("home.metric.bodyWeight", in: app).waitForExistence(timeout: 10), "Indicators not shown")
-        }
+    private func open(_ app: XCUIApplication, with arguments: [String]) {
+        app.launchArguments = arguments
+        app.launch()
+        XCTAssertTrue(element("home.header", in: app).waitForExistence(timeout: 30), "Início not shown")
+        XCTAssertTrue(element("home.metric.bodyWeight", in: app).waitForExistence(timeout: 10), "Indicators not shown")
+    }
 
+    /// The Início and the Histórico from their tabs 5 times each, the scrolling of the Início and of the
+    /// Histórico (with sessions, three months open), and the typing and the ✓ in a session of Push.
+    @MainActor
+    private func goThroughTheMoments(of app: XCUIApplication, hasSessions: Bool) {
         let months = app.buttons.matching(identifier: "history.month")
         for _ in 0..<5 {
             openTab("Histórico", in: app)
@@ -61,20 +78,23 @@ final class PerformanceUITests: IronFlowUITestCase, CountsByPeriod {
         for _ in 0..<3 {
             app.swipeDown()
         }
+        openTab("Histórico", in: app)
         if hasSessions {
-            openTab("Histórico", in: app)
             XCTAssertTrue(months.firstMatch.waitForExistence(timeout: 10), "Histórico without its months")
             XCTAssertEqual(months.count, 4, "The list does not have the current month and the 3 before it")
             for index in [1, 2] {
                 months.element(boundBy: index).tap()
                 XCTAssertTrue(waitForValue(of: months.element(boundBy: index), toBe: "Aberto"), "The month did not open")
             }
-            for _ in 0..<5 {
-                app.swipeUp()
-            }
-            for _ in 0..<5 {
-                app.swipeDown()
-            }
+        } else {
+            XCTAssertTrue(element("history.empty", in: app).waitForExistence(timeout: 10), "Histórico without its empty list")
+        }
+        // Without sessions the screen may be too short to scroll: then there is nothing to measure.
+        for _ in 0..<5 {
+            app.swipeUp()
+        }
+        for _ in 0..<5 {
+            app.swipeDown()
         }
 
         openTab("Treinos", in: app)
