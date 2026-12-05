@@ -124,6 +124,7 @@ enum FrozenSchemaFingerprints {
     /// hashes, so every other entity keeps its version 8 fingerprint.
     static let v9: [String: String] = v8.merging([
         "Session": "4So/50o8HM6/FZZRSWI0EvFoDf16KJ8deqwKqrsuZiE=",
+        "SessionExercise": "98EF2HYunZmgGi6148sLfEvPCEG90UiB0nO8YuqSkks=",
         "WeekGoal": "s5WityHhdGFKB3HaUBYoYXV/WrLqAO+BM5Wm6ZugWcg=",
     ]) { _, new in new }
 
