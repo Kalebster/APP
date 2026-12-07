@@ -5,7 +5,7 @@ import SwiftData
 ///
 /// Adds the rest between sets (`restSeconds`) to `WorkoutExercise` and `SessionExercise`. The seven
 /// main models are redeclared here (below, as they were released; the app's own are those of
-/// `SchemaV8`), not only those two: their relationships point to each other's classes, so a version 5
+/// `SchemaV9`), not only those two: their relationships point to each other's classes, so a version 5
 /// class reused here would still point to the version 5 ones. The models without relationships (body
 /// data, profile, days trained outside the app, weekly plan) are unchanged and reused as they are. The
 /// migration from V6 only adds the rest, 1 min 30 s for every exercise already stored. Frozen: every

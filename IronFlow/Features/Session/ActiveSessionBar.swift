@@ -26,7 +26,7 @@ struct ActiveSessionBar: View {
     @ScaledMetric(relativeTo: .footnote) private var openHeight: CGFloat = 30
 
     var body: some View {
-        TimelineView(.periodic(from: status.startedAt, by: 1)) { timeline in
+        TimelineView(.periodic(from: AppClock.realDate(of: status.startedAt), by: 1)) { timeline in
             Button(action: onOpen) {
                 HStack(spacing: 10) {
                     PulsingDot(isAnimated: !reduceMotion)
@@ -34,7 +34,7 @@ struct ActiveSessionBar: View {
                         Text(verbatim: status.name)
                             .scaledFont(14, weight: .heavy)
                             .foregroundStyle(Theme.Colors.brightText)
-                        Text(verbatim: Self.detailText(status, at: timeline.date))
+                        Text(verbatim: Self.detailText(status, at: AppClock.date(atReal: timeline.date)))
                             .scaledFont(11)
                             .monospacedDigit()
                             .foregroundStyle(Theme.Colors.highlightSecondaryText)
@@ -58,7 +58,7 @@ struct ActiveSessionBar: View {
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: Self.accessibilityText(status, at: timeline.date)))
+            .accessibilityLabel(Text(verbatim: Self.accessibilityText(status, at: AppClock.date(atReal: timeline.date))))
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("session.bar")
         }

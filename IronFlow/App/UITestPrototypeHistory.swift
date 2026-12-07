@@ -22,6 +22,11 @@ enum UITestPrototypeHistory {
         /// The day, as year, month and day.
         let day: DateComponents
         let durationMinutes: Int
+        /// The totals of the prototype's list (`H_S`: `vol`, `sets` and `reps`), which its Histórico shows
+        /// instead of adding up the sets of its exercises: the volume in kilograms, from its tonnes.
+        let volumeKg: Double
+        let setCount: Int
+        let repCount: Int
         var exercises: [PerformedExercise]
     }
 
@@ -89,9 +94,9 @@ enum UITestPrototypeHistory {
     /// prototype's order; the exercise of the user's own only with `includingOwn`.
     static func sessions(includingOwn: Bool = false) -> [Session] {
         var sessions = [
-            Session(name: "Pernas", day: DateComponents(year: 2026, month: 10, day: 15), durationMinutes: 55, exercises: []),
-            Session(name: "Pull", day: DateComponents(year: 2026, month: 10, day: 12), durationMinutes: 48, exercises: []),
-            Session(name: "Push", day: DateComponents(year: 2026, month: 10, day: 9), durationMinutes: 62, exercises: []),
+            Session(name: "Pernas", day: DateComponents(year: 2026, month: 10, day: 15), durationMinutes: 55, volumeKg: 8_100, setCount: 16, repCount: 152, exercises: []),
+            Session(name: "Pull", day: DateComponents(year: 2026, month: 10, day: 12), durationMinutes: 48, volumeKg: 5_600, setCount: 15, repCount: 158, exercises: []),
+            Session(name: "Push", day: DateComponents(year: 2026, month: 10, day: 9), durationMinutes: 62, volumeKg: 6_200, setCount: 15, repCount: 147, exercises: []),
         ]
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
@@ -103,12 +108,21 @@ enum UITestPrototypeHistory {
         while day > limit {
             let name = names[index % 3]
             let duration = 44 + Int(jsRound(sequence.next() * 22))
-            // The volume, the record and the counts of the prototype's list: drawn to keep the sequence.
+            // The tonnes with one decimal, in kilograms.
+            let volumeKg = jsRound(((name == "Pernas" ? 7.2 : 5.2) + sequence.next() * 1.6) * 10) * 100
+            // The records of the prototype's list, which the app does not show: drawn to keep the sequence.
             _ = sequence.next()
-            _ = sequence.next()
-            _ = sequence.next()
-            _ = sequence.next()
-            sessions.append(Session(name: name, day: calendar.dateComponents([.year, .month, .day], from: day), durationMinutes: duration, exercises: []))
+            let setCount = 14 + Int(jsRound(sequence.next() * 4))
+            let repCount = setCount * (9 + Int(jsRound(sequence.next() * 2)))
+            sessions.append(Session(
+                name: name,
+                day: calendar.dateComponents([.year, .month, .day], from: day),
+                durationMinutes: duration,
+                volumeKg: volumeKg,
+                setCount: setCount,
+                repCount: repCount,
+                exercises: []
+            ))
             index += 1
             let gap = 2 + (sequence.next() < 0.4 ? 1 : 0)
             guard let next = calendar.date(byAdding: .day, value: -gap, to: day) else { break }

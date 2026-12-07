@@ -20,9 +20,10 @@ struct TodayWorkoutStateTests {
         try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: day, hour: hour, minute: minute)))
     }
 
-    /// A session that started at `start`, finished an hour later unless it is in progress.
+    /// A session that started at `start`, finished an hour later unless it is in progress, recorded on its
+    /// day in São Paulo, the time zone of `makeCalendar()`.
     private func session(of workout: Workout?, startedAt start: Date, inProgress: Bool = false, in context: ModelContext) -> Session {
-        let session = Session(startedAt: start, workoutNameSnapshot: workout?.name ?? "")
+        let session = Session(startedAt: start, workoutNameSnapshot: workout?.name ?? "", timeZone: TimeZone(identifier: "America/Sao_Paulo") ?? .gmt)
         if !inProgress {
             session.endedAt = start.addingTimeInterval(3_600)
         }

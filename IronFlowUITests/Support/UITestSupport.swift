@@ -68,6 +68,28 @@ func pixelsDiffer(_ first: [UInt8], _ second: [UInt8]) -> Bool {
 /// without it is taken after `waitForToastToLeave`, so no screenshot changes.
 let longToastArguments = ["-ui-toast-seconds", "15"]
 
+/// The moment the tests that count by day, week or month start from (`AppClock`, a test hook of Debug
+/// builds): the prototype's today (Friday, 16 October 2026), so their screenshots show the day of the
+/// references, at noon, so no test crosses midnight, a Monday or the first of a month while it runs,
+/// whatever the time of the CI machine.
+let periodNowArguments = ["-ui-now", "2026-10-16T12:00"]
+
+/// The moment of `periodNowArguments` as the app reads it, in the device's time zone: what a test that
+/// counts by period compares with ("hoje", the day's number, the month's name), never the real date.
+let periodNow: Date = {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = .current
+    return calendar.date(from: DateComponents(year: 2026, month: 10, day: 16, hour: 12)) ?? .distantPast
+}()
+
+/// The prototype's today (16 October 2026, at its start, as its script's `H_TODAY`), for the screens
+/// compared with it that read the prototype's history (`prototype-history`).
+let prototypeNowArguments = ["-ui-now", "2026-10-16T00:00"]
+
+/// A test class whose tests count by day, week or month ("hoje", "esta semana", "no mês"): every launch
+/// starts at `periodNowArguments`, unless the test gives its own moment.
+protocol CountsByPeriod {}
+
 /// The base of every interface test. When a test fails it keeps the text of what was on the app's
 /// screen, which the CI report prints: a failure message says which element was not found, and this
 /// says what was there instead. Xcode attaches only the query that failed, not the screen.
@@ -103,6 +125,9 @@ extension XCTestCase {
             let list = seed.joined(separator: ",")
             arguments += ["-ui-seed", list.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? list]
         }
+        if self is CountsByPeriod, !extraArguments.contains("-ui-now") {
+            arguments += periodNowArguments
+        }
         app.launchArguments = arguments + extraArguments
         app.launch()
         return app
@@ -126,16 +151,20 @@ extension XCTestCase {
 
     /// Opens a tab and waits until it is the selected one. The first tap right after the launch can be
     /// lost (seen in CI: the tab never opened and the first button of its screen was never found), so a
-    /// tab that is still not selected is tapped once more. Nothing waits when the first tap works.
+    /// tab that is still not selected is tapped again, up to three taps. On a machine short of capacity
+    /// a single query of the tab took 13 to 22 s and both taps of a 5 + 10 s wait were lost (run
+    /// 47457812845), so each new tap waits longer. Nothing waits when the first tap works.
     @MainActor
     func openTab(_ label: String, in app: XCUIApplication) {
         let tab = app.tabBars.buttons[label]
         XCTAssertTrue(tab.waitForExistence(timeout: 10), "Tab '\(label)' not found")
-        tab.tap()
-        if !waitUntilSelected(tab, timeout: 5) {
+        for timeout: TimeInterval in [5, 15, 30] {
             tab.tap()
-            XCTAssertTrue(waitUntilSelected(tab, timeout: 10), "Tab '\(label)' did not open")
+            if waitUntilSelected(tab, timeout: timeout) {
+                return
+            }
         }
+        XCTFail("Tab '\(label)' did not open")
     }
 
     /// Opens the session from the "Treino em andamento" bar and waits for its screen. A tap a few seconds
@@ -284,6 +313,18 @@ extension XCTestCase {
         let single = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 1"), object: buttons)
         XCTAssertEqual(XCTWaiter().wait(for: [single], timeout: 10), .completed, "Not one “\(label)” button: \(buttons.count)", file: file, line: line)
         return buttons.firstMatch
+    }
+
+    /// Taps the button of the confirmation on screen. A tap made while the question is still coming in can
+    /// be lost (seen in CI on a slow machine: the question stayed, with its button), so it is made once more
+    /// when the question and its button are still there after 5 s, as in `cancelDialog`.
+    @MainActor
+    func confirm(_ label: String, title: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let button = confirmationButton(label, title: title, in: app, file: file, line: line)
+        button.tap()
+        if !element(labelStartingWith: title, in: app).waitForNonExistence(timeout: 5), button.exists {
+            button.tap()
+        }
     }
 
     /// Closes a confirmation dialog without confirming it. Depending on the system layout the dialog has a
@@ -457,14 +498,28 @@ extension XCTestCase {
         XCTAssertTrue(app.buttons["workouts.add"].waitForExistence(timeout: 10), "Treinos list not shown")
     }
 
-    /// In the workout editor on screen: deletes the workout from its ⋮ menu, confirming the question.
+    /// In the workout editor on screen: deletes the workout from its ⋮ menu, confirming the question. A tap
+    /// on the menu item made while the menu was still coming in can be lost (the menu closes and no
+    /// question comes), so when the question is not there after 5 s the item is tapped once more, opening
+    /// the menu again if it closed.
     @MainActor
     func deleteWorkoutFromEditor(in app: XCUIApplication) {
-        app.buttons["workout.menu"].tap()
         let delete = app.buttons["Excluir treino"]
+        let question = element(labelStartingWith: "Excluir “", in: app)
+        app.buttons["workout.menu"].tap()
         XCTAssertTrue(delete.waitForExistence(timeout: 10), "Delete option not found")
         delete.tap()
-        confirmationButton("Excluir treino", title: "Excluir “", in: app).tap()
+        if !question.waitForExistence(timeout: 5) {
+            if !delete.exists {
+                app.buttons["workout.menu"].tap()
+                XCTAssertTrue(delete.waitForExistence(timeout: 10), "Delete option not found again")
+            }
+            // The question's own "Excluir treino" is not tapped here, should it have come in meanwhile.
+            if !question.exists {
+                delete.tap()
+            }
+        }
+        confirm("Excluir treino", title: "Excluir “", in: app)
     }
 
     /// Chooses one exercise in the exercise picker on screen (the one of a workout or of a session), and

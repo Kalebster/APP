@@ -13,7 +13,7 @@ struct WorkoutService {
     let context: ModelContext
     let now: @MainActor () -> Date
 
-    init(context: ModelContext, now: @escaping @MainActor () -> Date = { Date.now }) {
+    init(context: ModelContext, now: @escaping @MainActor () -> Date = { AppClock.now }) {
         self.context = context
         self.now = now
     }
@@ -53,7 +53,8 @@ struct WorkoutService {
     }
 
     /// Deletes the plan (its items and planned sets) and the days of the weekly plan that point to
-    /// it, in the same save. Sessions are history and are kept: they only lose the link to the workout.
+    /// it, with the goal of the current week, in the same save. Sessions are history and are kept: they
+    /// only lose the link to the workout.
     func delete(_ workout: Workout) throws {
         let id = workout.id
         let plannedDays = try context.fetch(FetchDescriptor<WeeklyPlanDay>(predicate: #Predicate { $0.workoutID == id }))
@@ -61,6 +62,10 @@ struct WorkoutService {
             context.delete(day)
         }
         context.delete(workout)
+        if !plannedDays.isEmpty {
+            // The plan lost days: the goal of the current week changes with it.
+            try WeekGoals.recordCurrentWeekOrRollBack(in: context, now: now(), calendar: TrainingDay.calendar)
+        }
         try context.saveOrRollback()
     }
 

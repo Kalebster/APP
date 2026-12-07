@@ -96,8 +96,8 @@ struct FinishSessionSheet: View {
     /// open, as finishing records the moment "Concluir e salvar" is tapped.
     private var boxes: some View {
         let layout = dynamicTypeSize >= .accessibility1 ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
-        return TimelineView(.periodic(from: summary.now, by: 15)) { timeline in
-            let duration = summary.duration(endingAt: summary.suggestedEnd == nil ? .now : end, at: timeline.date)
+        return TimelineView(.periodic(from: AppClock.realDate(of: summary.now), by: 15)) { timeline in
+            let duration = summary.duration(endingAt: summary.suggestedEnd == nil ? .now : end, at: AppClock.date(atReal: timeline.date))
             boxRow(layout: layout, duration: duration)
         }
     }

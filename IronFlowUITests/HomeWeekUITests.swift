@@ -4,7 +4,7 @@ import XCTest
 /// unmarking it after a confirmation, and a workout finished in the app. Works on any day of the week:
 /// the tests only use today. Runs on an in-memory store with the built-in library. The ring of a week
 /// with a plan is checked by `HomeScreenUITests`.
-final class HomeWeekUITests: IronFlowUITestCase {
+final class HomeWeekUITests: IronFlowUITestCase, CountsByPeriod {
     @MainActor
     private func launchOnWeekCard(extraArguments: [String] = []) -> XCUIApplication {
         let app = launchOnHome(extraArguments: extraArguments)
@@ -37,7 +37,7 @@ final class HomeWeekUITests: IronFlowUITestCase {
         expectCount("0 treinos esta semana", in: app)
 
         // Marking today counts one workout on one day, with a notice.
-        let dayNumber = Calendar(identifier: .gregorian).component(.day, from: .now)
+        let dayNumber = Calendar(identifier: .gregorian).component(.day, from: periodNow)
         today(in: app).tap()
         XCTAssertTrue(
             waitForToast("Dia \(dayNumber) marcado como treinado", in: app),

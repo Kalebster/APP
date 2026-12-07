@@ -11,14 +11,14 @@ private struct CurrentDateUpdates: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
-                date = .now
+                date = AppClock.now
             }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
-                date = .now
+                date = AppClock.now
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
-                    date = .now
+                    date = AppClock.now
                 }
             }
     }

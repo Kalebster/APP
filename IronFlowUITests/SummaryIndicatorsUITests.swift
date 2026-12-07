@@ -3,7 +3,7 @@ import XCTest
 /// The ten indicators of the "Resumo rápido": choosing up to three in Personalizar, in order, with the
 /// value of each; and what a tap on each kind of card does. Runs on an in-memory store and empty
 /// preferences, so the Início starts with Peso, Altura and Meta.
-final class SummaryIndicatorsUITests: IronFlowUITestCase {
+final class SummaryIndicatorsUITests: IronFlowUITestCase, CountsByPeriod {
     /// Weights of 81,2, 80,6 and 80 kg in the last 14 days, a height and a goal, and a workout finished
     /// today.
     private static let seed = [
@@ -13,11 +13,11 @@ final class SummaryIndicatorsUITests: IronFlowUITestCase {
         "finished-today:Push",
     ]
 
-    /// The current month's name, as the app writes it: "outubro".
+    /// The month of the app's today (`periodNow`), as the app writes it: "outubro".
     private var monthName: String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = Locale(identifier: "pt_BR")
-        return calendar.standaloneMonthSymbols[calendar.component(.month, from: .now) - 1].lowercased()
+        return calendar.standaloneMonthSymbols[calendar.component(.month, from: periodNow) - 1].lowercased()
     }
 
     @MainActor

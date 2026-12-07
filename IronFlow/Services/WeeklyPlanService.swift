@@ -5,13 +5,14 @@ import SwiftData
 ///
 /// A weekday holds at most one record. The rule is kept here, by looking before inserting, and not
 /// by a uniqueness constraint in the store, which would replace a record silently. The same workout
-/// can be planned on several days.
+/// can be planned on several days. Every change also writes the goal of the current week (`WeekGoals`),
+/// in the same save.
 @MainActor
 struct WeeklyPlanService {
     let context: ModelContext
     let now: @MainActor () -> Date
 
-    init(context: ModelContext, now: @escaping @MainActor () -> Date = { Date.now }) {
+    init(context: ModelContext, now: @escaping @MainActor () -> Date = { AppClock.now }) {
         self.context = context
         self.now = now
     }
@@ -30,6 +31,7 @@ struct WeeklyPlanService {
             record.createdAt = timestamp
             record.updatedAt = timestamp
             context.insert(record)
+            try WeekGoals.recordCurrentWeekOrRollBack(in: context, now: timestamp, calendar: TrainingDay.calendar)
             try context.saveOrRollback()
             return record
         }
@@ -42,6 +44,7 @@ struct WeeklyPlanService {
         for extra in found.dropFirst() {
             context.delete(extra)
         }
+        try WeekGoals.recordCurrentWeekOrRollBack(in: context, now: now(), calendar: TrainingDay.calendar)
         try context.saveOrRollback()
         return kept
     }
@@ -55,6 +58,7 @@ struct WeeklyPlanService {
         for record in found {
             context.delete(record)
         }
+        try WeekGoals.recordCurrentWeekOrRollBack(in: context, now: now(), calendar: TrainingDay.calendar)
         try context.saveOrRollback()
     }
 

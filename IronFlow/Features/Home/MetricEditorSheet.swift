@@ -233,7 +233,7 @@ struct MetricEditorSheet: View {
 
     /// "ÚLTIMOS REGISTROS": the latest body weights, each with its change from the one below it.
     private var records: some View {
-        let rows = HomeSummary.weightRecordRows(recentWeights, now: .now, calendar: TrainingDay.calendar)
+        let rows = HomeSummary.weightRecordRows(recentWeights, now: AppClock.now, calendar: TrainingDay.calendar)
         return VStack(alignment: .leading, spacing: 6) {
             SheetSectionTitle("Últimos registros")
             VStack(spacing: 0) {

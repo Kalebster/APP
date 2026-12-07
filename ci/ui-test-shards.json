@@ -3,7 +3,8 @@
     "Divisão dos testes de interface entre as máquinas do CI: cada teste fica em exatamente uma parte, e cada parte roda numa máquina.",
     "Os números são o tempo de cada teste em segundos (mediana dos runs 42325279175, tentativas 1 e 2, e 42316812061), usados para equilibrar as partes.",
     "Teste novo: entra na parte com menos tempo, com o tempo dele no CI. O CI falha se um teste do pacote não estiver em nenhuma parte ou estiver em duas.",
-    "Para refazer a divisão com os tempos de runs novos: python3 ci/ui_tests.py balance <pastas com ui-tests-executed.json>."
+    "Para refazer a divisão com os tempos de runs novos: python3 ci/ui_tests.py balance <pastas com ui-tests-executed.json>.",
+    "Em separate ficam os testes que rodam num job próprio, em nenhuma parte: o de desempenho com 3 anos de treino roda no job Desempenho com 3 anos, que mostra as medidas."
   ],
   "parts": {
     "1": {
@@ -45,7 +46,9 @@
       "ExerciseBaseUITests/testAddToAWorkoutFromTheExerciseScreen": 90.0,
       "ExerciseBaseUITests/testRowsChooseTheCombination": 50.0,
       "ExerciseSwapUITests/testSwapInTheEditorKeepsThePlannedSets": 75.0,
-      "MusclesUITests/testPickerShowsEveryMuscle": 30.0
+      "MusclesUITests/testPickerShowsEveryMuscle": 30.0,
+      "HistoryUITests/testMonthsOpenAndClose": 45.0,
+      "HistoryUITests/testCalendarGoesThroughTheMonths": 35.0
     },
     "2": {
       "BMRCalculatorUITests/testChoicesUpToUsingTheGoal": 53.5,
@@ -87,7 +90,10 @@
       "ExerciseBaseUITests/testCreatingFromTheSessionKeepsTheSession": 60.0,
       "RestUITests/testUncheckingTheSetThatStartedTheRestEndsIt": 30.0,
       "MusclesUITests/testExercisesTabShowsEveryMuscle": 30.0,
-      "ExerciseSwapUITests/testFinishedExerciseHasNoSwap": 25.0
+      "ExerciseSwapUITests/testFinishedExerciseHasNoSwap": 25.0,
+      "HistoryUITests/testPeriodsChangeTheSummaryAndTheChart": 35.0,
+      "HistoryUITests/testLargestTextKeepsEverythingReadable": 30.0,
+      "HistoryUITests/testEmptyHistory": 15.0
     },
     "3": {
       "BMRCalculatorUITests/testCalculatorWithSavedChoices": 29.6,
@@ -127,7 +133,12 @@
       "ExerciseDetailUITests/testTappingADeletedSessionSaysSo": 35.0,
       "ExerciseBaseUITests/testBuildAWorkoutFromTheExercisesTab": 100.0,
       "ExerciseBaseUITests/testLargeTextKeepsTheRowsOnTheScreen": 30.0,
-      "ExerciseSwapUITests/testSwapInTheSessionKeepsTheSetsDoneAndThePlan": 120.0
+      "ExerciseSwapUITests/testSwapInTheSessionKeepsTheSetsDoneAndThePlan": 120.0,
+      "HistoryUITests/testCustomizeChoosesUpToFourInOrderAndKeepsThem": 50.0,
+      "HistoryUITests/testSessionDetailShowsTheTypesOfTheSets": 35.0
     }
+  },
+  "separate": {
+    "PerformanceUITests/testThreeYearsOfTraining": 600.0
   }
 }

@@ -1,9 +1,9 @@
 import Foundation
 import SwiftData
 
-typealias PlannedSet = SchemaV8.PlannedSet
+typealias PlannedSet = SchemaV9.PlannedSet
 
-extension SchemaV8 {
+extension SchemaV9 {
     /// One planned set of an exercise in a workout.
     @Model
     final class PlannedSet {

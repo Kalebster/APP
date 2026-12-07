@@ -31,7 +31,7 @@ struct SummaryIndicatorLoader {
         func sessionsOfTheWeek() throws -> [Session] {
             if let weekSessions { return weekSessions }
             let week = WeekSummary.week(containing: now, calendar: calendar)
-            let sessions = try finishedSessions(from: week.start, to: week.end)
+            let sessions = try finishedSessions(onDays: week.keys)
             weekSessions = sessions
             return sessions
         }
@@ -39,14 +39,14 @@ struct SummaryIndicatorLoader {
         for metric in metrics {
             switch metric {
             case .monthWorkouts:
-                let month = SummaryIndicators.month(of: now, calendar: calendar)
+                let monthKeys = TrainingDay.keys(of: SummaryIndicators.month(of: now, calendar: calendar), calendar: calendar)
                 let count = SummaryIndicators.workoutCount(
-                    sessionCount: try finishedSessionCount(from: month.start, to: month.end),
-                    markedDays: try markedDays(from: month.start, to: month.end)
+                    sessionCount: try finishedSessionCount(onDays: monthKeys),
+                    markedDays: try markedDays(onDays: monthKeys)
                 )
                 values[metric] = SummaryIndicators.monthWorkouts(count: count, month: calendar.component(.month, from: now))
             case .streak:
-                values[metric] = try SummaryIndicators.streak(weeks: known.planGoal > 0 ? streakWeeks(goal: known.planGoal) : nil)
+                values[metric] = try SummaryIndicators.streak(weeks: known.planGoal > 0 ? streakWeeks(currentGoal: known.planGoal) : nil)
             case .weekVolume:
                 let sets = try sessionsOfTheWeek().flatMap { $0.exercises.flatMap(\.setLogs) }
                 values[metric] = SummaryIndicators.weekVolume(kg: SessionProgress.volumeKg(of: sets))
@@ -79,32 +79,24 @@ struct SummaryIndicatorLoader {
 
     // MARK: - Reading
 
-    /// Finished sessions started from `start` to `end`, not included.
-    private func finishedSessions(from start: Date, to end: Date) throws -> [Session] {
+    /// Finished sessions whose day (`Session.dayKey`) is one of `keys`: at most a few weeks.
+    private func finishedSessions(onDays keys: [String]) throws -> [Session] {
         try context.fetch(FetchDescriptor<Session>(predicate: #Predicate { session in
-            session.endedAt != nil && session.startedAt >= start && session.startedAt < end
+            session.endedAt != nil && keys.contains(session.dayKey)
         }))
     }
 
-    private func finishedSessionCount(from start: Date, to end: Date) throws -> Int {
+    private func finishedSessionCount(onDays keys: [String]) throws -> Int {
         try context.fetchCount(FetchDescriptor<Session>(predicate: #Predicate { session in
-            session.endedAt != nil && session.startedAt >= start && session.startedAt < end
+            session.endedAt != nil && keys.contains(session.dayKey)
         }))
     }
 
-    /// The days marked as trained outside the app from `start` to `end`, not included: at most a few
-    /// weeks, looked up by the keys of their days, as the week's card does.
-    private func markedDays(from start: Date, to end: Date) throws -> [String] {
-        var keys: [String] = []
-        var day = calendar.startOfDay(for: start)
-        while day < end {
-            keys.append(TrainingDay.key(for: day, calendar: calendar))
-            guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
-            day = calendar.startOfDay(for: next)
-        }
-        let dayKeys = keys
-        return try context.fetch(FetchDescriptor<ExternalWorkoutDay>(predicate: #Predicate { marking in
-            dayKeys.contains(marking.day)
+    /// The days marked as trained outside the app among `keys`: at most a few weeks, looked up by the keys
+    /// of their days, as the week's card does.
+    private func markedDays(onDays keys: [String]) throws -> [String] {
+        try context.fetch(FetchDescriptor<ExternalWorkoutDay>(predicate: #Predicate { marking in
+            keys.contains(marking.day)
         }))
         .map(\.day)
     }
@@ -129,26 +121,31 @@ struct SummaryIndicatorLoader {
         return SummaryIndicators.weightChange(of: entries.map { (measuredAt: $0.measuredAt, weightKg: $0.weightKg) })
     }
 
-    /// The weeks in a row that reached `goal`, read `streakBatchWeeks` at a time from the current week
+    /// The weeks in a row that reached their goal, read `streakBatchWeeks` at a time from the current week
     /// back, each counted like the week's ring (the days with a workout, each once), and only until the
-    /// first week below the goal.
-    private func streakWeeks(goal: Int) throws -> Int {
-        var counts: [Int] = []
+    /// first week below its goal. The current week has `currentGoal`, the weekly plan's; every earlier week
+    /// the goal it had then (`WeekGoals`).
+    private func streakWeeks(currentGoal: Int) throws -> Int {
+        let goals = try WeekGoals.recorded(in: context)
+        var weeks: [(count: Int, goal: Int)] = []
         // The Monday of the most recent week of the next group to read.
         var newestMonday = WeekSummary.week(containing: now, calendar: calendar).start
         while true {
             guard let oldestMonday = calendar.date(byAdding: .weekOfYear, value: 1 - Self.streakBatchWeeks, to: newestMonday),
                   let end = calendar.date(byAdding: .weekOfYear, value: 1, to: newestMonday) else { break }
-            let sessions = try finishedSessions(from: oldestMonday, to: end)
+            let keys = TrainingDay.keys(of: DateInterval(start: oldestMonday, end: end), calendar: calendar)
             // The days of the group with a workout in the app or marked outside it.
-            let trainedDays = Set(sessions.map { TrainingDay.key(for: $0.startedAt, calendar: calendar) })
-                .union(try markedDays(from: oldestMonday, to: end))
+            let trainedDays = Set(try finishedSessions(onDays: keys).map(\.dayKey))
+                .union(try markedDays(onDays: keys))
             for offset in 0..<Self.streakBatchWeeks {
                 guard let monday = calendar.date(byAdding: .weekOfYear, value: -offset, to: newestMonday) else { break }
                 let week = WeekSummary.week(containing: monday, calendar: calendar)
-                counts.append(week.keys.count { trainedDays.contains($0) })
-                if !SummaryIndicators.streakContinues(weekCounts: counts, goal: goal) {
-                    return SummaryIndicators.streak(weekCounts: counts, goal: goal)
+                let goal = weeks.isEmpty
+                    ? currentGoal
+                    : WeekGoals.goal(ofWeekStarting: week.keys[0], records: goals, current: currentGoal)
+                weeks.append((count: week.keys.count { trainedDays.contains($0) }, goal: goal))
+                if !SummaryIndicators.streakContinues(weeks: weeks) {
+                    return SummaryIndicators.streakLength(of: weeks)
                 }
             }
             // A group without a single workout ends the sequence above (its weeks are below the goal),
@@ -156,6 +153,6 @@ struct SummaryIndicatorLoader {
             guard let next = calendar.date(byAdding: .weekOfYear, value: -Self.streakBatchWeeks, to: newestMonday) else { break }
             newestMonday = next
         }
-        return SummaryIndicators.streak(weekCounts: counts, goal: goal)
+        return SummaryIndicators.streakLength(of: weeks)
     }
 }

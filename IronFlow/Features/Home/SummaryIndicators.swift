@@ -42,27 +42,27 @@ enum SummaryIndicators {
         sessionCount + Set(markedDays).count
     }
 
-    /// Consecutive weeks, Monday to Sunday, that reached `goal`, counted back from the current week:
-    /// `weekCounts[0]` is the current week, `[1]` the one before it, and so on. The current week counts
-    /// once it reaches the goal; until then it does not break the sequence. The count stops at the first
-    /// earlier week below the goal. No goal, no sequence.
-    static func streak(weekCounts: [Int], goal: Int) -> Int {
-        guard goal > 0 else { return 0 }
-        var weeks = 0
-        for (index, count) in weekCounts.enumerated() {
-            if count >= goal {
-                weeks += 1
+    /// Consecutive weeks, Monday to Sunday, that reached their goal, counted back from the current week:
+    /// `weeks[0]` is the current week, `[1]` the one before it, and so on, each with the goal it had
+    /// (`WeekGoal`). The current week counts once it reaches its goal; until then it does not break the
+    /// sequence. The count stops at the first earlier week below its goal; a week whose goal was 0 (no
+    /// weekly plan then) never reaches it.
+    static func streakLength(of weeks: [(count: Int, goal: Int)]) -> Int {
+        var reached = 0
+        for (index, week) in weeks.enumerated() {
+            if week.goal > 0 && week.count >= week.goal {
+                reached += 1
             } else if index > 0 {
                 break
             }
         }
-        return weeks
+        return reached
     }
 
-    /// Whether the weeks counted so far (`weekCounts`, from the current one back) can still go on: every
-    /// earlier week reached `goal`, so the week before them has to be read too.
-    static func streakContinues(weekCounts: [Int], goal: Int) -> Bool {
-        goal > 0 && weekCounts.dropFirst().allSatisfy { $0 >= goal }
+    /// Whether the weeks counted so far (`weeks`, from the current one back) can still go on: every earlier
+    /// week reached its goal, so the week before them has to be read too.
+    static func streakContinues(weeks: [(count: Int, goal: Int)]) -> Bool {
+        weeks.dropFirst().allSatisfy { $0.goal > 0 && $0.count >= $0.goal }
     }
 
     /// The change of the body weight: the latest record minus the oldest of `entries`, the records of

@@ -34,7 +34,7 @@ struct ExerciseService {
     /// next launch checks the library in full (`ExerciseLibrarySeeder.seedIfNeeded`).
     let libraryMarker: LibraryCheckMarker
 
-    init(context: ModelContext, now: @escaping @MainActor () -> Date = { Date.now }, libraryMarker: LibraryCheckMarker? = nil) {
+    init(context: ModelContext, now: @escaping @MainActor () -> Date = { AppClock.now }, libraryMarker: LibraryCheckMarker? = nil) {
         self.context = context
         self.now = now
         self.libraryMarker = libraryMarker ?? .app

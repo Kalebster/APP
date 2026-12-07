@@ -39,6 +39,19 @@ struct SessionFormattingTests {
         #expect(SessionFormatting.dateText(early, now: sameYear, calendar: calendar) == "4 de outubro, 07:05")
     }
 
+    @Test("Date and time in the time zone of the calendar, wherever the device is now")
+    func dateInTheCalendarTimeZone() throws {
+        var saoPaulo = Calendar(identifier: .gregorian)
+        saoPaulo.timeZone = try #require(TimeZone(identifier: "America/Sao_Paulo"))
+        var lisbon = saoPaulo
+        lisbon.timeZone = try #require(TimeZone(identifier: "Europe/Lisbon"))
+        // 23:30 of 10 March in São Paulo (UTC−3) is 02:30 of 11 March in Lisbon (UTC+0).
+        let date = try #require(saoPaulo.date(from: DateComponents(year: 2026, month: 3, day: 10, hour: 23, minute: 30)))
+        let now = try #require(saoPaulo.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 12)))
+        #expect(SessionFormatting.dateText(date, now: now, calendar: saoPaulo) == "10 de março, 23:30")
+        #expect(SessionFormatting.dateText(date, now: now, calendar: lisbon) == "11 de março, 02:30")
+    }
+
     /// A Gregorian calendar in São Paulo, so the day and the time do not depend on where the tests run.
     private func saoPauloCalendar() throws -> Calendar {
         var calendar = Calendar(identifier: .gregorian)

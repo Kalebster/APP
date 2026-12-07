@@ -1,76 +1,375 @@
 import SwiftData
 import SwiftUI
 
-/// The Histórico tab: finished sessions, the most recent first. Read-only; a session opens its
-/// detail, built from the session's own records only.
+/// The Histórico tab, as the prototype's: the title with the period and the calendar, the periods of 7, 30,
+/// 60 and 90 days, the "Resumo do período" with up to 4 indicators, the volume by day or by week, and the
+/// list TREINOS, by month: the current month open and the 3 before it closed. Older months are only in the
+/// calendar. Days marked as trained outside the app are not part of it: they have no time and no volume.
+///
+/// Only the finished sessions of the listed months are read, with the totals they recorded when they were
+/// finished (`SessionTotals`): their sets are never opened, and their exercises only for the names in the
+/// rows of an open month.
 struct HistoryView: View {
-    @Query(
-        filter: #Predicate<Session> { $0.endedAt != nil },
-        sort: [SortDescriptor(\Session.startedAt, order: .reverse), SortDescriptor(\Session.createdAt, order: .reverse)]
-    )
-    private var sessions: [Session]
+    /// The moment the period, the months and the calendar are counted from; follows the day.
+    @State private var now = AppClock.now
 
     var body: some View {
-        ScrollView {
-            LazyVStack(spacing: Theme.Metrics.cardSpacing) {
-                ForEach(sessions) { session in
-                    NavigationLink(value: session) {
-                        HistorySessionCard(session: session)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("history.session")
-                }
-            }
-            .padding(Theme.Metrics.screenPadding)
-        }
-        .overlay {
-            if sessions.isEmpty {
-                ContentUnavailableView(
-                    "Nenhum treino realizado",
-                    systemImage: "clock.arrow.circlepath",
-                    description: Text("Seus treinos concluídos aparecerão aqui.")
-                )
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("history.empty")
-            }
-        }
-        .screenBackground()
+        let calendar = TrainingDay.calendar
+        let monthKey = HistorySummary.currentMonthKey(today: now, calendar: calendar)
+        HistoryScreen(
+            listedKeys: HistorySummary.listedKeys(today: now, calendar: calendar),
+            currentMonthKey: monthKey,
+            now: now,
+            calendar: calendar
+        )
+        // Another month reads other sessions: new queries, with the new current month open.
+        .id(monthKey)
+        .updatingCurrentDate($now)
         .navigationDestination(for: Session.self) { session in
             HistorySessionDetailView(detail: HistorySessionDetail(session))
         }
     }
 }
 
-/// A finished session: name, date and time, duration with what was completed, and a disclosure chevron.
-private struct HistorySessionCard: View {
-    let session: Session
+/// The screen of one month: its queries are built from the days of the listed months when it is created.
+private struct HistoryScreen: View {
+    let now: Date
+    let calendar: Calendar
+
+    /// The finished sessions of the listed months, the most recent first.
+    @Query private var sessions: [Session]
+    /// A finished session of any day: whether there are only sessions older than the listed months.
+    @Query(HistoryScreen.anyFinishedDescriptor) private var anyFinished: [Session]
+    @AppStorage(HistoryPeriod.preferenceKey, store: AppPreferences.store) private var period: HistoryPeriod = .standard
+    @AppStorage(HistorySummary.metricsPreferenceKey, store: AppPreferences.store) private var storedMetrics: String?
+    /// The months open in the list: the current one at first.
+    @State private var openMonths: Set<String>
+    @State private var isCustomizing = false
+    @State private var isShowingCalendar = false
+
+    init(listedKeys: [String], currentMonthKey: String, now: Date, calendar: Calendar) {
+        self.now = now
+        self.calendar = calendar
+        _sessions = Query(
+            filter: #Predicate<Session> { session in
+                session.endedAt != nil && listedKeys.contains(session.dayKey)
+            },
+            sort: [SortDescriptor(\Session.startedAt, order: .reverse), SortDescriptor(\Session.createdAt, order: .reverse)]
+        )
+        _openMonths = State(initialValue: [currentMonthKey])
+    }
+
+    private static var anyFinishedDescriptor: FetchDescriptor<Session> {
+        var descriptor = FetchDescriptor<Session>(predicate: #Predicate { $0.endedAt != nil })
+        descriptor.fetchLimit = 1
+        return descriptor
+    }
 
     var body: some View {
-        let completedPerExercise = session.exercises.map { performed in
-            performed.setLogs.filter(\.isCompleted).count
-        }
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(SessionFormatting.name(session.workoutNameSnapshot))
-                    .scaledFont(17, weight: .semibold)
-                    .lineLimit(2)
-                Text(SessionFormatting.dateText(session.startedAt))
-                    .scaledFont(15)
-                    .foregroundStyle(.secondary)
-                Text(SessionFormatting.summaryText(
-                    duration: session.duration,
-                    exercises: completedPerExercise.filter { $0 > 0 }.count,
-                    sets: completedPerExercise.reduce(0, +)
-                ))
-                .scaledFont(15)
-                .foregroundStyle(.secondary)
+        let records = sessions.map { HistoryRecord($0) }
+        let periodRecords = HistorySummary.records(records, in: period, today: now, calendar: calendar)
+
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                header
+                HistoryPeriodPicker(selection: $period)
+                    // 14 below the title, as in the prototype.
+                    .padding(.top, -10)
+                summary(periodRecords)
+                chart(periodRecords)
+                list(records)
             }
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right")
-                .scaledFont(13, weight: .semibold)
-                .foregroundStyle(.tertiary)
-                .accessibilityHidden(true)
+            .padding(.horizontal, Theme.Metrics.screenPadding)
+            .padding(.top, 21)
+            .padding(.bottom, Theme.Metrics.screenPadding)
         }
-        .cardStyle()
+        .statusBarBackground()
+        .screenBackground()
+        .toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: $isCustomizing) {
+            HistoryCustomizeSheet(storedMetrics: $storedMetrics)
+        }
+        .sheet(isPresented: $isShowingCalendar) {
+            HistoryCalendarSheet(today: now, calendar: calendar)
+        }
+        .onScrollPhaseChange { old, new in
+            PerformanceTrace.scrollPhaseChanged(on: "Histórico", from: old, to: new)
+        }
+        .onAppear {
+            PerformanceTrace.endAtNextFrame(.history)
+        }
+    }
+
+    // MARK: - Sections
+
+    /// The prototype's WebKit draws the 11-point section titles about a point lower in their line than
+    /// iOS: each title goes a point lower, taken from the space below it, so what follows stays in place.
+    private static let sectionTitleDrop: CGFloat = 1
+
+    /// "Histórico", "Últimos 30 dias" and the calendar.
+    private var header: some View {
+        HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Histórico")
+                    .scaledFont(29, weight: .heavy, lineHeight: 1.05)
+                    .tracking(-0.5)
+                    .accessibilityAddTraits(.isHeader)
+                Text(verbatim: period.subtitle)
+                    .scaledFont(13)
+                    .foregroundStyle(Theme.Colors.secondaryText)
+                    .accessibilityIdentifier("history.subtitle")
+            }
+            Spacer(minLength: 8)
+            HistoryCalendarButton {
+                isShowingCalendar = true
+            }
+        }
+    }
+
+    /// RESUMO DO PERÍODO: the indicators chosen, in the order they were chosen.
+    private func summary(_ records: [HistoryRecord]) -> some View {
+        let metrics = HistorySummary.metrics(fromStored: storedMetrics)
+        return VStack(alignment: .leading, spacing: 12 - Self.sectionTitleDrop) {
+            SectionHeader(title: "Resumo do período", actionTitle: "Personalizar", actionIdentifier: "history.customize") {
+                isCustomizing = true
+            }
+            .padding(.top, Self.sectionTitleDrop)
+            if metrics.isEmpty {
+                Text("Nenhum indicador escolhido. Toque em Personalizar.")
+                    .scaledFont(13)
+                    .foregroundStyle(Theme.Colors.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .cardStyle(padding: EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14), cornerRadius: 17)
+                    .accessibilityIdentifier("history.metrics.empty")
+            } else {
+                HistoryTiles(tiles: metrics.map { HistoryTiles.Item(metric: $0, tile: HistorySummary.tile($0, records: records, period: period)) })
+            }
+        }
+    }
+
+    /// VOLUME POR DIA (7 days) or POR SEMANA.
+    private func chart(_ records: [HistoryRecord]) -> some View {
+        let isByDay = period == .week
+        return VStack(alignment: .leading, spacing: 12 - Self.sectionTitleDrop) {
+            SectionTitle(isByDay ? "Volume por dia" : "Volume por semana")
+                .padding(.top, Self.sectionTitleDrop)
+            HistoryVolumeChart(
+                bars: HistorySummary.volumeBars(records: records, period: period, today: now, calendar: calendar),
+                title: isByDay ? String(localized: "Volume por dia") : String(localized: "Volume por semana")
+            )
+            .cardStyle(padding: EdgeInsets(top: 12, leading: 12, bottom: 8, trailing: 12), cornerRadius: 17)
+        }
+    }
+
+    /// TREINOS: the listed months with a session, the open ones with their sessions; without any session,
+    /// a card that says so.
+    private func list(_ records: [HistoryRecord]) -> some View {
+        let months = HistorySummary.months(records: records, today: now, calendar: calendar)
+        let byID = Dictionary(sessions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return VStack(alignment: .leading, spacing: 10) {
+            SectionTitle("Treinos")
+                // The prototype's 14 above the title (38 below the chart) and 2 below it.
+                .padding(.top, 14 + Self.sectionTitleDrop)
+                .padding(.bottom, 2 - Self.sectionTitleDrop)
+            if months.isEmpty {
+                emptyList(hasOlderSessions: !anyFinished.isEmpty)
+            } else {
+                ForEach(months) { month in
+                    HistoryMonthCard(
+                        month: month,
+                        sessions: byID,
+                        isOpen: openMonths.contains(month.id),
+                        calendar: calendar
+                    ) {
+                        toggle(month.id)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Without a session in the listed months: none at all yet, or only older ones, which the calendar has.
+    private func emptyList(hasOlderSessions: Bool) -> some View {
+        VStack(spacing: 4) {
+            Text(hasOlderSessions ? "Nenhum treino nos últimos 4 meses" : "Nenhum treino realizado")
+                .scaledFont(14, weight: .bold)
+                .foregroundStyle(Theme.Colors.brightText)
+            Text(hasOlderSessions ? "Os treinos mais antigos estão no calendário." : "Seus treinos concluídos aparecerão aqui.")
+                .scaledFont(13)
+                .foregroundStyle(Theme.Colors.secondaryText)
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity)
+        .cardStyle(padding: EdgeInsets(top: 18, leading: 14, bottom: 18, trailing: 14), cornerRadius: 17)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("history.empty")
+    }
+
+    // MARK: - Actions
+
+    private func toggle(_ month: String) {
+        if openMonths.contains(month) {
+            openMonths.remove(month)
+        } else {
+            openMonths.insert(month)
+        }
+    }
+}
+
+/// The calendar button of the title: the prototype's icon of 17 points on its faint square, with a touch
+/// area of 44 points; its right edge on the screen's margin.
+private struct HistoryCalendarButton: View {
+    let action: @MainActor () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            AppIcon(.calendar, size: 17)
+                .foregroundStyle(Theme.Colors.brightText)
+                .background(Color.white.opacity(0.08))
+                // The line of light along the top edge (CSS `inset 0 1px 0`).
+                .overlay(alignment: .top) {
+                    Color.white.opacity(0.1)
+                        .frame(height: 1)
+                }
+                .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Calendário"))
+        .accessibilityIdentifier("history.calendar")
+    }
+}
+
+/// The periods: four capsules side by side, the chosen one white; two by two with the accessibility text
+/// sizes, so their names are never cut. The capsules are 34 points high, with 44 that respond to touches.
+private struct HistoryPeriodPicker: View {
+    @Binding var selection: HistoryPeriod
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(spacing: 6) {
+                    HStack(spacing: 6) {
+                        button(.week)
+                        button(.month)
+                    }
+                    HStack(spacing: 6) {
+                        button(.twoMonths)
+                        button(.threeMonths)
+                    }
+                }
+            } else {
+                HStack(spacing: 6) {
+                    ForEach(HistoryPeriod.allCases) { period in
+                        button(period)
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("Período"))
+    }
+
+    private func button(_ period: HistoryPeriod) -> some View {
+        let isSelected = period == selection
+        return Button {
+            selection = period
+        } label: {
+            Text(verbatim: period.title)
+                .scaledFont(13, weight: .semibold)
+                .foregroundStyle(isSelected ? Theme.Colors.primaryButtonText : Theme.Colors.mediumText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .padding(.horizontal, 4)
+                .frame(maxWidth: .infinity, minHeight: 34)
+                .background(isSelected ? Theme.Colors.primaryButton : Theme.Colors.cardBackground, in: Capsule())
+                .overlay(Capsule().strokeBorder(isSelected ? Theme.Colors.primaryButton : Theme.Colors.cardBorder, lineWidth: 1))
+                // 5 more points above and below respond to touches, for a 44-point touch area.
+                .padding(.vertical, 5)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, -5)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("history.period.\(period.rawValue)")
+    }
+}
+
+/// The cards of the "Resumo do período", two in a row sharing the height of the taller one; one in a row
+/// with the accessibility text sizes, so values are never cut.
+private struct HistoryTiles: View {
+    struct Item: Identifiable {
+        let metric: HistoryMetric
+        let tile: HistoryTile
+
+        var id: HistoryMetric { metric }
+    }
+
+    let tiles: [Item]
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        let columns = dynamicTypeSize.isAccessibilitySize ? 1 : 2
+        let rows = stride(from: 0, to: tiles.count, by: columns).map { Array(tiles[$0..<min($0 + columns, tiles.count)]) }
+        VStack(spacing: 9) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                HStack(alignment: .top, spacing: 9) {
+                    ForEach(row) { item in
+                        HistoryValueCard(
+                            title: String(localized: item.metric.title),
+                            tile: item.tile,
+                            identifier: "history.metric.\(item.metric.rawValue)"
+                        )
+                    }
+                    // An odd last card keeps the width of a column.
+                    if row.count < columns {
+                        Color.clear
+                            .frame(maxWidth: .infinity)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+/// A card of the "Resumo do período" and of the top of a session's detail: the value large with its unit
+/// beside it, and what it is below it.
+struct HistoryValueCard: View {
+    /// The name VoiceOver reads before the value ("Volume").
+    let title: String
+    let tile: HistoryTile
+    let identifier: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(verbatim: tile.value)
+                    .scaledFont(22, weight: .heavy, lineHeight: 1.1)
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.Colors.brightText)
+                if let unit = tile.unit {
+                    Text(verbatim: unit)
+                        .scaledFont(13, weight: .semibold)
+                        .foregroundStyle(Theme.Colors.secondaryText)
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            Text(verbatim: tile.caption)
+                .scaledFont(12)
+                .foregroundStyle(Theme.Colors.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxHeight: .infinity, alignment: .topLeading)
+        .cardStyle(padding: EdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14), cornerRadius: 17)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "\(title): \(tile.spoken)"))
+        .accessibilityIdentifier(identifier)
     }
 }

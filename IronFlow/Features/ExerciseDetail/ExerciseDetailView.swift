@@ -98,7 +98,7 @@ private struct ExerciseDetailScreen: View {
     /// "Adicionar a um treino", over the screen.
     @State private var isAddingToWorkout = false
     /// "Today" for the periods of the chart, taken when the screen opens.
-    @State private var today = ExerciseDetailToday.current()
+    @State private var today = AppClock.now
     @State private var isShowingMachineTypes = false
     /// The session of a history card, opened in its detail.
     @State private var openedSession: Session?

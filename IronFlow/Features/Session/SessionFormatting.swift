@@ -60,18 +60,23 @@ enum SessionFormatting {
         return String(localized: "\(hours) h \(String(format: "%02ld", rest))")
     }
 
-    /// "7 de outubro, 19:30"; the year is added for another year: "7 de outubro de 2025, 19:30".
-    static func dateText(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+    /// "7 de outubro, 19:30"; the year is added for another year: "7 de outubro de 2025, 19:30". In the
+    /// time zone of `calendar`: a session's own (`Session.calendar`) shows the day and the time of where it
+    /// was done.
+    static func dateText(_ date: Date, now: Date = AppClock.now, calendar: Calendar = .current) -> String {
         let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
-        let dayStyle = Date.FormatStyle.dateTime.day().month(.wide).locale(locale)
+        var dayStyle = Date.FormatStyle.dateTime.day().month(.wide).locale(locale)
+        dayStyle.timeZone = calendar.timeZone
         let day = date.formatted(sameYear ? dayStyle : dayStyle.year())
-        let time = date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(locale))
+        var timeStyle = Date.FormatStyle.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(locale)
+        timeStyle.timeZone = calendar.timeZone
+        let time = date.formatted(timeStyle)
         return "\(day), \(time)"
     }
 
     /// "30 set": the day and the abbreviated month without a period; the year is added for another
     /// year: "30 set 2025". The day, month and year are those of `calendar`.
-    static func shortDateText(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+    static func shortDateText(_ date: Date, now: Date = AppClock.now, calendar: Calendar = .current) -> String {
         let day = calendar.component(.day, from: date)
         let month = monthAbbreviation(calendar.component(.month, from: date))
         let year = calendar.component(.year, from: date)
@@ -83,10 +88,8 @@ enum SessionFormatting {
 
     /// "Qui, 15 out": the abbreviated weekday, the day and the abbreviated month; the year is added for
     /// another year: "Qui, 15 out 2025". The day, month and year are those of `calendar`.
-    static func weekdayDateText(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
-        let weekday = calendar.component(.weekday, from: date)
-        let name = weekdayAbbreviations.indices.contains(weekday - 1) ? weekdayAbbreviations[weekday - 1] : ""
-        return "\(name), \(shortDateText(date, now: now, calendar: calendar))"
+    static func weekdayDateText(_ date: Date, now: Date = AppClock.now, calendar: Calendar = .current) -> String {
+        "\(weekdayAbbreviation(calendar.component(.weekday, from: date))), \(shortDateText(date, now: now, calendar: calendar))"
     }
 
     /// "sexta-feira, 16 de outubro", in the time zone of `calendar`: what VoiceOver reads for a date.
@@ -105,7 +108,7 @@ enum SessionFormatting {
 
     /// The question asked when a session left open is finished, with the time of its last record
     /// and, when that was not today, the day: "ontem" or the date as `shortDateText` shows it.
-    static func lastRecordQuestion(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+    static func lastRecordQuestion(_ date: Date, now: Date = AppClock.now, calendar: Calendar = .current) -> String {
         let time = timeText(date, calendar: calendar)
         if calendar.isDate(date, inSameDayAs: now) {
             return String(localized: "Seu último registro foi às \(time). Usar esse horário como fim?")
@@ -118,7 +121,7 @@ enum SessionFormatting {
     }
 
     /// What VoiceOver reads for a recent session, as one sentence: "Push, 4 de outubro, 19:30, 45 min".
-    static func recentAccessibilityText(name: String, startedAt: Date, duration: TimeInterval?, now: Date = .now, calendar: Calendar = .current) -> String {
+    static func recentAccessibilityText(name: String, startedAt: Date, duration: TimeInterval?, now: Date = AppClock.now, calendar: Calendar = .current) -> String {
         var parts = [name, dateText(startedAt, now: now, calendar: calendar)]
         if let duration {
             parts.append(durationText(duration))
@@ -237,6 +240,12 @@ enum SessionFormatting {
     /// The abbreviated month ("set"), from 1 for January.
     static func monthAbbreviation(_ month: Int) -> String {
         monthAbbreviations.indices.contains(month - 1) ? monthAbbreviations[month - 1] : ""
+    }
+
+    /// The abbreviated weekday with a capital letter ("Qui"), from 1 for Sunday, as `Calendar` numbers
+    /// them; empty for no weekday.
+    static func weekdayAbbreviation(_ weekday: Int) -> String {
+        weekdayAbbreviations.indices.contains(weekday - 1) ? weekdayAbbreviations[weekday - 1] : ""
     }
 
     /// The whole name of `month` (1 = January), in lowercase: "maio", "outubro"; empty for no month.

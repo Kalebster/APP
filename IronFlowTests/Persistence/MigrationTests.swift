@@ -10,10 +10,12 @@ import Testing
 /// versions 2 to 5 gets the defaults of the choices added by version 6: no sex or date of birth, a
 /// moderate activity level and the goal of keeping the weight. Every exercise of versions 1 to 6 rests
 /// 1 min 30 s: the rest added by version 7. Every exercise of versions 1 to 7 has no equipment, kind of
-/// machine or muscles of its own: the choices added by version 8.
+/// machine or muscles of its own: the choices added by version 8. Every session of versions 1 to 8 gets
+/// its day and the time zone of the device, every finished one its totals, and the current week the goal
+/// of the weekly plan: what version 9 adds.
 @MainActor
 struct MigrationTests {
-    @Test("A version 1 store migrates to version 8, keeps every value and relationship, and its sets become working sets")
+    @Test("A version 1 store migrates to version 9, keeps every value and relationship, and its sets become working sets")
     func v1StoreMigrates() throws {
         let directory = try makeTemporaryDirectory()
         defer { removeTemporaryDirectory(directory) }
@@ -37,6 +39,7 @@ struct MigrationTests {
             let context = migrated.mainContext
 
             #expect(try historySnapshot(context) == history)
+            try expectSessionRecordsFilled(in: context, planDays: 0)
             try expectEverySetIsAWorkingSet(in: context)
             #expect(try bodyDataSnapshot(context).isEmpty)
             #expect(try externalWorkoutDaySnapshot(context).isEmpty)
@@ -53,7 +56,7 @@ struct MigrationTests {
             // The new type also updated the set and its workout: the store reopened must keep that too.
             history = try historySnapshot(context)
         }
-        #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v8, "Store not migrated to version 8")
+        #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v9, "Store not migrated to version 9")
 
         // Closed and opened again: nothing was lost and the new data stays.
         let reopened = try ModelContainerFactory.makePersistent(at: storeURL)
@@ -65,7 +68,7 @@ struct MigrationTests {
         try expectFirstPlannedSetIsAWarmUp(in: reopened.mainContext)
     }
 
-    @Test("A version 2 store, with body data, migrates to version 8, keeps every value, and its sets become working sets")
+    @Test("A version 2 store, with body data, migrates to version 9, keeps every value, and its sets become working sets")
     func v2StoreMigrates() throws {
         let directory = try makeTemporaryDirectory()
         defer { removeTemporaryDirectory(directory) }
@@ -79,8 +82,8 @@ struct MigrationTests {
             let container = try makeStore(of: SchemaV2.self, at: storeURL)
             let context = container.mainContext
             ids = LegacyRecords.insert(into: context)
-            context.insert(BodyWeightEntry(weightKg: 81.25, measuredAt: SampleGraph.sessionStart))
-            context.insert(BodyWeightEntry(weightKg: 80.5, measuredAt: SampleGraph.sessionEnd))
+            context.insert(SchemaV2.BodyWeightEntry(weightKg: 81.25, measuredAt: SampleGraph.sessionStart))
+            context.insert(SchemaV2.BodyWeightEntry(weightKg: 80.5, measuredAt: SampleGraph.sessionEnd))
             let profile = SchemaV2.UserProfile()
             profile.heightCm = 180
             context.insert(profile)
@@ -95,6 +98,7 @@ struct MigrationTests {
             let migrated = try ModelContainerFactory.makePersistent(at: storeURL)
             let context = migrated.mainContext
             #expect(try historySnapshot(context) == history)
+            try expectSessionRecordsFilled(in: context, planDays: 0)
             try expectEverySetIsAWorkingSet(in: context)
             #expect(try bodyDataSnapshot(context) == bodyData)
             try expectProfileChoicesAreTheDefaults(in: context)
@@ -112,7 +116,7 @@ struct MigrationTests {
             // The new type also updated the set and its workout: the store reopened must keep that too.
             history = try historySnapshot(context)
         }
-        #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v8, "Store not migrated to version 8")
+        #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v9, "Store not migrated to version 9")
 
         // Closed and opened again: nothing was lost and the new data stays.
         let reopened = try ModelContainerFactory.makePersistent(at: storeURL)
@@ -123,7 +127,7 @@ struct MigrationTests {
         try expectFirstPlannedSetIsAWarmUp(in: reopened.mainContext)
     }
 
-    @Test("A version 3 store, with body data and a day trained outside the app, migrates to version 8, keeps every value, and its sets become working sets")
+    @Test("A version 3 store, with body data and a day trained outside the app, migrates to version 9, keeps every value, and its sets become working sets")
     func v3StoreMigrates() throws {
         let directory = try makeTemporaryDirectory()
         defer { removeTemporaryDirectory(directory) }
@@ -138,15 +142,15 @@ struct MigrationTests {
             let container = try makeStore(of: SchemaV3.self, at: storeURL)
             let context = container.mainContext
             ids = LegacyRecords.insert(into: context)
-            context.insert(BodyWeightEntry(weightKg: 80.5, measuredAt: SampleGraph.sessionEnd))
+            context.insert(SchemaV2.BodyWeightEntry(weightKg: 80.5, measuredAt: SampleGraph.sessionEnd))
             let profile = SchemaV2.UserProfile()
             profile.heightCm = 180
             context.insert(profile)
-            context.insert(ExternalWorkoutDay(day: Self.markedDay))
+            context.insert(SchemaV3.ExternalWorkoutDay(day: Self.markedDay))
             try context.save()
             history = try legacyHistorySnapshot(context)
             bodyData = try legacyBodyDataSnapshot(context)
-            markedDays = try externalWorkoutDaySnapshot(context)
+            markedDays = try frozenExternalWorkoutDaySnapshot(context)
         }
         #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v3, "Not a version 3 store")
         let sessionID = try #require(ids?.session)
@@ -155,6 +159,7 @@ struct MigrationTests {
             let migrated = try ModelContainerFactory.makePersistent(at: storeURL)
             let context = migrated.mainContext
             #expect(try historySnapshot(context) == history)
+            try expectSessionRecordsFilled(in: context, planDays: 0)
             try expectEverySetIsAWorkingSet(in: context)
             #expect(try bodyDataSnapshot(context) == bodyData)
             try expectProfileChoicesAreTheDefaults(in: context)
@@ -169,7 +174,7 @@ struct MigrationTests {
             // The new type also updated the set and its workout: the store reopened must keep that too.
             history = try historySnapshot(context)
         }
-        #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v8, "Store not migrated to version 8")
+        #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v9, "Store not migrated to version 9")
 
         // Closed and opened again: nothing was lost and the new data stays.
         let reopened = try ModelContainerFactory.makePersistent(at: storeURL)
@@ -180,7 +185,7 @@ struct MigrationTests {
         try expectFirstPlannedSetIsAWarmUp(in: reopened.mainContext)
     }
 
-    @Test("A version 4 store, with body data, a day trained outside the app and a weekly plan, migrates to version 8, keeps every value, and its sets become working sets")
+    @Test("A version 4 store, with body data, a day trained outside the app and a weekly plan, migrates to version 9, keeps every value, and its sets become working sets")
     func v4StoreMigrates() throws {
         let directory = try makeTemporaryDirectory()
         defer { removeTemporaryDirectory(directory) }
@@ -196,17 +201,17 @@ struct MigrationTests {
             let context = container.mainContext
             let written = LegacyRecords.insert(into: context)
             ids = written
-            context.insert(BodyWeightEntry(weightKg: 80.5, measuredAt: SampleGraph.sessionEnd))
+            context.insert(SchemaV2.BodyWeightEntry(weightKg: 80.5, measuredAt: SampleGraph.sessionEnd))
             let profile = SchemaV2.UserProfile()
             profile.heightCm = 180
             profile.dailyCalorieGoalKcal = 2_300
             context.insert(profile)
-            context.insert(ExternalWorkoutDay(day: Self.markedDay))
+            context.insert(SchemaV3.ExternalWorkoutDay(day: Self.markedDay))
             context.insert(WeeklyPlanDay(weekday: 3, workoutID: written.workout))
             try context.save()
             history = try legacyHistorySnapshot(context)
             bodyData = try legacyBodyDataSnapshot(context)
-            markedDays = try externalWorkoutDaySnapshot(context)
+            markedDays = try frozenExternalWorkoutDaySnapshot(context)
             plan = try weeklyPlanSnapshot(context)
         }
         #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v4, "Not a version 4 store")
@@ -216,6 +221,7 @@ struct MigrationTests {
             let migrated = try ModelContainerFactory.makePersistent(at: storeURL)
             let context = migrated.mainContext
             #expect(try historySnapshot(context) == history)
+            try expectSessionRecordsFilled(in: context, planDays: 1)
             try expectEverySetIsAWorkingSet(in: context)
             #expect(try bodyDataSnapshot(context) == bodyData)
             try expectProfileChoicesAreTheDefaults(in: context)
@@ -230,7 +236,7 @@ struct MigrationTests {
             // The new type also updated the set and its workout: the store reopened must keep that too.
             history = try historySnapshot(context)
         }
-        #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v8, "Store not migrated to version 8")
+        #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v9, "Store not migrated to version 9")
 
         // Closed and opened again: nothing was lost and the new data stays.
         let reopened = try ModelContainerFactory.makePersistent(at: storeURL)
@@ -241,7 +247,7 @@ struct MigrationTests {
         try expectFirstPlannedSetIsAWarmUp(in: reopened.mainContext)
     }
 
-    @Test("A version 5 store, with every kind of record, migrates to version 8, keeps every value and set type, and its profile gets the calculator's defaults")
+    @Test("A version 5 store, with every kind of record, migrates to version 9, keeps every value and set type, and its profile gets the calculator's defaults")
     func v5StoreMigrates() throws {
         let directory = try makeTemporaryDirectory()
         defer { removeTemporaryDirectory(directory) }
@@ -265,20 +271,20 @@ struct MigrationTests {
             for planned in try context.fetch(FetchDescriptor<SchemaV5.PlannedSet>()) where planned.weightKg == 20 {
                 planned.setTypeRaw = SetType.warmup.rawValue
             }
-            context.insert(BodyWeightEntry(weightKg: 81.25, measuredAt: SampleGraph.sessionStart))
-            context.insert(BodyWeightEntry(weightKg: 80.5, measuredAt: SampleGraph.sessionEnd))
+            context.insert(SchemaV2.BodyWeightEntry(weightKg: 81.25, measuredAt: SampleGraph.sessionStart))
+            context.insert(SchemaV2.BodyWeightEntry(weightKg: 80.5, measuredAt: SampleGraph.sessionEnd))
             let profile = SchemaV2.UserProfile()
             profile.heightCm = 180
             profile.dailyCalorieGoalKcal = 2_300
             context.insert(profile)
-            context.insert(ExternalWorkoutDay(day: Self.markedDay))
+            context.insert(SchemaV3.ExternalWorkoutDay(day: Self.markedDay))
             context.insert(WeeklyPlanDay(weekday: 3, workoutID: graph.workout.id))
             try context.save()
             sessionID = graph.session.id
             history = try frozenV5HistorySnapshot(context)
             setTypes = try allFrozenV5SetTypeKeys(context)
             bodyData = try legacyBodyDataSnapshot(context)
-            markedDays = try externalWorkoutDaySnapshot(context)
+            markedDays = try frozenExternalWorkoutDaySnapshot(context)
             plan = try weeklyPlanSnapshot(context)
         }
         #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v5, "Not a version 5 store")
@@ -291,6 +297,7 @@ struct MigrationTests {
             let migrated = try ModelContainerFactory.makePersistent(at: storeURL)
             let context = migrated.mainContext
             #expect(try historySnapshot(context) == history)
+            try expectSessionRecordsFilled(in: context, planDays: 1)
             #expect(try allSetTypeKeys(context) == setTypes)
             #expect(try bodyDataSnapshot(context) == bodyData)
             try expectProfileChoicesAreTheDefaults(in: context)
@@ -310,7 +317,7 @@ struct MigrationTests {
             bodyData = try bodyDataSnapshot(context)
             choices = try profileChoicesSnapshot(context)
         }
-        #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v8, "Store not migrated to version 8")
+        #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v9, "Store not migrated to version 9")
 
         // Closed and opened again: nothing was lost and the new choices stay.
         let reopened = try ModelContainerFactory.makePersistent(at: storeURL)
@@ -330,7 +337,7 @@ struct MigrationTests {
         #expect(profile.weightGoal == .lose)
     }
 
-    @Test("A version 6 store, with plans, finished sessions and a session in progress, migrates to version 8, keeps every value, and every exercise rests 1 min 30 s")
+    @Test("A version 6 store, with plans, finished sessions and a session in progress, migrates to version 9, keeps every value, and every exercise rests 1 min 30 s")
     func v6StoreMigrates() throws {
         let directory = try makeTemporaryDirectory()
         defer { removeTemporaryDirectory(directory) }
@@ -353,14 +360,14 @@ struct MigrationTests {
             graph.completedSet.setTypeRaw = SetType.failure.rawValue
             let bench = try context.fetch(FetchDescriptor<SchemaV5.Exercise>()).first { $0.libraryKey == "bench-press" }
             let active = FrozenV5Graph.insertSessionInProgress(of: graph.workout, exercise: bench, into: context)
-            context.insert(BodyWeightEntry(weightKg: 81.25, measuredAt: SampleGraph.sessionStart))
+            context.insert(SchemaV2.BodyWeightEntry(weightKg: 81.25, measuredAt: SampleGraph.sessionStart))
             let profile = SchemaV6.UserProfile()
             profile.heightCm = 180
             profile.dailyCalorieGoalKcal = 2_300
             profile.sex = .female
             profile.activityLevel = .intense
             context.insert(profile)
-            context.insert(ExternalWorkoutDay(day: Self.markedDay))
+            context.insert(SchemaV3.ExternalWorkoutDay(day: Self.markedDay))
             context.insert(WeeklyPlanDay(weekday: 3, workoutID: graph.workout.id))
             try context.save()
             finishedID = graph.session.id
@@ -368,9 +375,9 @@ struct MigrationTests {
             workoutID = graph.workout.id
             history = try frozenV5HistorySnapshot(context)
             setTypes = try allFrozenV5SetTypeKeys(context)
-            bodyData = try bodyDataSnapshot(context)
+            bodyData = try frozenBodyDataSnapshot(context)
             choices = try profileChoicesSnapshot(context)
-            markedDays = try externalWorkoutDaySnapshot(context)
+            markedDays = try frozenExternalWorkoutDaySnapshot(context)
             plan = try weeklyPlanSnapshot(context)
         }
         #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v6, "Not a version 6 store")
@@ -380,6 +387,7 @@ struct MigrationTests {
             let migrated = try ModelContainerFactory.makePersistent(at: storeURL)
             let context = migrated.mainContext
             #expect(try historySnapshot(context) == history)
+            try expectSessionRecordsFilled(in: context, planDays: 1)
             #expect(try allSetTypeKeys(context) == setTypes)
             #expect(try bodyDataSnapshot(context) == bodyData)
             #expect(try profileChoicesSnapshot(context) == choices)
@@ -409,7 +417,7 @@ struct MigrationTests {
             history = try historySnapshot(context)
             rests = try restSecondsSnapshot(context)
         }
-        #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v8, "Store not migrated to version 8")
+        #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v9, "Store not migrated to version 9")
 
         // Closed and opened again: nothing was lost and the new rests stay.
         let reopened = try ModelContainerFactory.makePersistent(at: storeURL)
@@ -426,7 +434,7 @@ struct MigrationTests {
         #expect(try fetchSession(id: activeID, in: context)?.isActive == true)
     }
 
-    @Test("A version 7 store, with custom and built-in exercises, plans and sessions, migrates to version 8, keeps every value, and its custom exercises have no equipment or muscles")
+    @Test("A version 7 store, with custom and built-in exercises, plans and sessions, migrates to version 9, keeps every value, and its custom exercises have no equipment or muscles")
     func v7StoreMigrates() throws {
         let directory = try makeTemporaryDirectory()
         defer { removeTemporaryDirectory(directory) }
@@ -448,12 +456,12 @@ struct MigrationTests {
             let container = try makeStore(of: SchemaV7.self, at: storeURL)
             let context = container.mainContext
             let graph = FrozenV7Graph.insert(into: context)
-            context.insert(BodyWeightEntry(weightKg: 81.25, measuredAt: SampleGraph.sessionStart))
+            context.insert(SchemaV2.BodyWeightEntry(weightKg: 81.25, measuredAt: SampleGraph.sessionStart))
             let profile = SchemaV6.UserProfile()
             profile.heightCm = 180
             profile.sex = .male
             context.insert(profile)
-            context.insert(ExternalWorkoutDay(day: Self.markedDay))
+            context.insert(SchemaV3.ExternalWorkoutDay(day: Self.markedDay))
             context.insert(WeeklyPlanDay(weekday: 3, workoutID: graph.workout.id))
             try context.save()
             customID = graph.customID
@@ -463,9 +471,9 @@ struct MigrationTests {
             history = try frozenV7HistorySnapshot(context)
             setTypes = try frozenV7SetTypeKeys(context)
             rests = try frozenV7RestSecondsSnapshot(context)
-            bodyData = try bodyDataSnapshot(context)
+            bodyData = try frozenBodyDataSnapshot(context)
             choices = try profileChoicesSnapshot(context)
-            markedDays = try externalWorkoutDaySnapshot(context)
+            markedDays = try frozenExternalWorkoutDaySnapshot(context)
             plan = try weeklyPlanSnapshot(context)
         }
         #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v7, "Not a version 7 store")
@@ -475,6 +483,7 @@ struct MigrationTests {
             let migrated = try ModelContainerFactory.makePersistent(at: storeURL)
             let context = migrated.mainContext
             #expect(try historySnapshot(context) == history)
+            try expectSessionRecordsFilled(in: context, planDays: 1)
             #expect(try allSetTypeKeys(context) == setTypes)
             #expect(try restSecondsSnapshot(context) == rests)
             #expect(try bodyDataSnapshot(context) == bodyData)
@@ -520,7 +529,7 @@ struct MigrationTests {
             try context.save()
             history = try historySnapshot(context)
         }
-        #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v8, "Store not migrated to version 8")
+        #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v9, "Store not migrated to version 9")
 
         // Closed and opened again: nothing was lost and the new choices stay.
         let reopened = try ModelContainerFactory.makePersistent(at: storeURL)
@@ -535,6 +544,175 @@ struct MigrationTests {
         #expect(custom.primaryMuscles == [.lats])
         #expect(custom.secondaryMuscles == [.biceps, .upperBack])
         #expect(try exerciseChoicesSnapshot(context).filter { $0.contains("equipment=machine") }.count == 1)
+    }
+
+    @Test("A version 8 store, with sets of every type, a Graviton, plans and sessions, migrates to version 9, keeps every value, and every session gets its day, time zone and totals")
+    func v8StoreMigrates() throws {
+        let directory = try makeTemporaryDirectory()
+        defer { removeTemporaryDirectory(directory) }
+        let storeURL = directory.appending(path: "IronFlow.store")
+        var history: [String] = []
+        var details: [String] = []
+        var bodyData: [String] = []
+        var choices: [String] = []
+        var markedDays: [String] = []
+        var plan: [String] = []
+        var finishedID = UUID()
+        var withoutSetsID = UUID()
+        var activeID = UUID()
+
+        do {
+            // Written by the frozen main models of version 8, as version 8 did.
+            let container = try makeStore(of: SchemaV8.self, at: storeURL)
+            let context = container.mainContext
+            let graph = FrozenV8Graph.insert(into: context)
+            context.insert(SchemaV2.BodyWeightEntry(weightKg: 81.25, measuredAt: SampleGraph.sessionStart))
+            let profile = SchemaV6.UserProfile()
+            profile.heightCm = 180
+            profile.sex = .female
+            context.insert(profile)
+            context.insert(SchemaV3.ExternalWorkoutDay(day: Self.markedDay))
+            // Two days of the plan; a third points to a workout that no longer exists and is not a goal day.
+            context.insert(WeeklyPlanDay(weekday: 1, workoutID: graph.workout.id))
+            context.insert(WeeklyPlanDay(weekday: 4, workoutID: graph.workout.id))
+            context.insert(WeeklyPlanDay(weekday: 6, workoutID: UUID()))
+            try context.save()
+            finishedID = graph.finished.id
+            withoutSetsID = graph.withoutSets.id
+            activeID = graph.active.id
+            history = try frozenV8HistorySnapshot(context)
+            details = try frozenV8DetailSnapshot(context)
+            bodyData = try frozenBodyDataSnapshot(context)
+            choices = try profileChoicesSnapshot(context)
+            markedDays = try frozenExternalWorkoutDaySnapshot(context)
+            plan = try weeklyPlanSnapshot(context)
+        }
+        #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v8, "Not a version 8 store")
+        #expect(history.count == 23)
+
+        do {
+            let migrated = try ModelContainerFactory.makePersistent(at: storeURL)
+            let context = migrated.mainContext
+            #expect(try historySnapshot(context) == history)
+            #expect(try detailSnapshot(context) == details)
+            #expect(try bodyDataSnapshot(context) == bodyData)
+            #expect(try profileChoicesSnapshot(context) == choices)
+            #expect(try externalWorkoutDaySnapshot(context) == markedDays)
+            #expect(try weeklyPlanSnapshot(context) == plan)
+            try expectSessionRecordsFilled(in: context, planDays: 2)
+
+            // The totals: the warm-up counts for nothing, the Graviton for the sets but not the load, a set
+            // not done for nothing; a session without a set done and the session in progress have none.
+            let finished = try #require(try fetchSession(id: finishedID, in: context))
+            #expect(SessionTotals(recordedIn: finished) == FrozenV8Graph.finishedTotals)
+            let withoutSets = try #require(try fetchSession(id: withoutSetsID, in: context))
+            #expect(SessionTotals(recordedIn: withoutSets) == SessionTotals())
+            let active = try #require(try fetchSession(id: activeID, in: context))
+            #expect(active.isActive)
+            #expect(SessionTotals(recordedIn: active) == SessionTotals())
+            #expect(active.orderedExercises[0].orderedSetLogs.map(\.isCompleted) == [true, false])
+
+            // Finishing the session in progress records its totals, as for any session.
+            let clock = SampleGraph.sessionEnd.addingTimeInterval(90_000)
+            try SessionService(context: context, now: { clock }).finishSession(active)
+            #expect(SessionTotals(recordedIn: active) == SessionTotals(doneSetCount: 1, doneRepCount: 10, exerciseCount: 1, volumeKg: 600))
+            // Finishing it also removed its set not done: the store reopened must keep that too.
+            history = try historySnapshot(context)
+            details = try detailSnapshot(context)
+        }
+        #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v9, "Store not migrated to version 9")
+        // The indexes of version 9 are there too, also on the models whose fingerprint did not change.
+        let indexed = try storeIndexedColumns(at: storeURL)
+        #expect(version9IndexedColumns.isSubset(of: indexed), "Indexed: \(indexed.sorted())")
+
+        // Closed and opened again: nothing was lost and what version 9 added stays.
+        let reopened = try ModelContainerFactory.makePersistent(at: storeURL)
+        let context = reopened.mainContext
+        #expect(try historySnapshot(context) == history)
+        #expect(try detailSnapshot(context) == details)
+        #expect(try bodyDataSnapshot(context) == bodyData)
+        #expect(try externalWorkoutDaySnapshot(context) == markedDays)
+        #expect(try weeklyPlanSnapshot(context) == plan)
+        try expectSessionRecordsFilled(in: context, planDays: 2)
+        let finished = try #require(try fetchSession(id: finishedID, in: context))
+        #expect(SessionTotals(recordedIn: finished) == FrozenV8Graph.finishedTotals)
+        #expect(try fetchSession(id: activeID, in: context)?.volumeKg == 600)
+    }
+
+    @Test("A version 8 store with 3 years of training migrates to version 9 with the totals of every session, in a measured time")
+    func v8StoreWithThreeYearsMigrates() throws {
+        let directory = try makeTemporaryDirectory()
+        defer { removeTemporaryDirectory(directory) }
+        let storeURL = directory.appending(path: "IronFlow.store")
+        // Four sessions a week for 3 years, each with 5 exercises of 5 sets: a warm-up, three working sets
+        // and a failure set.
+        let sessionCount = 3 * 52 * 4
+        let sets: [(Double, Int, SetType)] = [(30, 12, .warmup), (60, 10, .working), (60, 9, .working), (60, 8, .working), (55, 12, .failure)]
+        do {
+            let container = try makeStore(of: SchemaV8.self, at: storeURL)
+            let context = container.mainContext
+            let exercises = (1...5).map { SchemaV8.Exercise(name: "Exercício \($0)", muscleGroup: .chest, isCustom: true) }
+            for exercise in exercises {
+                context.insert(exercise)
+            }
+            for index in 0..<sessionCount {
+                let start = SampleGraph.sessionStart.addingTimeInterval(-Double(index) * 7 * 86_400 / 4)
+                let session = SchemaV8.Session(startedAt: start, workoutNameSnapshot: "Push")
+                context.insert(session)
+                session.endedAt = start.addingTimeInterval(3_600)
+                for (position, exercise) in exercises.enumerated() {
+                    let performed = SchemaV8.SessionExercise(sortIndex: position, exerciseNameSnapshot: exercise.name, muscleGroupSnapshot: .chest)
+                    context.insert(performed)
+                    performed.session = session
+                    performed.exercise = exercise
+                    for (setIndex, values) in sets.enumerated() {
+                        let log = SchemaV8.SetLog(sortIndex: setIndex, weightKg: values.0, reps: values.1, setType: values.2)
+                        context.insert(log)
+                        log.sessionExercise = performed
+                        log.isCompleted = true
+                        log.completedAt = start.addingTimeInterval(300)
+                    }
+                }
+            }
+            try context.save()
+        }
+        #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v8, "Not a version 8 store")
+
+        let clock = ContinuousClock()
+        let start = clock.now
+        let migrated = try ModelContainerFactory.makePersistent(at: storeURL)
+        let elapsed = start.duration(to: clock.now)
+        // Kept in the log of the CI as "Medição|<what>|<milliseconds>": the job "Desempenho com 3 anos" runs
+        // this test in its optimized build and shows the time with its numbers (ci/performance.py).
+        let milliseconds = Double(elapsed.components.seconds) * 1_000 + Double(elapsed.components.attoseconds) / 1e15
+        print("Medição|Migração da versão 8 para a 9 com 3 anos (\(sessionCount) treinos, \(sessionCount * 25) séries)|\(milliseconds)")
+
+        let sessions = try migrated.mainContext.fetch(FetchDescriptor<Session>())
+        #expect(sessions.count == sessionCount)
+        // Per exercise: 4 sets without the warm-up, 39 repetitions and 60 × 27 + 55 × 12 kg.
+        let totals = SessionTotals(doneSetCount: 20, doneRepCount: 195, exerciseCount: 5, volumeKg: 5 * (60 * 27 + 55 * 12))
+        #expect(sessions.allSatisfy { SessionTotals(recordedIn: $0) == totals })
+        #expect(sessions.allSatisfy { !$0.dayKey.isEmpty })
+        #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v9, "Store not migrated to version 9")
+    }
+
+    /// What the migration to version 9 fills in: every session has the day it started on and the time zone
+    /// of the device, every finished session the totals of its sets and a session in progress none, and the
+    /// current week the goal of the weekly plan, `planDays`.
+    private func expectSessionRecordsFilled(in context: ModelContext, planDays: Int) throws {
+        let calendar = TrainingDay.calendar
+        let sessions = try context.fetch(FetchDescriptor<Session>())
+        #expect(sessions.contains { !$0.isActive && $0.doneSetCount > 0 })
+        for session in sessions {
+            #expect(session.dayKey == TrainingDay.key(for: session.startedAt, calendar: calendar))
+            #expect(session.timeZoneIdentifier == calendar.timeZone.identifier)
+            #expect(SessionTotals(recordedIn: session) == (session.isActive ? SessionTotals() : SessionTotals(of: session)))
+        }
+        let goals = try context.fetch(FetchDescriptor<WeekGoal>())
+        #expect(goals.map(\.days) == [planDays])
+        // The week of the migration, a moment ago.
+        let weeks = [Date.now, Date.now.addingTimeInterval(-600)].map { WeekGoals.weekStartKey(of: $0, calendar: calendar) }
+        #expect(goals.allSatisfy { weeks.contains($0.weekStartKey) })
     }
 
     /// The same lines as `allSetTypeKeys`, read with the frozen version 5 classes from a store of

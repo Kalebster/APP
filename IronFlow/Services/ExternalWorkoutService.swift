@@ -13,7 +13,7 @@ struct ExternalWorkoutService {
 
     init(
         context: ModelContext,
-        now: @escaping @MainActor () -> Date = { Date.now },
+        now: @escaping @MainActor () -> Date = { AppClock.now },
         calendar: Calendar = TrainingDay.calendar
     ) {
         self.context = context

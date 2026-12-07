@@ -5,7 +5,7 @@ import XCTest
 /// session left open, "Nenhuma série marcada" and discarding; and the set row with the largest text size.
 /// Runs on an in-memory store with the built-in library; the workout the tests start, and the session
 /// left open, come ready (`-ui-seed`).
-final class SessionUITests: IronFlowUITestCase {
+final class SessionUITests: IronFlowUITestCase, CountsByPeriod {
     @MainActor
     private func checks(in app: XCUIApplication) -> XCUIElementQuery {
         app.buttons.matching(identifier: "session.set.check")
@@ -119,15 +119,16 @@ final class SessionUITests: IronFlowUITestCase {
         openTab("Histórico", in: app)
         let finished = element("history.session", in: app)
         XCTAssertTrue(finished.waitForExistence(timeout: 10), "Finished session not in the history")
-        XCTAssertTrue(finished.label.contains("Push"), "History: \(finished.label)")
-        XCTAssertTrue(finished.label.contains("1 exercício · 2 séries"), "History: \(finished.label)")
+        XCTAssertTrue(finished.label.hasPrefix("Push, "), "History: \(finished.label)")
+        // The volume of the two sets: 200 kg.
+        XCTAssertTrue(finished.label.contains(" · 0,2 t, Barra Fixa (Pegada Aberta)"), "History: \(finished.label)")
         attachScreenshot(named: "27-history", of: app)
 
         // What was typed is in the record: the load and repetitions of the second set.
         finished.tap()
         let secondSet = element("history.detail", in: app).descendants(matching: .any).matching(identifier: "history.detail.set").element(boundBy: 1)
         XCTAssertTrue(secondSet.waitForExistence(timeout: 10), "Session detail not opened")
-        XCTAssertEqual(secondSet.label, "Série 2, Meta: 8–12, Carga: 20 kg, 10 repetições, Concluída")
+        XCTAssertEqual(secondSet.label, "Série 2, Válida: 20 kg × 10")
     }
 
     @MainActor
@@ -243,7 +244,7 @@ final class SessionUITests: IronFlowUITestCase {
         openTab("Histórico", in: app)
         let finished = element("history.session", in: app)
         XCTAssertTrue(finished.waitForExistence(timeout: 10), "Finished session not in the history")
-        XCTAssertTrue(finished.label.contains("1 h · 1 exercício · 1 série"), "History: \(finished.label)")
+        XCTAssertTrue(finished.label.contains(", 1 h · "), "History: \(finished.label)")
     }
 
     @MainActor
