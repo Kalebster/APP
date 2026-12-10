@@ -103,12 +103,14 @@ final class EditorHoldUITests: IronFlowUITestCase {
         XCTAssertTrue(!first.exists || first.frame.minY < top - 20, "The screen did not scroll: \(top) → \(first.frame.minY)")
         XCTAssertEqual(order(in: app), ["Supino Reto (Barra)", "Supino Inclinado (Halter)", "Desenvolvimento (Halter)"])
 
-        // Held and released where it was: the same order, and the cards back.
+        // Held and released where it was: the same order, and the cards back. As in the model, the one held
+        // goes under the finger in the list of "Ordenar exercícios", which starts at the top: the first one
+        // stays in its place there; one further down, under the shorter list, would go to the end.
         scrollToTop(in: app)
-        let second = header("Supino Inclinado (Halter)", in: app)
-        XCTAssertTrue(second.waitForExistence(timeout: 10), "No second exercise")
-        XCTAssertTrue(waitUntilSettled(second), "Screen still moving")
-        second.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).press(forDuration: 1.2)
+        let held = header("Supino Reto (Barra)", in: app)
+        XCTAssertTrue(held.waitForExistence(timeout: 10), "No first exercise")
+        XCTAssertTrue(waitUntilSettled(held), "Screen still moving")
+        held.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).press(forDuration: 1.2)
         XCTAssertTrue(app.buttons["workout.menu"].waitForExistence(timeout: 10), "The cards did not come back")
         XCTAssertEqual(order(in: app), ["Supino Reto (Barra)", "Supino Inclinado (Halter)", "Desenvolvimento (Halter)"])
 
