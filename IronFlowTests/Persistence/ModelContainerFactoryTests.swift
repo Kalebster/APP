@@ -5,7 +5,7 @@ import Testing
 
 @MainActor
 struct ModelContainerFactoryTests {
-    @Test("Store uses schema V9: the seven main models with the set type, the rest between sets and the session's day and totals, the body data with the calculator's choices, the days trained outside the app, the weekly plan and the goal of each week")
+    @Test("Store uses schema V9: the seven main models with the set type, the rest between sets and the session's day and totals, the body data with the calculator's choices, the days trained outside the app, the weekly plan, the goal of each week and the swaps of its days")
     func schemaV9() throws {
         let container = try ModelContainerFactory.makeInMemory()
 
@@ -15,7 +15,7 @@ struct ModelContainerFactoryTests {
             "Session", "SessionExercise", "SetLog",
             "BodyWeightEntry", "UserProfile",
             "ExternalWorkoutDay",
-            "WeeklyPlanDay", "WeekGoal",
+            "WeeklyPlanDay", "WeekGoal", "WeekPlanSwap",
         ])
         let setEntities = container.schema.entities.filter { ["PlannedSet", "SetLog"].contains($0.name) }
         #expect(setEntities.count == 2)
