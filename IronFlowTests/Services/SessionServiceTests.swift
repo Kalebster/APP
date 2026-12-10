@@ -975,7 +975,8 @@ struct SessionServiceTests {
 
         // The last set copied goes at the end.
         let last = try harness.sessions.copySet(logs[1])
-        #expect(performed.orderedSetLogs.map(\.id) == [logs[0].id, copy.id, logs[1].id, last.id])
+        let expected: [UUID] = [logs[0].id, copy.id, logs[1].id, last.id]
+        #expect(performed.orderedSetLogs.map(\.id) == expected)
     }
 
     @Test("A set put back takes its place again, with its id and values, done or not")

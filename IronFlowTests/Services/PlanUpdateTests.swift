@@ -142,10 +142,12 @@ struct PlanUpdateTests {
         #expect(update.changes.map(\.title) == ["Novo no treino: Paralelas"])
         // A set without a load is written as in the history.
         #expect(update.changes.map(\.detail) == ["2 séries · 12 reps, 10 × 10"])
-        #expect(update.changes[0].kind == .newExercise(exerciseID: dips.id, restSeconds: RestDuration.defaultSeconds, sets: [
+        let sets: [PlanUpdate.DoneSet] = [
             PlanUpdate.DoneSet(setType: .working, weightKg: nil, reps: 12),
             PlanUpdate.DoneSet(setType: .working, weightKg: 10, reps: 10),
-        ]))
+        ]
+        let kind = PlanUpdate.Kind.newExercise(exerciseID: dips.id, restSeconds: RestDuration.defaultSeconds, sets: sets)
+        #expect(update.changes[0].kind == kind)
     }
 
     @Test("Added without a set done, removed, or archived, an exercise changes nothing")

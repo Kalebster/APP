@@ -684,7 +684,6 @@ struct WorkoutEditorView: View {
         }
     }
 
-    /// ↑ or ↓: the exercise at `index` one place up (`offset` −1) or down (+1).
     /// Half a second on the top of `item`: the list of "Ordenar exercícios" shows, with it under the finger.
     private func startLift(of item: WorkoutExercise, at fingerY: CGFloat) {
         let items = workout.orderedExercises
@@ -717,6 +716,7 @@ struct WorkoutEditorView: View {
         }
     }
 
+    /// ↑ or ↓: the exercise at `index` one place up (`offset` −1) or down (+1).
     private func moveExercise(at index: Int, by offset: Int) {
         // As in a drag: the exercise goes before the one at the destination, counted before it moves.
         let destination = offset < 0 ? index - 1 : index + 2
