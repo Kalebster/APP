@@ -2,9 +2,9 @@
   "about": [
     "Referências do protótipo (design/prototipo.html) para comparar com os screenshots do CI: o workflow 'Referências do protótipo' (.github/workflows/prototype-references.yml) abre o protótipo no WebKit do macOS, com a SF Pro do sistema, e salva uma imagem por entrada, com o nome do screenshot do CI que ela representa.",
     "Cada imagem tem o tamanho dos screenshots do CI (iPhone 17, 402 × 874 pt em escala 3): o protótipo começa no fim da área segura de cima (62 pt) e a área segura de baixo vale 34 pt. Uma entrada pode ter a sua própria 'screen', só com o que muda, como as do job das larguras do CI: o iPhone 13 mini (375 × 812 pt, área segura de cima de 50 pt) e o iPhone 16 Plus (430 × 932 pt, 59 pt), com a largura no fim do nome.",
-    "Cada entrada abre o protótipo no endereço 'url' e segue os passos, tocando nos mesmos botões que uma pessoa tocaria. Passos: click (seletor CSS e, se houver mais de um, 'index'), reveal (rola até o elemento), focus, type (seletor e texto), select (seletor e valor), scroll (número ou 'bottom'), scrollIn (seletor e número ou 'bottom'), wait (ms) e do (uma sequência de 'sequences'). Depois de cada passo o renderizador espera 'stepWait' ms.",
+    "Cada entrada abre o protótipo no endereço 'url' e segue os passos, tocando nos mesmos botões que uma pessoa tocaria. Passos: click (seletor CSS e, se houver mais de um, 'index'), reveal (rola até o elemento), focus, type (seletor e texto), select (seletor e valor), scroll (número ou 'bottom'), scrollIn (seletor e número ou 'bottom'), swipe (seletor e distância de lado, em pontos: negativa para a esquerda; 'index' como no click), wait (ms) e do (uma sequência de 'sequences'). Depois de cada passo o renderizador espera 'stepWait' ms.",
     "Os dados do protótipo são exemplos e diferem dos dados dos testes: a comparação é de medidas, posições, fontes e cores.",
-    "Sem referência (o protótipo não tem o equivalente): Histórico vazio (4, 147), com o treino de um teste só (27), o detalhe de um treino (37, 156) e o texto grande (157, 158), Ajustes (5-settings), tela de erro (5-persistence-error), texto grande (29, 47, 59, 60, 61, 62, 66, 67, 74, 81, 116) e o teclado (48). Do detalhe do exercício, só os 5 estados (108 a 112) têm referência: a folha Tipos de máquina (113), o gráfico com um treino escolhido (114), o histórico rolado (115) e o detalhe aberto pelo treino (117) não têm."
+    "Sem referência (o protótipo não tem o equivalente): Histórico vazio (4, 147), com o treino de um teste só (27), o detalhe de um treino (37, 156) e o texto grande (157, 158), Ajustes (5-settings), tela de erro (5-persistence-error), texto grande (29, 47, 59, 60, 61, 62, 66, 67, 74, 81, 116, 165, 170, 171, 174 e 176) e o teclado (48). O menu do ⋯ do Início (166) é do iOS. Do Ordenar segurando, o exercício levantado só existe com o dedo na tela (o teste não fotografa no meio do gesto) e o protótipo só arrasta com o ponteiro: o 175 não tem referência. Do detalhe do exercício, só os 5 estados (108 a 112) têm referência: a folha Tipos de máquina (113), o gráfico com um treino escolhido (114), o histórico rolado (115) e o detalhe aberto pelo treino (117) não têm."
   ],
   "screen": { "width": 402, "height": 874, "safeTop": 62, "safeBottom": 34, "scale": 3 },
   "stepWait": 350,
@@ -173,6 +173,7 @@
     { "name": "70-exercises-all", "url": "#exercicios", "steps": [{ "click": "[data-act=\"proto-app\"]" }] },
     { "name": "71-exercises-chest-dumbbells", "url": "#exercicios", "steps": [
       { "click": "[data-act=\"proto-app\"]" },
+      { "click": ".js-groups [data-g=\"R:Tronco\"]" },
       { "click": ".js-groups [data-g=\"Peito\"]" },
       { "click": ".js-eq [data-e=\"Halteres\"]" }
     ] },
@@ -183,6 +184,7 @@
     { "name": "77-exercise-picker", "url": "#editar", "steps": [
       { "click": "[data-act=\"proto-app\"]" },
       { "click": "[data-act=\"pick\"][data-target=\"editor\"]" },
+      { "click": ".js-pk-groups [data-g=\"R:Tronco\"]" },
       { "click": ".js-pk-groups [data-g=\"Peito\"]" },
       { "click": ".pk-item:not(:disabled)", "index": 0 },
       { "click": ".sheet [data-act=\"vk-pick\"]" },
@@ -318,6 +320,7 @@
     ] },
     { "name": "104-exercises-adductors", "url": "#exercicios", "steps": [
       { "click": "[data-act=\"proto-app\"]" },
+      { "click": ".js-groups [data-g=\"R:Pernas\"]" },
       { "reveal": ".js-groups [data-g=\"Adutores\"]" },
       { "click": ".js-groups [data-g=\"Adutores\"]" },
       { "reveal": ".js-groups [data-g=\"Adutores\"]" }
@@ -396,25 +399,28 @@
     { "name": "143-exercises-muscles", "url": "#exercicios", "steps": [{ "click": "[data-act=\"proto-app\"]" }] },
     { "name": "143-exercises-muscles-375", "url": "#exercicios", "screen": { "width": 375, "height": 812, "safeTop": 50 }, "steps": [{ "click": "[data-act=\"proto-app\"]" }] },
     { "name": "143-exercises-muscles-430", "url": "#exercicios", "screen": { "width": 430, "height": 932, "safeTop": 59 }, "steps": [{ "click": "[data-act=\"proto-app\"]" }] },
-    { "name": "144-exercises-muscles-chest", "url": "#exercicios", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": ".js-groups [data-g=\"Peito\"]" }] },
-    { "name": "144-exercises-muscles-chest-375", "url": "#exercicios", "screen": { "width": 375, "height": 812, "safeTop": 50 }, "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": ".js-groups [data-g=\"Peito\"]" }] },
-    { "name": "144-exercises-muscles-chest-430", "url": "#exercicios", "screen": { "width": 430, "height": 932, "safeTop": 59 }, "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": ".js-groups [data-g=\"Peito\"]" }] },
+    { "name": "144-exercises-muscles-chest", "url": "#exercicios", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": ".js-groups [data-g=\"R:Tronco\"]" }, { "click": ".js-groups [data-g=\"Peito\"]" }] },
+    { "name": "144-exercises-muscles-chest-375", "url": "#exercicios", "screen": { "width": 375, "height": 812, "safeTop": 50 }, "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": ".js-groups [data-g=\"R:Tronco\"]" }, { "click": ".js-groups [data-g=\"Peito\"]" }] },
+    { "name": "144-exercises-muscles-chest-430", "url": "#exercicios", "screen": { "width": 430, "height": 932, "safeTop": 59 }, "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": ".js-groups [data-g=\"R:Tronco\"]" }, { "click": ".js-groups [data-g=\"Peito\"]" }] },
     { "name": "145-picker-muscles", "url": "#lista-base", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": "[data-act=\"ex-build\"]" }] },
     { "name": "145-picker-muscles-375", "url": "#lista-base", "screen": { "width": 375, "height": 812, "safeTop": 50 }, "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": "[data-act=\"ex-build\"]" }] },
     { "name": "145-picker-muscles-430", "url": "#lista-base", "screen": { "width": 430, "height": 932, "safeTop": 59 }, "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": "[data-act=\"ex-build\"]" }] },
     { "name": "146-picker-muscles-chest", "url": "#lista-base", "steps": [
       { "click": "[data-act=\"proto-app\"]" },
       { "click": "[data-act=\"ex-build\"]" },
+      { "click": ".js-pk-groups [data-g=\"R:Tronco\"]" },
       { "click": ".js-pk-groups [data-g=\"Peito\"]" }
     ] },
     { "name": "146-picker-muscles-chest-375", "url": "#lista-base", "screen": { "width": 375, "height": 812, "safeTop": 50 }, "steps": [
       { "click": "[data-act=\"proto-app\"]" },
       { "click": "[data-act=\"ex-build\"]" },
+      { "click": ".js-pk-groups [data-g=\"R:Tronco\"]" },
       { "click": ".js-pk-groups [data-g=\"Peito\"]" }
     ] },
     { "name": "146-picker-muscles-chest-430", "url": "#lista-base", "screen": { "width": 430, "height": 932, "safeTop": 59 }, "steps": [
       { "click": "[data-act=\"proto-app\"]" },
       { "click": "[data-act=\"ex-build\"]" },
+      { "click": ".js-pk-groups [data-g=\"R:Tronco\"]" },
       { "click": ".js-pk-groups [data-g=\"Peito\"]" }
     ] },
     { "name": "148-history-30", "url": "", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": ".tabs [data-to=\"hist\"]" }] },
@@ -424,6 +430,48 @@
     { "name": "152-history-months", "url": "", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": ".tabs [data-to=\"hist\"]" }, { "scroll": "bottom" }] },
     { "name": "153-history-months-closed", "url": "", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": ".tabs [data-to=\"hist\"]" }, { "click": "[data-act=\"hist-month\"][data-k=\"2026-9\"]" }, { "scroll": "bottom" }] },
     { "name": "154-history-calendar", "url": "", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": ".tabs [data-to=\"hist\"]" }, { "click": "[data-act=\"hist-cal\"]" }] },
-    { "name": "155-history-customize", "url": "", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": ".tabs [data-to=\"hist\"]" }, { "click": "[data-act=\"hist-cz\"]" }] }
+    { "name": "155-history-customize", "url": "", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": ".tabs [data-to=\"hist\"]" }, { "click": "[data-act=\"hist-cz\"]" }] },
+    { "name": "159-exercises-region-legs", "url": "#exercicios", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": ".js-groups [data-g=\"R:Pernas\"]" }] },
+    { "name": "159-exercises-region-legs-375", "url": "#exercicios", "screen": { "width": 375, "height": 812, "safeTop": 50 }, "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": ".js-groups [data-g=\"R:Pernas\"]" }] },
+    { "name": "159-exercises-region-legs-430", "url": "#exercicios", "screen": { "width": 430, "height": 932, "safeTop": 59 }, "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": ".js-groups [data-g=\"R:Pernas\"]" }] },
+    { "name": "160-picker-region-legs", "url": "#lista-base", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": "[data-act=\"ex-build\"]" }, { "click": ".js-pk-groups [data-g=\"R:Pernas\"]" }] },
+    { "name": "160-picker-region-legs-375", "url": "#lista-base", "screen": { "width": 375, "height": 812, "safeTop": 50 }, "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": "[data-act=\"ex-build\"]" }, { "click": ".js-pk-groups [data-g=\"R:Pernas\"]" }] },
+    { "name": "160-picker-region-legs-430", "url": "#lista-base", "screen": { "width": 430, "height": 932, "safeTop": 59 }, "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": "[data-act=\"ex-build\"]" }, { "click": ".js-pk-groups [data-g=\"R:Pernas\"]" }] },
+    { "name": "161-session-swipe-delete", "url": "#treino", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "do": "primeira-serie-sem-aviso" }, { "swipe": ["#s-session .js-s-list .b-row", -110], "index": 1 }] },
+    { "name": "162-session-swipe-copy", "url": "#treino", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "do": "primeira-serie-sem-aviso" }, { "swipe": ["#s-session .js-s-list .b-row", 110], "index": 1 }] },
+    { "name": "163-session-set-deleted-undo", "url": "#treino", "steps": [
+      { "click": "[data-act=\"proto-app\"]" },
+      { "do": "primeira-serie-sem-aviso" },
+      { "swipe": ["#s-session .js-s-list .b-row", 110], "index": 1, "wait": 200 },
+      { "click": ".sw-btn" },
+      { "swipe": ["#s-session .js-s-list .b-row", -110], "index": 2, "wait": 200 },
+      { "click": ".sw-btn" }
+    ] },
+    { "name": "164-session-type-sheet-copy", "url": "#treino", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "do": "primeira-serie-sem-aviso" }, { "click": "[data-act=\"type\"][data-scope=\"s\"][data-ex=\"0\"][data-set=\"1\"]" }] },
+    { "name": "167-home-move-sheet", "url": "", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": "[data-act=\"hero-menu\"]" }, { "click": ".ios-wrap [data-act=\"move-open\"]" }] },
+    { "name": "168-home-moved", "url": "", "steps": [{ "click": "[data-act=\"proto-app\"]" }, { "click": "[data-act=\"hero-menu\"]" }, { "click": ".ios-wrap [data-act=\"move-open\"]" }, { "click": ".sheet [data-act=\"move-to\"][data-d=\"5\"]" }] },
+    { "name": "169-plan-move", "url": "", "steps": [
+      { "click": "[data-act=\"proto-app\"]" },
+      { "click": "[data-act=\"hero-menu\"]" },
+      { "click": ".ios-wrap [data-act=\"move-open\"]" },
+      { "click": ".sheet [data-act=\"move-to\"][data-d=\"5\"]" },
+      { "click": ".tabs [data-to=\"treinos\"]" },
+      { "click": "#s-treinos [data-act=\"plan-open\"]" }
+    ] },
+    { "name": "172-plan-update", "url": "", "steps": [
+      { "click": "[data-act=\"proto-app\"]" },
+      { "click": ".js-hero-start" },
+      { "type": ["#kg-0-0", "20"] },
+      { "do": "concluir-e-salvar" },
+      { "wait": 800 }
+    ] },
+    { "name": "173-plan-update-none", "url": "", "steps": [
+      { "click": "[data-act=\"proto-app\"]" },
+      { "click": ".js-hero-start" },
+      { "type": ["#kg-0-0", "20"] },
+      { "do": "concluir-e-salvar" },
+      { "wait": 800 },
+      { "click": ".sheet [data-act=\"m4-toggle\"][data-i=\"0\"]" }
+    ] }
   ]
 }
