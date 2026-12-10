@@ -38,22 +38,11 @@ Uma linha por etapa (nome e PR); o detalhe de cada uma está em `ROTEIRO-conclui
 - Lista base de exercícios (PR #42).
 - Ajustar o treino na hora, parte 1 — Substituir exercício e músculos à mostra (PR #43).
 - S5 — Histórico completo, parte 1 (PR #44).
+- Ajustar o treino na hora — parte 2: mover o treino de hoje para outro dia, atualizar o treino planejado ao concluir, deslizar a série, ordenar segurando, regiões dos músculos e "+N" dos grupos (PR #45).
 
 ## Próximas etapas
 
 Ordem aprovada pelo dono até o lançamento, nesta sequência. Cada etapa tem protótipo aprovado antes de qualquer tela nova e começa com /clear na mesma conversa do Code. Sem recursos sociais.
-
-### Ajustar o treino na hora — parte 2
-- Protótipo aprovado antes de cada item.
-- M18 — Mover o treino de um dia para outro, sem mudar a programação semanal.
-- M4 — Ao concluir, salvar no treino planejado a carga nova, a série a mais ou a troca de exercício (conferir antes o que o app já faz).
-- Deslizar a série para apagar (com Desfazer) ou para copiar, e o "+N" dos grupos em "Escolher treino" e na Programação semanal (os dois acabamentos da lista).
-- Ordenar segurando (ideia do dono, já aprovada no protótipo):
-  - no editor do treino, segurar meio segundo o topo de um exercício (ícone e nome) encolhe os exercícios na lista do "Ordenar exercícios", com ele levantado debaixo do dedo;
-  - arrastar leva o exercício para qualquer posição; ao soltar, os exercícios voltam a abrir, com o que mudou de lugar à vista;
-  - mexer o dedo antes do meio segundo rola a tela; os campos, o número da série e o ⋯ continuam iguais;
-  - o "Ordenar exercícios" com as setas continua (é o caminho do VoiceOver);
-  - vibração leve ao levantar e ao soltar.
 
 ### S5 — Histórico completo, parte 2
 - Protótipo aprovado antes.
@@ -98,9 +87,9 @@ Ordem aprovada pelo dono até o lançamento, nesta sequência. Cada etapa tem pr
 
 ### S7 — Ajustes
 - Skills e plugins (o dono instala antes da etapa): usernotifications.
-- Desenho no protótipo 'Iron Flow — visual novo': Conta e assinatura; Perfil (peso, altura e meta de calorias pela calculadora); Treino (meta por semana, primeiro dia da semana, descanso padrão, aviso do fim do descanso, som ou só vibrar, vibrar, tela acesa, aquecimento nas estatísticas e lembrete de treino); Unidades e idioma (kg ou lb; o idioma segue o do iPhone); Apple Saúde; Seus dados; Fale com a gente; Sobre e ajuda; Zona de perigo (apagar tudo, com confirmação dupla).
+- Desenho no protótipo 'Iron Flow — visual novo': Conta e assinatura; Perfil (peso, altura e meta de calorias pela calculadora); Treino (meta por semana, primeiro dia da semana, descanso padrão, aviso do fim do descanso, som ou só vibrar, vibrar, tela acesa, aquecimento nas estatísticas e lembrete de treino); Apple Saúde; Seus dados; Fale com a gente; Sobre e ajuda; Zona de perigo (apagar tudo, com confirmação dupla).
 - Apple Saúde: gravar o treino como treino de força e ler o peso. (A antiga M10 era a mesma coisa e saiu.)
-- Unidades e idioma: um lugar só para o idioma (hoje `pt_BR` fixo em 6 arquivos) e para a unidade de carga (hoje "kg" fixo nos textos).
+- Sem "Unidades e idioma": o app lança só com kg (decisão do dono de 07/12), e a linha do idioma volta quando o app tiver um segundo idioma. O `pt_BR` fixo (hoje em 8 arquivos) passa a ficar num lugar só do código.
 - Aparência: a pessoa escolhe a cor de destaque (rosa, vermelho, amarelo, verde e outras); tudo o que hoje é azul segue a cor escolhida, inclusive o boneco dos músculos. Protótipo antes, cuidando do contraste de cada cor em cada uso e da confusão com o amarelo do aquecimento e do recorde e com o vermelho da falha (decisão do dono, 23/11).
 - Fale com a gente: enviar feedback e "Seja um influenciador", pelo app de e-mail do iPhone, para um e-mail só do app que o dono vai criar antes desta etapa (nunca um e-mail pessoal). O mesmo e-mail serve para o suporte da App Store e a política de privacidade.
 
@@ -210,6 +199,7 @@ Ideia 3 do dono; desenho no protótipo, aba Treinos › Cardio.
 - M11 — Importar a ficha de treino por foto.
 - M12 — Apple Watch.
 - M13 — Strava.
+- Libras (lb): depois do lançamento, se alguém pedir. O app lança só com kg (decisão do dono de 07/12).
 - Projeto Android, com a mesma conta e a mesma sincronização (e a assinatura valendo nos dois).
 
 Fora do plano: desafios entre amigos e feed social. Ideias avaliadas e não escolhidas: exercício reserva, repetições por lado, mapa de recuperação, fotos de progresso, rodízio A/B/C e instruções de execução dos exercícios.
@@ -218,11 +208,7 @@ Fora do plano: desafios entre amigos e feed social. Ideias avaliadas e não esco
 
 Detalhes pequenos achados no caminho ficam aqui e não viram etapa sozinhos: cada um entra junto da próxima etapa que mexe naquela tela, com a aprovação do dono, como o resto do escopo.
 
-- Tela do treino: deslizar uma série para apagar (com Desfazer) ou para copiar.
-- Testes dos músculos à mostra (screenshots 143 a 146): os dados dos testes não têm exercício próprio, então o chip "Meus" não aparece e os cartões abaixo dos chips ficam uma linha acima do protótipo. Pôr um exercício próprio ("Meus") nos dados desses testes, na próxima etapa que mexer nessas telas (resposta B do dono na parte 1 do "Ajustar o treino na hora").
-- "Escolher treino" e Programação semanal: um treino com muitos grupos fica cortado com "…". Mostrar no máximo alguns grupos e "+N"; os detalhes se decidem quando a tela for mexida.
-- Início: o ponto do dia programado fica branco dentro das abas, e na referência 42 ele é azul. O `Color.accentColor` segue o tint, que nas abas é o branco da aba escolhida; o ponto passa a usar o `Theme.Colors.accent`. Conferir também o arco do anel da semana, que deve ter o mesmo problema (achado na etapa Detalhe do exercício).
-- Botão principal desligado nas telas de antes da S4-C: o `SheetButton` primário das folhas de antes (por exemplo, "Salvar" do editor das métricas com o campo vazio) fica com opacidade 0,4 e o estilo `.plain`, que escurece o texto de novo e o deixa quase invisível (o "Adicionar" do seletor e as folhas novas já passaram ao `PrototypeButtonStyle` na lista base; nas folhas de antes, basta `usesPrototypeStyle: true` no `SheetButton`). No protótipo, o botão branco inteiro fica a 35 % (`button:disabled { opacity: .35 }`), com o texto preto legível; o `PrototypeButtonStyle`, usado no formulário do exercício próprio e no "Restaurar" desde a S4-C, faz isso (achado do dono na S4-C).
+- Botão principal desligado nas telas de antes da S4-C: o `SheetButton` primário das folhas de antes (por exemplo, "Salvar" do editor das métricas com o campo vazio) fica com opacidade 0,4 e o estilo `.plain`, que escurece o texto de novo e o deixa quase invisível (o "Adicionar" do seletor e as folhas novas já passaram ao `PrototypeButtonStyle` na lista base, e "Escolher treino" e a folha do dia da Programação na parte 2 do "Ajustar o treino na hora"; nas folhas de antes, basta `usesPrototypeStyle: true` no `SheetButton`). No protótipo, o botão branco inteiro fica a 35 % (`button:disabled { opacity: .35 }`), com o texto preto legível; o `PrototypeButtonStyle`, usado no formulário do exercício próprio e no "Restaurar" desde a S4-C, faz isso (achado do dono na S4-C).
 - Medidas acima de 1 pt contra o protótipo, achadas na etapa Visual novo (screenshots do CI contra as referências do workflow "Referências do protótipo"). Parte delas vem de dados de exemplo diferentes entre o protótipo e os testes: na hora de corrigir, comparar com os mesmos dados.
   - Início (screenshots 1, 22, 30, 38, 42, 50, 52, 53, 55 e 93): os cartões do resumo rápido estão 1,7 pt mais baixos que no protótipo (98,3 × 100). Nos estados "Descanso hoje", "Em andamento" e "Nada programado" (31, 32, 51, 54 e 83), o cartão da semana e o que vem abaixo ficam de 2,3 a 3,7 pt mais acima, porque o link "Programar semana" ocupa menos altura que no protótipo.
   - Treinos (2, 11, 26, 56, 57 e 58): cada cartão da grade de treinos está 2,7 pt mais alto (143,7 × 141), e a segunda linha da grade desce de 3 a 4,3 pt; o cartão "Nenhum treino ainda" e a linha da Programação semanal ficam 1,3 pt abaixo.
