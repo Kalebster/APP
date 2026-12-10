@@ -243,7 +243,8 @@ Detalhes pequenos achados no caminho ficam aqui e não viram etapa sozinhos: cad
   - `BMRCalculatorUITests.testChoicesUpToUsingTheGoal` não viu a escolha feita (toque perdido; run 48466234094);
   - `CustomExerciseUITests.testCreateFromTheTabOnAMachine` falhou ao abrir o app, com "Failed to terminate com.ironflow.app", logo depois de um teste da calculadora (run 48576014055);
   - `CustomExerciseUITests.testDeleteWithoutHistoryGoesBack`: a busca já tinha "pendulo", mas cada consulta da tela levava até 29 s e a espera de 15 s acabou antes (run 48627885624);
-  - `MusclesUITests.testPickerShowsEveryMuscle`, em 375 pt: o toque em "Montar treino" não abriu o seletor, sem nenhuma animação depois dele, como o primeiro toque perdido na aba Exercícios do item acima (mesmo run).
+  - `MusclesUITests.testPickerShowsEveryMuscle`, em 375 pt: o toque em "Montar treino" não abriu o seletor, sem nenhuma animação depois dele, como o primeiro toque perdido na aba Exercícios do item acima (mesmo run);
+  - `HomeUITests.testEditSummaryValues` (o mesmo do item do PR #27): o toque em "Meta de calorias", meio segundo depois de a folha da altura fechar, não abriu o editor (run 48653480181).
 
   Todos parecem ser do simulador sob carga; se voltarem, investigar.
 - Aquecimento do simulador no CI: custa de 25 a 87 s por parte e não mostrou ganho claro em 2 runs. Comparar o tempo do primeiro teste de cada parte nos próximos runs e decidir na próxima etapa que mexer no CI.
