@@ -181,7 +181,8 @@ struct WeeklyPlanView: View {
                     .scaledFont(15, weight: .heavy)
                     .foregroundStyle(Theme.Colors.brightText)
                 Text("É o anel da semana no Início. Cada dia com treino conta 1.")
-                    .scaledFont(11, lineHeight: 1.35)
+                    // The lines in whole points, as the model's WebKit lays them out.
+                    .scaledFont(11, lineHeight: 1.35, webKitLine: true)
                     .foregroundStyle(Theme.Colors.highlightSecondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }

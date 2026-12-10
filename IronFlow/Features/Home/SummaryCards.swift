@@ -132,6 +132,9 @@ struct SummaryCards: View {
 private struct SummaryCard: View {
     let metric: SummaryMetric
     let value: IndicatorValue?
+    /// In the model the label sits on a line of the card's 13-point text (the button's), 2 points lower
+    /// than on a line of its own: the card is 100 points tall, as there.
+    @ScaledMetric(relativeTo: .caption2) private var labelLead: CGFloat = 2
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -164,6 +167,7 @@ private struct SummaryCard: View {
                     .scaledFont(11)
                     .foregroundStyle(Theme.Colors.secondaryText)
                     .lineLimit(2)
+                    .padding(.top, labelLead)
             }
         }
         .frame(maxHeight: .infinity, alignment: .topLeading)

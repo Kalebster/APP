@@ -153,13 +153,13 @@ struct WeekCard: View {
                     Text("Programar semana")
                         .scaledFont(14, weight: .semibold)
                         .foregroundStyle(Theme.Colors.lightAccent)
-                        .frame(minHeight: 44)
+                        .padding(.vertical, 14)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                // The touch area stays 44 points tall while the link takes less room, 5 points below
-                // the text above it.
-                .padding(.vertical, -8)
+                // The link takes the room of its line only, as in the model, 5 points below the text
+                // above it; 14 more points above and below respond to touches, for at least 44.
+                .padding(.vertical, -14)
                 .padding(.top, 5)
                 .accessibilityIdentifier("home.week.plan")
             } else {

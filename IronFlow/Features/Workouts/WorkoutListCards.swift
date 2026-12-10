@@ -41,8 +41,9 @@ struct WorkoutGridCard: View {
                                 padding: EdgeInsets(top: 3, leading: 7, bottom: 3, trailing: 7)
                             )
                         }
+                        // The lines in whole points, as the model's WebKit lays them out.
                         Text(workout.name)
-                            .scaledFont(15, weight: .heavy)
+                            .scaledFont(15, weight: .heavy, webKitLine: true)
                             .foregroundStyle(Theme.Colors.brightText)
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
@@ -54,10 +55,10 @@ struct WorkoutGridCard: View {
                     // One line under the other, 1,35 times the size each, as the model's two lines.
                     VStack(alignment: .leading, spacing: 0) {
                         Text(summary)
-                            .scaledFont(11, lineHeight: 1.35)
+                            .scaledFont(11, lineHeight: 1.35, webKitLine: true)
                         if !shownGroups.isEmpty {
                             Text(verbatim: shownGroups)
-                                .scaledFont(11, lineHeight: 1.35)
+                                .scaledFont(11, lineHeight: 1.35, webKitLine: true)
                         }
                     }
                     .foregroundStyle(isToday ? Theme.Colors.highlightSecondaryText : Theme.Colors.secondaryText)
@@ -248,6 +249,8 @@ struct EmptyWorkoutsCard: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            // The touch area takes no room: the card keeps the model's 34-point button.
+            .padding(.vertical, -5)
             .accessibilityIdentifier("workouts.empty.create")
         }
         .multilineTextAlignment(.center)
