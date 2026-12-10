@@ -187,8 +187,9 @@ final class MoveWorkoutUITests: IronFlowUITestCase, CountsByPeriod {
         let goal = element("plan.goal", in: app)
         let monday = element("plan.day.1", in: app)
         recordMeasurement("Mover: aviso", "texto \(notice.frame), Desfazer \(undo.frame), meta \(goal.frame), segunda \(monday.frame)")
-        // The text starts 15 points in (the border and 14), and the button is 93 by 44 with its touch area.
-        XCTAssertEqual(notice.frame.minX, 39, accuracy: 1)
+        // The text starts 15 points into the card (the border and 14), which starts at the screen's 16; the
+        // button is 44 high with its touch area.
+        XCTAssertEqual(notice.frame.minX, 16 + 15, accuracy: 1)
         XCTAssertEqual(undo.frame.minX - notice.frame.maxX, 12 - 4, accuracy: 1)
         XCTAssertEqual(undo.frame.height, 44, accuracy: 1)
         XCTAssertEqual(notice.frame.minY - goal.frame.maxY, 14 + 13, accuracy: 1)
