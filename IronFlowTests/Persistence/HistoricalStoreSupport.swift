@@ -21,8 +21,8 @@ import Testing
 /// `UserProfile`, which gets a new hash, and keeps the version 5 hashes of every other entity; version
 /// 7 adds the rest between sets to `WorkoutExercise` and `SessionExercise`, which get new hashes, and
 /// keeps the version 6 hashes of every other entity; version 8 adds the equipment and muscles to
-/// `Exercise`; version 9 adds the day, time zone and totals to `Session`, whether it was assisted to
-/// `SessionExercise`, and the `WeekGoal` entity.
+/// `Exercise`; version 9 adds the day, time zone and totals to `Session`, whether it was assisted and the
+/// exercise of the plan it came from to `SessionExercise`, and the `WeekGoal` and `WeekPlanSwap` entities.
 enum FrozenSchemaFingerprints {
     static let v1: [String: String] = [
         "Exercise": "1BkqgcXluhyBYJH33K97S2SIFYStucTz7S5w5iun+Jo=",
@@ -119,8 +119,10 @@ enum FrozenSchemaFingerprints {
     /// keeps its version 7 fingerprint.
     static let v8: [String: String] = v7.merging(["Exercise": "Ufpr2vzbSPJlXeKwUyFMOieD5lO7p7Uuy8snx05FU8E="]) { _, new in new }
 
-    /// Version 9 adds the day, the time zone and the totals to `Session`, whether it was assisted to
-    /// `SessionExercise`, and the goal of each week (`WeekGoal`). The indexes it adds are not part of the
+    /// Version 9 adds the day, the time zone and the totals to `Session`, whether it was assisted and the
+    /// exercise of the plan it came from to `SessionExercise`, the goal of each week (`WeekGoal`) and the
+    /// swaps of the days of a week (`WeekPlanSwap`). The plan link and the swaps were added before version 9
+    /// was released, so its fingerprint was recorded again then. The indexes it adds are not part of the
     /// hashes, so every other entity keeps its version 8 fingerprint.
     static let v9: [String: String] = v8.merging([
         "Session": "4So/50o8HM6/FZZRSWI0EvFoDf16KJ8deqwKqrsuZiE=",
@@ -165,9 +167,10 @@ func storeIndexedColumns(at url: URL) throws -> Set<String> {
     return columns
 }
 
-/// The indexes version 9 adds, so the Histórico, the week and the weights look up by day or date.
+/// The indexes version 9 adds, so the Histórico, the week, the weights and the swaps look up by day, date or week.
 let version9IndexedColumns: Set<String> = [
     "ZSESSION.ZDAYKEY", "ZSESSION.ZSTARTEDAT", "ZWEEKGOAL.ZWEEKSTARTKEY", "ZBODYWEIGHTENTRY.ZMEASUREDAT", "ZEXTERNALWORKOUTDAY.ZDAY",
+    "ZWEEKPLANSWAP.ZWEEKSTARTKEY",
 ]
 
 /// A fingerprint as a sorted Swift dictionary literal, so a failure shows the values to compare.

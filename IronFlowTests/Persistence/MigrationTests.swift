@@ -515,6 +515,11 @@ struct MigrationTests {
             #expect(active.isActive)
             #expect(active.orderedExercises.map { $0.exercise?.id } == [customID])
             #expect(active.orderedExercises[0].orderedSetLogs.map(\.isCompleted) == [true, false])
+            // The exercise of the session in progress is linked to the one of its workout, so finishing it can
+            // offer to update the plan; the finished sessions are history and get no link. No week has a swap.
+            #expect(active.orderedExercises.map(\.plannedExerciseID) == [benchItemID])
+            #expect(finished.exercises.allSatisfy { $0.plannedExerciseID == nil })
+            #expect(try context.fetchCount(FetchDescriptor<WeekPlanSwap>()) == 0)
             let finished = try #require(try fetchSession(id: finishedID, in: context))
             #expect(finished.orderedExercises.map(\.exerciseNameSnapshot) == ["Supino Reto (Barra)", "Puxada Articulada"])
             let workout = try #require(try context.fetch(FetchDescriptor<Workout>()).first)
@@ -546,7 +551,7 @@ struct MigrationTests {
         #expect(try exerciseChoicesSnapshot(context).filter { $0.contains("equipment=machine") }.count == 1)
     }
 
-    @Test("A version 8 store, with sets of every type, a Graviton, plans and sessions, migrates to version 9, keeps every value, and every session gets its day, time zone and totals")
+    @Test("A version 8 store, with sets of every type, a Graviton, plans and sessions, migrates to version 9, keeps every value, every session gets its day, time zone and totals, and the session in progress its plan")
     func v8StoreMigrates() throws {
         let directory = try makeTemporaryDirectory()
         defer { removeTemporaryDirectory(directory) }
@@ -560,6 +565,7 @@ struct MigrationTests {
         var finishedID = UUID()
         var withoutSetsID = UUID()
         var activeID = UUID()
+        var benchItemID = UUID()
 
         do {
             // Written by the frozen main models of version 8, as version 8 did.
@@ -580,6 +586,7 @@ struct MigrationTests {
             finishedID = graph.finished.id
             withoutSetsID = graph.withoutSets.id
             activeID = graph.active.id
+            benchItemID = try #require(graph.workout.exercises.first { $0.sortIndex == 0 }).id
             history = try frozenV8HistorySnapshot(context)
             details = try frozenV8DetailSnapshot(context)
             bodyData = try frozenBodyDataSnapshot(context)
@@ -611,6 +618,11 @@ struct MigrationTests {
             #expect(active.isActive)
             #expect(SessionTotals(recordedIn: active) == SessionTotals())
             #expect(active.orderedExercises[0].orderedSetLogs.map(\.isCompleted) == [true, false])
+            // The exercise of the session in progress is linked to the one of its workout, so finishing it can
+            // offer to update the plan; the finished sessions are history and get no link. No week has a swap.
+            #expect(active.orderedExercises.map(\.plannedExerciseID) == [benchItemID])
+            #expect(finished.exercises.allSatisfy { $0.plannedExerciseID == nil })
+            #expect(try context.fetchCount(FetchDescriptor<WeekPlanSwap>()) == 0)
 
             // Finishing the session in progress records its totals, as for any session.
             let clock = SampleGraph.sessionEnd.addingTimeInterval(90_000)
@@ -637,6 +649,7 @@ struct MigrationTests {
         let finished = try #require(try fetchSession(id: finishedID, in: context))
         #expect(SessionTotals(recordedIn: finished) == FrozenV8Graph.finishedTotals)
         #expect(try fetchSession(id: activeID, in: context)?.volumeKg == 600)
+        #expect(try fetchSession(id: activeID, in: context)?.orderedExercises.map(\.plannedExerciseID) == [benchItemID])
     }
 
     @Test("A version 8 store with 3 years of training migrates to version 9 with the totals of every session, in a measured time")

@@ -82,7 +82,8 @@ struct SessionService {
     }
 
     /// Starts a session from a workout, copying names, muscle groups, order, targets, set types and the
-    /// rest of each exercise.
+    /// rest of each exercise, and linking each exercise to the one of the workout it came from
+    /// (`SessionExercise.plannedExerciseID`).
     /// Later changes to the workout do not affect the session.
     ///
     /// The sets start empty: the planned load is kept as the set's target and offered in its empty
@@ -93,12 +94,12 @@ struct SessionService {
 
         let items = workout.orderedExercises
         guard !items.isEmpty else { throw WorkoutError.workoutHasNoExercises }
-        var plan: [(exercise: Exercise, sets: [PlannedSet], restSeconds: Int)] = []
+        var plan: [(item: UUID, exercise: Exercise, sets: [PlannedSet], restSeconds: Int)] = []
         for item in items {
             guard let exercise = item.exercise else { throw WorkoutError.exerciseMissing }
             let sets = item.orderedPlannedSets
             guard !sets.isEmpty else { throw WorkoutError.plannedSetsMissing }
-            plan.append((exercise, sets, item.restSeconds))
+            plan.append((item.id, exercise, sets, item.restSeconds))
         }
 
         let timestamp = now()
@@ -120,6 +121,7 @@ struct SessionService {
             performed.session = session
             performed.exercise = entry.exercise
             performed.restSeconds = entry.restSeconds
+            performed.plannedExerciseID = entry.item
 
             for (setIndex, planned) in entry.sets.enumerated() {
                 makeSetLog(sortIndex: setIndex, planned: PlannedSetValues(planned), setType: planned.setType, at: timestamp)
@@ -277,6 +279,8 @@ struct SessionService {
         added.session = session
         added.exercise = exercise
         added.restSeconds = performed.restSeconds
+        // It takes the place of the planned exercise in the sets left, so finishing compares it with that one.
+        added.plannedExerciseID = performed.plannedExerciseID
         if left.isEmpty {
             makeSetLog(sortIndex: 0, copying: nil, at: timestamp).sessionExercise = added
         } else {

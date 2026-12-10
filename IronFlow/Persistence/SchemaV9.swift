@@ -7,15 +7,19 @@ import SwiftData
 /// (`doneSetCount`, `doneRepCount`, `exerciseCount`, `volumeKg`), so the Histórico never opens every set;
 /// adds to `SessionExercise` whether it was assisted when its session was finished (`wasAssisted`), so the
 /// detail of a session keeps it; adds the goal of each week (`WeekGoal`), so the "Sequência" counts every
-/// past week with the goal it had; and indexes the sessions by day and by start, the body weights by date
-/// and the days marked as trained outside the app by day. The seven main models are redeclared here (see
+/// past week with the goal it had; adds to `SessionExercise` the exercise of the plan it came from
+/// (`plannedExerciseID`), so finishing can offer to update the plan, and the swaps of the days of a week
+/// (`WeekPlanSwap`, "Mover para outro dia"); and indexes the sessions by day and by start, the body weights
+/// by date, the days marked as trained outside the app by day and the swaps by week. The plan link and the
+/// swaps were added before the version was released (no store of it was ever distributed). The seven main models are redeclared here (see
 /// `Models/`), not only `Session`: their relationships point to each other's classes. `BodyWeightEntry` and
 /// `ExternalWorkoutDay` are redeclared for their indexes. The profile and the weekly plan are unchanged and
 /// reused as they are.
 ///
 /// The migration from V8 (`SessionRecordsMigration`) adds the new attributes and fills them: every session
 /// gets the day and the time zone of the device at the migration, every finished session its totals and
-/// whether each of its exercises is assisted, and the current week the goal of the weekly plan of that day.
+/// whether each of its exercises is assisted, every exercise of a session in progress the exercise of its
+/// plan it came from, and the current week the goal of the weekly plan of that day.
 /// No record is removed or changed otherwise.
 /// Frozen once released: every model is named explicitly, never through the app's aliases.
 enum SchemaV9: VersionedSchema {
@@ -37,6 +41,7 @@ enum SchemaV9: VersionedSchema {
             SchemaV9.ExternalWorkoutDay.self,
             SchemaV4.WeeklyPlanDay.self,
             SchemaV9.WeekGoal.self,
+            SchemaV9.WeekPlanSwap.self,
         ]
     }
 }

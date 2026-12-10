@@ -182,6 +182,7 @@ func storeCounts(in context: ModelContext) throws -> [String: Int] {
         "ExternalWorkoutDay": try count(ExternalWorkoutDay.self, in: context),
         "UserProfile": try count(UserProfile.self, in: context),
         "BodyWeightEntry": try count(BodyWeightEntry.self, in: context),
+        "WeekPlanSwap": try count(WeekPlanSwap.self, in: context),
     ]
 }
 

@@ -205,6 +205,29 @@ struct ReplaceExerciseTests {
         #expect(session.orderedExercises[0].exerciseNameSnapshot == "Supino na Máquina Nova")
     }
 
+    @Test("Each exercise of a session started from a workout is linked to the planned one; the one that replaces it takes the link; an added one and a free session have none")
+    func sessionLinksToThePlan() throws {
+        let items = workout.orderedExercises
+        let session = try harness.sessions.startSession(from: workout)
+        #expect(session.orderedExercises.map(\.plannedExerciseID) == items.map(\.id))
+
+        // In place, without a set done: the same performed exercise, with its link.
+        try harness.sessions.replaceExercise(session.orderedExercises[1], with: dumbbellBench)
+        // With a set done: the new one, right after, takes the link of the old one.
+        try harness.sessions.completeSet(session.orderedExercises[0].orderedSetLogs[0], weightKg: 40, reps: 12)
+        let replacement = try harness.sessions.replaceExercise(session.orderedExercises[0], with: curlReplacement())
+        let added = try harness.sessions.addExercises([try harness.exercises.createCustomExercise(name: "Crucifixo Novo", muscleGroup: .chest)], to: session)
+
+        #expect(replacement.performed.plannedExerciseID == items[0].id)
+        #expect(session.orderedExercises.map(\.plannedExerciseID) == [items[0].id, items[0].id, items[1].id, items[2].id, nil])
+        #expect(added.map(\.plannedExerciseID) == [nil])
+
+        try harness.sessions.discardSession(session)
+        let free = try harness.sessions.startFreeSession()
+        let freeAdded = try harness.sessions.addExercises([bench], to: free)
+        #expect(freeAdded.map(\.plannedExerciseID) == [nil])
+    }
+
     // MARK: - Session with sets done
 
     @Test("With sets done, they stay with the old exercise and the new one comes right after it with the sets left, without loads, and the rest")
