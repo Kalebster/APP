@@ -254,19 +254,20 @@ final class SessionScreenUITests: IronFlowUITestCase {
         startWorkout(named: "Pull", in: app)
         XCTAssertTrue(waitForCount(checks(in: app), 6), "The session should have 6 sets")
 
-        // A set not done goes with the second tap, on the button the swipe shows.
-        let firstRow = app.descendants(matching: .any).matching(identifier: "session.set").element(boundBy: 0)
-        let remove = app.buttons["Remover"]
-        firstRow.swipeLeft()
-        XCTAssertTrue(remove.waitForExistence(timeout: 10), "No Remover after swiping")
+        // A set not done goes from "Remover série" of its type sheet (the swipe, with "Desfazer", is in
+        // `SetSwipeUITests`).
+        let types = app.buttons.matching(identifier: "session.set.type")
+        let remove = app.buttons["setType.remove"]
+        types.element(boundBy: 0).tap()
+        XCTAssertTrue(remove.waitForExistence(timeout: 10), "No Remover série in the type sheet")
         remove.tap()
         XCTAssertTrue(waitForCount(checks(in: app), 5), "Set not removed")
         XCTAssertTrue(waitForToast("Série removida", in: app), "No notice after removing a set")
 
         // A set done asks first.
         checks(in: app).element(boundBy: 0).tap()
-        firstRow.swipeLeft()
-        XCTAssertTrue(remove.waitForExistence(timeout: 10), "No Remover after swiping a set done")
+        types.element(boundBy: 0).tap()
+        XCTAssertTrue(remove.waitForExistence(timeout: 10), "No Remover série for a set done")
         remove.tap()
         let confirmSet = confirmationButton("Remover série", title: "Remover a série 1?", in: app)
         XCTAssertTrue(app.staticTexts["Ela já foi feita. A carga e as repetições dela saem deste treino."].exists, "Set removal message")

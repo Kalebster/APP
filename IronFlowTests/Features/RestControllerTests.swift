@@ -306,6 +306,49 @@ struct RestControllerTests {
         #expect(store.data(forKey: RestController.storageKey) == nil)
     }
 
+    @Test("Desfazer of a set deleted brings back the rest it started, where it was, with its notice")
+    func restoresTheRestOfASetPutBack() async {
+        let rest = await makeController()
+        let started = UUID()
+        rest.start(for: session, seconds: 90, nextSet: next, setID: started)
+        clock.advance(by: 20)
+        let saved = rest.timer
+        rest.stop(startedBy: started)
+        #expect(center.scheduled == nil)
+        clock.advance(by: 3)
+
+        rest.restore(saved, nextSet: next)
+
+        #expect(rest.timer == saved)
+        #expect(rest.timer.remaining(at: clock.current) == 67)
+        #expect(rest.nextSet == next)
+        #expect(center.scheduled == RestAlert(title: "Descanso acabou", body: next, date: clock.current.addingTimeInterval(67)))
+        #expect(store.data(forKey: RestController.storageKey) != nil)
+    }
+
+    @Test("Desfazer does not bring back a rest that already reached zero, nor one in place of another rest started since")
+    func doesNotRestoreAnOverOrReplacedRest() async {
+        let rest = await makeController()
+        let started = UUID()
+        rest.start(for: session, seconds: 30, nextSet: next, setID: started)
+        let saved = rest.timer
+        rest.stop(startedBy: started)
+
+        // Another set checked since: its rest stays.
+        rest.start(for: session, seconds: 60, nextSet: "Próxima: Supino Reto com Barra · série 3 de 5", setID: UUID())
+        let other = rest.timer
+        rest.restore(saved, nextSet: next)
+        #expect(rest.timer == other)
+        #expect(center.scheduled?.body == "Próxima: Supino Reto com Barra · série 3 de 5")
+
+        // Reached zero in the meantime.
+        rest.stop()
+        clock.advance(by: 30)
+        rest.restore(saved, nextSet: next)
+        #expect(!rest.timer.isRunning(for: session))
+        #expect(center.scheduled == nil)
+    }
+
     @Test("On \"Pronto\", +15 starts a rest still of the set that started the one that ended")
     func addOnReadyKeepsTheSet() async {
         let rest = await makeController()

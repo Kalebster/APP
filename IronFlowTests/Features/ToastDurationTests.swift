@@ -34,4 +34,18 @@ struct ToastDurationTests {
         }
         #expect(ToastDuration.current(for: short, arguments: ["-ui-testing", "-ui-toast-seconds"]) == .seconds(2.5))
     }
+
+    @Test("A notice with Desfazer stays 5 s unless -ui-testing and a valid -ui-toast-seconds")
+    func undoDuration() {
+        #expect(ToastDuration.undo(arguments: []) == .seconds(5))
+        #expect(ToastDuration.undo(arguments: ["-ui-toast-seconds", "15"]) == .seconds(5))
+        #if DEBUG
+        #expect(ToastDuration.undo(arguments: ["-ui-testing", "-ui-toast-seconds", "15"]) == .seconds(15))
+        #else
+        #expect(ToastDuration.undo(arguments: ["-ui-testing", "-ui-toast-seconds", "15"]) == .seconds(5))
+        #endif
+        for value in ["", "x", "0", "-5", "inf", "nan"] {
+            #expect(ToastDuration.undo(arguments: ["-ui-testing", "-ui-toast-seconds", value]) == .seconds(5))
+        }
+    }
 }

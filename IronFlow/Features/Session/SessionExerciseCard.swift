@@ -2,8 +2,8 @@ import SwiftUI
 
 /// An exercise of the session, as rows of the session list drawn as one card: its name, muscle group
 /// and targets with the ⋯ menu, the set columns, its sets and "+ Adicionar série". Each set is its own
-/// row, so it can be swiped to be removed. A finished exercise closes into one row; tapping it opens
-/// and closes it.
+/// row, so it can be swiped: to the left to delete it, to the right to copy it (`SetSwipeRow`). A finished
+/// exercise closes into one row; tapping it opens and closes it.
 struct SessionExerciseCard: View {
     let performed: SessionExercise
     let sets: [SetLog]
@@ -18,7 +18,14 @@ struct SessionExerciseCard: View {
     let drafts: SetDrafts
     let onToggle: @MainActor (SetLog, SetSuggestion) -> Void
     let onAddSet: @MainActor () -> Void
-    let onRemoveSet: @MainActor (SetLog) -> Void
+    /// The set whose row is open, with its button in view; the others are closed.
+    let openSwipeSetID: UUID?
+    /// A set row started moving.
+    let onSwipeBegin: @MainActor () -> Void
+    /// A set row opened (its frame, in the window's coordinates) or closed (`nil`).
+    let onSwipeOpenChange: @MainActor (SetLog, CGRect?) -> Void
+    /// "Apagar" or "Copiar" on a set: from its swipe, or from VoiceOver's actions.
+    let onSwipeAction: @MainActor (SetLog, SetSwipe.Side) -> Void
     /// Opens the set type sheet of a set, with its number.
     let onChooseType: @MainActor (SetLog, Int) -> Void
     let onRemoveExercise: @MainActor () -> Void
@@ -55,27 +62,27 @@ struct SessionExerciseCard: View {
                         targetRepsMin: log.targetRepsMin,
                         targetRepsMax: log.targetRepsMax
                     )
-                    SessionSetRow(
-                        number: index + 1,
-                        log: log,
-                        previous: previous,
-                        suggestion: suggestion,
-                        isCurrent: log.id == currentSetID,
-                        drafts: drafts,
-                        focusedField: focusedField,
-                        onToggle: { onToggle(log, suggestion) },
-                        onChooseType: { onChooseType(log, index + 1) }
-                    )
+                    SetSwipeRow(
+                        isOpen: openSwipeSetID == log.id,
+                        onBegin: onSwipeBegin,
+                        onOpenChange: { (frame: CGRect?) in onSwipeOpenChange(log, frame) },
+                        onAction: { (side: SetSwipe.Side) in onSwipeAction(log, side) }
+                    ) {
+                        SessionSetRow(
+                            number: index + 1,
+                            log: log,
+                            previous: previous,
+                            suggestion: suggestion,
+                            isCurrent: log.id == currentSetID,
+                            drafts: drafts,
+                            focusedField: focusedField,
+                            onToggle: { onToggle(log, suggestion) },
+                            onChooseType: { onChooseType(log, index + 1) },
+                            onSwipeAction: { (side: SetSwipe.Side) in onSwipeAction(log, side) }
+                        )
+                    }
                     .padding(.vertical, 2)
                     .sessionCardRow(.middle, isCurrent: isCurrent)
-                    // Removing takes a second tap, on the button the swipe shows.
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        Button("Remover") {
-                            onRemoveSet(log)
-                        }
-                        .tint(.red)
-                        .accessibilityIdentifier("session.set.remove")
-                    }
                 }
                 addSetRow
                     .sessionCardRow(.bottom, isCurrent: isCurrent)

@@ -99,6 +99,10 @@ enum UserFacingError {
             String(localized: "Conclua pelo menos uma série ou descarte o treino.")
         case .repsRequired:
             String(localized: "Informe as repetições.")
+        case .lastSet:
+            String(localized: "O exercício precisa ter pelo menos 1 série.")
+        case .setNotRestorable:
+            String(localized: "Não dá mais para desfazer")
         }
     }
 

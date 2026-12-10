@@ -68,6 +68,10 @@ enum SessionError: Error, Equatable {
     case sessionNotActive
     case noCompletedSets
     case repsRequired
+    /// An exercise of the session keeps at least 1 set.
+    case lastSet
+    /// "Desfazer" came too late: the set's exercise is no longer in the session in progress.
+    case setNotRestorable
 }
 
 /// A marking of a day trained outside the app that the rules do not allow.

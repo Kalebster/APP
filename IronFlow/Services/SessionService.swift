@@ -18,6 +18,25 @@ struct SessionReplacement {
     let keepsDoneSets: Bool
 }
 
+/// A set removed from the session in progress, kept so "Desfazer" can put it back as it was: the same id,
+/// the same place among its exercise's sets and the same values.
+struct RemovedSet: Equatable, Sendable {
+    let id: UUID
+    /// The performed exercise it belonged to.
+    let sessionExerciseID: UUID
+    /// Its place among the exercise's sets, from 0.
+    let index: Int
+    let createdAt: Date
+    let weightKg: Double?
+    let reps: Int?
+    let isCompleted: Bool
+    let completedAt: Date?
+    let targetWeightKg: Double?
+    let targetRepsMin: Int?
+    let targetRepsMax: Int?
+    let setTypeRaw: String
+}
+
 /// Business rules for performed workouts (sessions) and their sets.
 ///
 /// At most one session is active (`endedAt == nil`). Only the active session can be
@@ -203,19 +222,107 @@ struct SessionService {
         return log
     }
 
-    /// Removes a set of the active session; the sets after it move up. A performed exercise may be left
-    /// without sets. Changes only the session, never the planned workout or the history.
-    func removeSet(_ log: SetLog) throws {
+    /// Copies a set of the active session right below it: the same type, load, repetitions and targets, not
+    /// done. The sets after it move down. Changes only the session, never the planned workout.
+    @discardableResult
+    func copySet(_ log: SetLog) throws -> SetLog {
         let session = try activeSession(of: log)
+        guard let performed = log.sessionExercise else { throw SessionError.sessionNotActive }
 
         let timestamp = now()
-        if let performed = log.sessionExercise {
-            SortIndexing.renumber(performed.orderedSetLogs.filter { $0.id != log.id }, at: timestamp)
-            performed.updatedAt = timestamp
-        }
+        var ordered = performed.orderedSetLogs
+        let index = (ordered.firstIndex { $0.id == log.id } ?? ordered.count - 1) + 1
+        let copy = SetLog(
+            sortIndex: index,
+            weightKg: log.weightKg,
+            reps: log.reps,
+            targetWeightKg: log.targetWeightKg,
+            targetRepsMin: log.targetRepsMin,
+            targetRepsMax: log.targetRepsMax,
+            setType: log.setType
+        )
+        copy.createdAt = timestamp
+        copy.updatedAt = timestamp
+        context.insert(copy)
+        copy.sessionExercise = performed
+        ordered.insert(copy, at: index)
+        SortIndexing.renumber(ordered, at: timestamp)
+        performed.updatedAt = timestamp
+        session.updatedAt = timestamp
+        try context.saveOrRollback()
+        return copy
+    }
+
+    /// Removes a set of the active session; the sets after it move up. The exercise keeps at least 1 set
+    /// (`SessionError.lastSet`). Returns what "Desfazer" needs to put it back (`restoreSet`). Changes only
+    /// the session, never the planned workout or the history.
+    @discardableResult
+    func removeSet(_ log: SetLog) throws -> RemovedSet {
+        let session = try activeSession(of: log)
+        guard let performed = log.sessionExercise else { throw SessionError.sessionNotActive }
+        let ordered = performed.orderedSetLogs
+        guard ordered.count > 1 else { throw SessionError.lastSet }
+
+        let removed = RemovedSet(
+            id: log.id,
+            sessionExerciseID: performed.id,
+            index: ordered.firstIndex { $0.id == log.id } ?? ordered.count - 1,
+            createdAt: log.createdAt,
+            weightKg: log.weightKg,
+            reps: log.reps,
+            isCompleted: log.isCompleted,
+            completedAt: log.completedAt,
+            targetWeightKg: log.targetWeightKg,
+            targetRepsMin: log.targetRepsMin,
+            targetRepsMax: log.targetRepsMax,
+            setTypeRaw: log.setTypeRaw
+        )
+        let timestamp = now()
+        SortIndexing.renumber(ordered.filter { $0.id != log.id }, at: timestamp)
+        performed.updatedAt = timestamp
         session.updatedAt = timestamp
         context.delete(log)
         try context.saveOrRollback()
+        return removed
+    }
+
+    /// "Desfazer": puts a removed set back in its exercise, with its id, its place (or the end, when the
+    /// exercise has fewer sets now) and its values, done or not. Throws `SessionError.setNotRestorable`
+    /// when its exercise is no longer in the session in progress, or the set is already there.
+    @discardableResult
+    func restoreSet(_ removed: RemovedSet) throws -> SetLog {
+        let exerciseID = removed.sessionExerciseID
+        var descriptor = FetchDescriptor<SessionExercise>(predicate: #Predicate { $0.id == exerciseID })
+        descriptor.fetchLimit = 1
+        guard let performed = try context.fetch(descriptor).first,
+              let session = performed.session, session.isActive,
+              !performed.setLogs.contains(where: { $0.id == removed.id })
+        else { throw SessionError.setNotRestorable }
+
+        let timestamp = now()
+        var ordered = performed.orderedSetLogs
+        let log = SetLog(
+            sortIndex: removed.index,
+            weightKg: removed.weightKg,
+            reps: removed.reps,
+            targetWeightKg: removed.targetWeightKg,
+            targetRepsMin: removed.targetRepsMin,
+            targetRepsMax: removed.targetRepsMax
+        )
+        log.id = removed.id
+        log.setTypeRaw = removed.setTypeRaw
+        log.isCompleted = removed.isCompleted
+        log.completedAt = removed.completedAt
+        log.createdAt = removed.createdAt
+        log.updatedAt = timestamp
+        context.insert(log)
+        log.sessionExercise = performed
+        ordered.insert(log, at: min(removed.index, ordered.count))
+        SortIndexing.renumber(ordered, at: timestamp)
+        performed.updatedAt = timestamp
+        session.updatedAt = timestamp
+        try context.saveOrRollback()
+        return log
     }
 
     /// Removes a performed exercise and its sets from the active session; the exercises after it move
