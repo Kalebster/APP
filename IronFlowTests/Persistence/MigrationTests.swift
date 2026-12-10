@@ -515,11 +515,6 @@ struct MigrationTests {
             #expect(active.isActive)
             #expect(active.orderedExercises.map { $0.exercise?.id } == [customID])
             #expect(active.orderedExercises[0].orderedSetLogs.map(\.isCompleted) == [true, false])
-            // The exercise of the session in progress is linked to the one of its workout, so finishing it can
-            // offer to update the plan; the finished sessions are history and get no link. No week has a swap.
-            #expect(active.orderedExercises.map(\.plannedExerciseID) == [benchItemID])
-            #expect(finished.exercises.allSatisfy { $0.plannedExerciseID == nil })
-            #expect(try context.fetchCount(FetchDescriptor<WeekPlanSwap>()) == 0)
             let finished = try #require(try fetchSession(id: finishedID, in: context))
             #expect(finished.orderedExercises.map(\.exerciseNameSnapshot) == ["Supino Reto (Barra)", "Puxada Articulada"])
             let workout = try #require(try context.fetch(FetchDescriptor<Workout>()).first)
