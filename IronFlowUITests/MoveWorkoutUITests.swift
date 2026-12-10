@@ -192,8 +192,11 @@ final class MoveWorkoutUITests: IronFlowUITestCase, CountsByPeriod {
         XCTAssertEqual(notice.frame.minX, 16 + 15, accuracy: 1)
         XCTAssertEqual(undo.frame.minX - notice.frame.maxX, 12 - 4, accuracy: 1)
         XCTAssertEqual(undo.frame.height, 44, accuracy: 1)
-        XCTAssertEqual(notice.frame.minY - goal.frame.maxY, 14 + 13, accuracy: 1)
-        XCTAssertEqual(monday.frame.minY - notice.frame.maxY, 13 + 26, accuracy: 1)
+        // Heights from the button, as the frame of a text leaves out the room its line height adds: the
+        // card 14 below the goal, the button's 32 in the middle of the text's 36 (the border, 12 and 2
+        // more), its touch area 6 beyond; the days 26 below the card.
+        XCTAssertEqual(undo.frame.minY - goal.frame.maxY, 14 + 1 + 12 + 2 - 6, accuracy: 1)
+        XCTAssertEqual(monday.frame.minY - undo.frame.maxY, 26 + 1 + 12 + 2 - 6, accuracy: 1)
         attachScreenshot(named: "169-plan-move", of: app)
 
         // Saturday gets another workout: the swap is undone with it, and today has Push again.
