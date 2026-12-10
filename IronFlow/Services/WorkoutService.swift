@@ -270,9 +270,10 @@ struct WorkoutService {
                     plannedSet.weightKg = weightKg
                     plannedSet.updatedAt = timestamp
                 }
-            case .newExercise(let exercise, let sets):
+            case .newExercise(let exercise, let restSeconds, let sets):
                 let item = WorkoutExercise(sortIndex: nextIndex)
                 nextIndex += 1
+                item.restSeconds = restSeconds
                 item.createdAt = timestamp
                 item.updatedAt = timestamp
                 context.insert(item)
@@ -293,7 +294,7 @@ struct WorkoutService {
         case loads([(PlannedSet, Double?)])
         case extraSets(WorkoutExercise, [(values: PlannedSetValues, type: SetType)])
         case swap(WorkoutExercise, Exercise, [(PlannedSet, Double?)])
-        case newExercise(Exercise, [(values: PlannedSetValues, type: SetType)])
+        case newExercise(Exercise, restSeconds: Int, [(values: PlannedSetValues, type: SetType)])
     }
 
     /// Checks one change against the workout as it is: `nil` when the workout can no longer take it; throws
@@ -332,17 +333,18 @@ struct WorkoutService {
             usedIDs.insert(exercise.id)
             return .swap(item, exercise, loads)
 
-        case .newExercise(let exerciseID, let doneSets):
+        case .newExercise(let exerciseID, let restSeconds, let doneSets):
             guard !doneSets.isEmpty, let exercise = try libraryExercise(exerciseID),
                   !exercise.isArchived, !usedIDs.contains(exercise.id)
             else { return nil }
+            guard RestDuration.isValid(restSeconds) else { throw ValidationError.invalidRest }
             let sets = try doneSets.map { done in
                 let values = PlannedSetValues(weightKg: done.weightKg, repsMin: done.reps, repsMax: done.reps)
                 try values.validate()
                 return (values: values, type: done.setType)
             }
             usedIDs.insert(exercise.id)
-            return .newExercise(exercise, sets)
+            return .newExercise(exercise, restSeconds: restSeconds, sets)
         }
     }
 

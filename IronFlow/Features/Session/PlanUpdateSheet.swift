@@ -30,7 +30,7 @@ struct PlanUpdateSheet: View {
             .sheetContentPadding()
         } bottom: {
             VStack(spacing: 8) {
-                SheetButton(Text(verbatim: PlanUpdate.applyTitle(checked: checked.count, total: update.changes.count)), kind: .primary) {
+                SheetButton(Text(verbatim: PlanUpdate.applyTitle(checked: checked.count, total: update.changes.count)), kind: .primary, usesPrototypeStyle: true) {
                     guard !hasApplied, !checked.isEmpty else { return }
                     hasApplied = true
                     dismiss()
@@ -38,7 +38,7 @@ struct PlanUpdateSheet: View {
                 }
                 .disabled(checked.isEmpty)
                 .accessibilityIdentifier("planUpdate.apply")
-                SheetButton(Text("Só desta vez"), kind: .secondary) {
+                SheetButton(Text("Só desta vez"), kind: .secondary, usesPrototypeStyle: true) {
                     dismiss()
                 }
                 .accessibilityIdentifier("planUpdate.skip")
@@ -104,7 +104,7 @@ struct PlanUpdateSheet: View {
             AppIcon(.check, size: 11)
                 .foregroundStyle(.white)
                 .frame(width: checkSide, height: checkSide)
-                .background(Color.accentColor, in: Circle())
+                .background(Theme.Colors.accent, in: Circle())
                 .accessibilityHidden(true)
         } else {
             Circle()

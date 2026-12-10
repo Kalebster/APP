@@ -217,7 +217,7 @@ private struct WeekGoalRing: View {
                 Circle()
                     .inset(by: inset)
                     .trim(from: 0, to: goal.progress)
-                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                    .stroke(Theme.Colors.accent, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
             VStack(spacing: 0) {
@@ -298,7 +298,7 @@ private struct WeekDayCell: View {
 
             // Decorative: the day's label already says it is planned.
             Circle()
-                .fill(Color.accentColor)
+                .fill(Theme.Colors.accent)
                 .frame(width: 4, height: 4)
                 .opacity(day.showsPlanDot ? 1 : 0)
                 .accessibilityHidden(true)

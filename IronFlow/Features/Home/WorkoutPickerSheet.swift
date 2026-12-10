@@ -29,7 +29,7 @@ struct WorkoutPickerSheet: View {
             }
             .sheetContentPadding()
         } bottom: {
-            SheetButton(Text("Cancelar"), kind: .secondary) {
+            SheetButton(Text("Cancelar"), kind: .secondary, usesPrototypeStyle: true) {
                 dismiss()
             }
             .accessibilityIdentifier("workoutPicker.cancel")

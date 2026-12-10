@@ -36,8 +36,9 @@ struct PlanUpdate: Identifiable, Equatable {
         case extraSets(itemID: UUID, sets: [DoneSet])
         /// The exercise takes the item's place, its planned sets the loads done, in order.
         case swap(itemID: UUID, exerciseID: UUID, sets: [DoneSet])
-        /// The exercise at the end, with the sets done (the repetitions done as the planned range).
-        case newExercise(exerciseID: UUID, sets: [DoneSet])
+        /// The exercise at the end, with the rest it had and the sets done (the repetitions done as the
+        /// planned range).
+        case newExercise(exerciseID: UUID, restSeconds: Int, sets: [DoneSet])
     }
 
     /// One row of the sheet: "Supino Reto (Barra): carga nova" and "Série 1 · 40 → 42,5 kg".
@@ -71,6 +72,8 @@ struct PlanUpdate: Identifiable, Equatable {
         /// Whether its library exercise is archived: it cannot enter the plan.
         let isArchived: Bool
         let sets: [LoggedSet]
+        /// The rest between its sets in the session.
+        var restSeconds: Int = RestDuration.defaultSeconds
 
         var doneSets: [DoneSet] {
             sets.compactMap { set in
@@ -108,7 +111,8 @@ struct PlanUpdate: Identifiable, Equatable {
                 isArchived: performed.exercise?.isArchived ?? false,
                 sets: performed.orderedSetLogs.map { log in
                     PerformedItem.LoggedSet(isCompleted: log.isCompleted, setType: log.setType, weightKg: log.weightKg, reps: log.reps)
-                }
+                },
+                restSeconds: performed.restSeconds
             )
         }
         let changes = changes(plan: plan, performed: performed)
@@ -162,7 +166,7 @@ struct PlanUpdate: Identifiable, Equatable {
                     extra.count == 1
                         ? String(localized: "\(item.name): +1 série")
                         : String(localized: "\(item.name): +\(extra.count) séries"),
-                    extra.map { "\(kgText($0.weightKg)) kg × \($0.reps)" }.joined(separator: " · ")
+                    extra.map { setText($0, unit: true) }.joined(separator: " · ")
                 ))
             }
         }
@@ -176,9 +180,9 @@ struct PlanUpdate: Identifiable, Equatable {
             else { continue }
             let count = sets.count == 1 ? String(localized: "1 série") : String(localized: "\(sets.count) séries")
             kinds.append((
-                .newExercise(exerciseID: exerciseID, sets: sets),
+                .newExercise(exerciseID: exerciseID, restSeconds: entry.restSeconds, sets: sets),
                 String(localized: "Novo no treino: \(entry.name)"),
-                "\(count) · " + sets.map { "\(kgText($0.weightKg)) × \($0.reps)" }.joined(separator: ", ")
+                "\(count) · " + sets.map { setText($0, unit: false) }.joined(separator: ", ")
             ))
         }
 
@@ -215,6 +219,12 @@ struct PlanUpdate: Identifiable, Equatable {
             ? "\(kgText(first.from)) → \(kgText(first.to)) kg"
             : loads.map { kgText($0.to) }.joined(separator: ", ") + " kg"
         return "\(sets) · \(values)"
+    }
+
+    /// A set done: "45 kg × 6" (with `unit`) or "10 × 10"; without a load, "12 reps", as in the history.
+    static func setText(_ set: DoneSet, unit: Bool) -> String {
+        guard let weightKg = set.weightKg, !sameLoad(weightKg, 0) else { return String(localized: "\(set.reps) reps") }
+        return unit ? "\(kgText(weightKg)) kg × \(set.reps)" : "\(kgText(weightKg)) × \(set.reps)"
     }
 
     /// "42,5"; no load is 0, as the prototype reads an empty field.

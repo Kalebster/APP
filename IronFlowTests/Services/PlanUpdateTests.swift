@@ -140,7 +140,12 @@ struct PlanUpdateTests {
 
         let update = try #require(PlanUpdate.offer(for: session))
         #expect(update.changes.map(\.title) == ["Novo no treino: Paralelas"])
-        #expect(update.changes.map(\.detail) == ["2 séries · 0 × 12, 10 × 10"])
+        // A set without a load is written as in the history.
+        #expect(update.changes.map(\.detail) == ["2 séries · 12 reps, 10 × 10"])
+        #expect(update.changes[0].kind == .newExercise(exerciseID: dips.id, restSeconds: RestDuration.defaultSeconds, sets: [
+            PlanUpdate.DoneSet(setType: .working, weightKg: nil, reps: 12),
+            PlanUpdate.DoneSet(setType: .working, weightKg: 10, reps: 10),
+        ]))
     }
 
     @Test("Added without a set done, removed, or archived, an exercise changes nothing")
@@ -169,6 +174,8 @@ struct PlanUpdateTests {
         try complete(replaced.performed, set: 0, kg: 35, reps: 12)
         let added = try harness.sessions.addExercises([dips], to: session)
         try complete(added[0], set: 0, kg: 10, reps: 12)
+        // The rest it had in the session goes with it.
+        added[0].restSeconds = 120
         let update = try #require(PlanUpdate.offer(for: session))
         #expect(update.changes.count == 4)
         try harness.sessions.finishSession(session)
@@ -194,6 +201,7 @@ struct PlanUpdateTests {
         #expect(items[2].orderedPlannedSets.map(\.weightKg) == [10])
         #expect(items[2].orderedPlannedSets.map(\.repsMin) == [12])
         #expect(items[2].orderedPlannedSets.map(\.repsMax) == [12])
+        #expect(items[2].restSeconds == 120)
         #expect(items.map(\.sortIndex) == [0, 1, 2])
         // The history is the same.
         #expect(session.orderedExercises.map { $0.orderedSetLogs.map { [$0.weightKg, $0.reps.map(Double.init)] } } == history)
@@ -246,5 +254,9 @@ struct PlanUpdateTests {
         #expect(PlanUpdate.kgText(1250.5) == "1250,5")
         #expect(PlanUpdate.sameLoad(nil, 0))
         #expect(!PlanUpdate.sameLoad(40, 40.25))
+        #expect(PlanUpdate.setText(PlanUpdate.DoneSet(setType: .working, weightKg: 42.5, reps: 8), unit: true) == "42,5 kg × 8")
+        #expect(PlanUpdate.setText(PlanUpdate.DoneSet(setType: .working, weightKg: 42.5, reps: 8), unit: false) == "42,5 × 8")
+        #expect(PlanUpdate.setText(PlanUpdate.DoneSet(setType: .working, weightKg: nil, reps: 12), unit: true) == "12 reps")
+        #expect(PlanUpdate.setText(PlanUpdate.DoneSet(setType: .working, weightKg: 0, reps: 12), unit: false) == "12 reps")
     }
 }
