@@ -50,7 +50,8 @@
       "HistoryUITests/testMonthsOpenAndClose": 45.0,
       "HistoryUITests/testCalendarGoesThroughTheMonths": 35.0,
       "SetSwipeUITests/testSwipePastHalfDeletesAndCopiesWithUndo": 75.0,
-      "MoveWorkoutUITests/testTheWorkoutOfTheOtherDayComesToTodayAndThePlanShowsTheSwap": 70.0
+      "MoveWorkoutUITests/testTheWorkoutOfTheOtherDayComesToTodayAndThePlanShowsTheSwap": 70.0,
+      "PlanUpdateUITests/testTheLoadOfTodayUpdatesTheWorkoutOnce": 80.0
     },
     "2": {
       "BMRCalculatorUITests/testChoicesUpToUsingTheGoal": 53.5,
@@ -98,7 +99,8 @@
       "HistoryUITests/testEmptyHistory": 15.0,
       "SetSwipeUITests/testTheTypeSheetCopiesAndKeepsTheLastSet": 55.0,
       "SetSwipeUITests/testSwipeWithTheLargestText": 40.0,
-      "MoveWorkoutUITests/testThePlanNoticeAndAChangedDayUndoesTheSwap": 50.0
+      "MoveWorkoutUITests/testThePlanNoticeAndAChangedDayUndoesTheSwap": 50.0,
+      "PlanUpdateUITests/testOnlyThisTimeKeepsTheWorkout": 45.0
     },
     "3": {
       "BMRCalculatorUITests/testCalculatorWithSavedChoices": 29.6,
@@ -143,7 +145,8 @@
       "HistoryUITests/testSessionDetailShowsTheTypesOfTheSets": 35.0,
       "SetSwipeUITests/testReleasedPastSixtyPointsTheButtonStaysAndATouchElsewhereCloses": 80.0,
       "MoveWorkoutUITests/testMoveTodayToARestDayAndUndo": 60.0,
-      "MoveWorkoutUITests/testMoveWithTheLargestText": 45.0
+      "MoveWorkoutUITests/testMoveWithTheLargestText": 45.0,
+      "PlanUpdateUITests/testPlanUpdateWithTheLargestText": 45.0
     }
   },
   "separate": {

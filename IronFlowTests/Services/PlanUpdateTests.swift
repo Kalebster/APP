@@ -1,0 +1,250 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import IronFlow
+
+/// "Atualizar o treino Push?": what a session did differently from its workout, and writing the checked
+/// changes in the workout without touching the history.
+@MainActor
+struct PlanUpdateTests {
+    let harness: ServiceTestHarness
+    let bench: Exercise
+    let incline: Exercise
+    let dips: Exercise
+    let fly: Exercise
+    let workout: Workout
+
+    init() throws {
+        harness = try ServiceTestHarness()
+        bench = try harness.insertSystemExercise(name: "Supino Reto (Barra)", muscleGroup: .chest, libraryKey: "bench-press")
+        incline = try harness.insertSystemExercise(name: "Supino Inclinado (Halteres)", muscleGroup: .chest, libraryKey: "incline-dumbbell")
+        dips = try harness.insertSystemExercise(name: "Paralelas", muscleGroup: .triceps, libraryKey: "dips")
+        fly = try harness.insertSystemExercise(name: "Crucifixo (Máquina)", muscleGroup: .chest, libraryKey: "machine-fly")
+        workout = try harness.makeWorkout(name: "Push", items: [
+            (bench, [.reps(8, 10, kg: 40), .reps(8, 10, kg: 40), .reps(6, 8, kg: 45)]),
+            (incline, [.reps(10, 12, kg: 20)]),
+        ])
+    }
+
+    private func start() throws -> Session {
+        try harness.sessions.startSession(from: workout)
+    }
+
+    /// The `index`th exercise of the session.
+    private func performed(_ index: Int, of session: Session) -> SessionExercise {
+        session.orderedExercises[index]
+    }
+
+    /// Completes the set at `index` of `performed` with `kg` and `reps`.
+    private func complete(_ performed: SessionExercise, set index: Int, kg: Double?, reps: Int) throws {
+        try harness.sessions.completeSet(performed.orderedSetLogs[index], weightKg: kg, reps: reps)
+    }
+
+    private var plan: [WorkoutExercise] { workout.orderedExercises }
+
+    @Test("Doing the plan as it is offers nothing; nor does a free session")
+    func nothingDifferent() throws {
+        let session = try start()
+        try complete(performed(0, of: session), set: 0, kg: 40, reps: 10)
+        try complete(performed(0, of: session), set: 2, kg: 45, reps: 6)
+        #expect(PlanUpdate.offer(for: session) == nil)
+
+        try harness.sessions.discardSession(session)
+        let free = try harness.sessions.startFreeSession()
+        let added = try harness.sessions.addExercises([dips], to: free)
+        try complete(added[0], set: 0, kg: 10, reps: 12)
+        #expect(PlanUpdate.offer(for: free) == nil)
+    }
+
+    @Test("A set done with another load is a new load; a set not done counts for nothing")
+    func newLoad() throws {
+        let session = try start()
+        try complete(performed(0, of: session), set: 0, kg: 42.5, reps: 10)
+        try harness.sessions.updateSetValues(performed(0, of: session).orderedSetLogs[1], weightKg: 50, reps: 8)
+
+        let update = try #require(PlanUpdate.offer(for: session))
+        #expect(update.workoutID == workout.id)
+        #expect(update.workoutName == "Push")
+        #expect(update.changes.map(\.title) == ["Supino Reto (Barra): carga nova"])
+        #expect(update.changes.map(\.detail) == ["Série 1 · 40 → 42,5 kg"])
+        #expect(update.changes[0].kind == .loads(itemID: plan[0].id, loads: [PlanUpdate.Load(index: 0, from: 40, to: 42.5)]))
+    }
+
+    @Test("Several new loads: one row, the same change once, different changes each with its load")
+    func severalLoads() throws {
+        let session = try start()
+        try complete(performed(0, of: session), set: 0, kg: 42.5, reps: 10)
+        try complete(performed(0, of: session), set: 1, kg: 42.5, reps: 9)
+        #expect(try #require(PlanUpdate.offer(for: session)).changes.map(\.detail) == ["Séries 1 e 2 · 40 → 42,5 kg"])
+
+        try complete(performed(0, of: session), set: 2, kg: 47.5, reps: 6)
+        #expect(try #require(PlanUpdate.offer(for: session)).changes.map(\.detail) == ["Séries 1, 2 e 3 · 42,5, 42,5, 47,5 kg"])
+    }
+
+    @Test("Sets done past the plan are extra sets; the exercises are offered in the plan's order")
+    func extraSets() throws {
+        let session = try start()
+        let first = performed(0, of: session)
+        try harness.sessions.addSetCopyingLast(to: first)
+        try harness.sessions.addSetCopyingLast(to: first)
+        try complete(first, set: 3, kg: 45, reps: 6)
+        try complete(first, set: 4, kg: 40, reps: 8)
+        try complete(performed(1, of: session), set: 0, kg: 22.5, reps: 12)
+
+        let update = try #require(PlanUpdate.offer(for: session))
+        #expect(update.changes.map(\.title) == [
+            "Supino Reto (Barra): +2 séries",
+            "Supino Inclinado (Halteres): carga nova",
+        ])
+        #expect(update.changes[0].detail == "45 kg × 6 · 40 kg × 8")
+        #expect(update.changes[0].kind == .extraSets(itemID: plan[0].id, sets: [
+            PlanUpdate.DoneSet(setType: .working, weightKg: 45, reps: 6),
+            PlanUpdate.DoneSet(setType: .working, weightKg: 40, reps: 8),
+        ]))
+        #expect(update.changes.map(\.id) == [0, 1])
+    }
+
+    @Test("Another exercise in a planned one's place is a swap, with the loads done")
+    func swap() throws {
+        let session = try start()
+        let replaced = try harness.sessions.replaceExercise(performed(1, of: session), with: fly)
+        try complete(replaced.performed, set: 0, kg: 35, reps: 12)
+
+        let update = try #require(PlanUpdate.offer(for: session))
+        #expect(update.changes.map(\.title) == ["Trocar Supino Inclinado (Halteres)"])
+        #expect(update.changes.map(\.detail) == ["por Crucifixo (Máquina), com as cargas de hoje"])
+        #expect(update.changes[0].kind == .swap(itemID: plan[1].id, exerciseID: fly.id, sets: [
+            PlanUpdate.DoneSet(setType: .working, weightKg: 35, reps: 12),
+        ]))
+    }
+
+    @Test("Swapped after a set done: the exercise that came in the sets left is the one offered")
+    func swapAfterASetDone() throws {
+        let session = try start()
+        try complete(performed(0, of: session), set: 0, kg: 40, reps: 10)
+        let replaced = try harness.sessions.replaceExercise(performed(0, of: session), with: fly)
+        #expect(replaced.keepsDoneSets)
+        try complete(replaced.performed, set: 0, kg: 30, reps: 12)
+
+        let update = try #require(PlanUpdate.offer(for: session))
+        #expect(update.changes.map(\.title) == ["Trocar Supino Reto (Barra)"])
+    }
+
+    @Test("An exercise added with sets done is new in the workout, with them")
+    func newExercise() throws {
+        let session = try start()
+        let added = try harness.sessions.addExercises([dips], to: session)
+        try harness.sessions.addSetCopyingLast(to: added[0])
+        try complete(added[0], set: 0, kg: nil, reps: 12)
+        try complete(added[0], set: 1, kg: 10, reps: 10)
+
+        let update = try #require(PlanUpdate.offer(for: session))
+        #expect(update.changes.map(\.title) == ["Novo no treino: Paralelas"])
+        #expect(update.changes.map(\.detail) == ["2 séries · 0 × 12, 10 × 10"])
+    }
+
+    @Test("Added without a set done, removed, or archived, an exercise changes nothing")
+    func whatDoesNotCount() throws {
+        let session = try start()
+        try harness.sessions.addExercises([dips], to: session)
+        try harness.sessions.removeExercise(performed(1, of: session))
+        #expect(PlanUpdate.offer(for: session) == nil)
+
+        // Pure values: an archived exercise, or one the plan already has, is never offered.
+        let planned = PlanUpdate.PlannedItem(id: UUID(), exerciseID: bench.id, name: "Supino", sets: [.reps(8, 10, kg: 40)])
+        let done = [PlanUpdate.PerformedItem.LoggedSet(isCompleted: true, setType: .working, weightKg: 40, reps: 10)]
+        let archived = PlanUpdate.PerformedItem(plannedItemID: nil, exerciseID: UUID(), name: "Velho", isArchived: true, sets: done)
+        let again = PlanUpdate.PerformedItem(plannedItemID: nil, exerciseID: bench.id, name: "Supino", isArchived: false, sets: done)
+        let swappedToAPlanned = PlanUpdate.PerformedItem(plannedItemID: planned.id, exerciseID: bench.id, name: "Supino", isArchived: false, sets: done)
+        #expect(PlanUpdate.changes(plan: [planned], performed: [swappedToAPlanned, archived, again]).isEmpty)
+    }
+
+    @Test("Updating writes only the changes checked, in one save; the history keeps what was done")
+    func apply() throws {
+        let session = try start()
+        try complete(performed(0, of: session), set: 0, kg: 42.5, reps: 10)
+        try harness.sessions.addSetCopyingLast(to: performed(0, of: session))
+        try complete(performed(0, of: session), set: 3, kg: 45, reps: 6)
+        let replaced = try harness.sessions.replaceExercise(performed(1, of: session), with: fly)
+        try complete(replaced.performed, set: 0, kg: 35, reps: 12)
+        let added = try harness.sessions.addExercises([dips], to: session)
+        try complete(added[0], set: 0, kg: 10, reps: 12)
+        let update = try #require(PlanUpdate.offer(for: session))
+        #expect(update.changes.count == 4)
+        try harness.sessions.finishSession(session)
+        let history = session.orderedExercises.map { $0.orderedSetLogs.map { [$0.weightKg, $0.reps.map(Double.init)] } }
+        harness.clock.advance(by: 60)
+
+        let count = try harness.workouts.applyPlanUpdate(update.changes, to: workout)
+
+        #expect(count == 4)
+        #expect(harness.context.hasChanges == false)
+        #expect(workout.updatedAt == harness.clock.current)
+        let items = workout.orderedExercises
+        #expect(items.map { $0.exercise?.name } == ["Supino Reto (Barra)", "Crucifixo (Máquina)", "Paralelas"])
+        // The new load in set 1, and the extra set at the end with the planned repetitions of the last set.
+        #expect(items[0].orderedPlannedSets.map(\.weightKg) == [42.5, 40, 45, 45])
+        #expect(items[0].orderedPlannedSets.map(\.repsMin) == [8, 8, 6, 6])
+        #expect(items[0].orderedPlannedSets.map(\.repsMax) == [10, 10, 8, 8])
+        // The swap keeps the item, with the load done.
+        #expect(items[1].id == plan[1].id)
+        #expect(items[1].orderedPlannedSets.map(\.weightKg) == [35])
+        #expect(items[1].orderedPlannedSets.map(\.repsMin) == [10])
+        // The new exercise with the set done.
+        #expect(items[2].orderedPlannedSets.map(\.weightKg) == [10])
+        #expect(items[2].orderedPlannedSets.map(\.repsMin) == [12])
+        #expect(items[2].orderedPlannedSets.map(\.repsMax) == [12])
+        #expect(items.map(\.sortIndex) == [0, 1, 2])
+        // The history is the same.
+        #expect(session.orderedExercises.map { $0.orderedSetLogs.map { [$0.weightKg, $0.reps.map(Double.init)] } } == history)
+        #expect(session.orderedExercises.map(\.exerciseNameSnapshot) == ["Supino Reto (Barra)", "Crucifixo (Máquina)", "Paralelas"])
+    }
+
+    @Test("Only the checked changes are written; a change the workout can no longer take is left out")
+    func applyChecked() throws {
+        let session = try start()
+        try complete(performed(0, of: session), set: 0, kg: 42.5, reps: 10)
+        let added = try harness.sessions.addExercises([dips], to: session)
+        try complete(added[0], set: 0, kg: 10, reps: 12)
+        let update = try #require(PlanUpdate.offer(for: session))
+        try harness.sessions.finishSession(session)
+
+        // Paralelas entered the workout meanwhile: only the load is written.
+        try harness.workouts.addExercises([dips], to: workout)
+        #expect(try harness.workouts.applyPlanUpdate(update.changes, to: workout) == 1)
+        #expect(workout.orderedExercises.count == 3)
+        #expect(workout.orderedExercises[0].orderedPlannedSets.map(\.weightKg) == [42.5, 40, 45])
+
+        #expect(try harness.workouts.applyPlanUpdate([], to: workout) == 0)
+    }
+
+    @Test("A value the plan cannot hold is reported and nothing changes")
+    func allOrNothing() throws {
+        let item = plan[0]
+        let before = try storeCounts(in: harness.context)
+        let changes = [
+            PlanUpdate.Change(id: 0, kind: .loads(itemID: item.id, loads: [PlanUpdate.Load(index: 0, from: 40, to: 42.5)]), title: "", detail: ""),
+            PlanUpdate.Change(id: 1, kind: .loads(itemID: item.id, loads: [PlanUpdate.Load(index: 1, from: 40, to: 100_000)]), title: "", detail: ""),
+        ]
+
+        #expect(throws: ValidationError.self) {
+            try harness.workouts.applyPlanUpdate(changes, to: workout)
+        }
+        #expect(item.orderedPlannedSets.map(\.weightKg) == [40, 40, 45])
+        #expect(harness.context.hasChanges == false)
+        #expect(try storeCounts(in: harness.context) == before)
+    }
+
+    @Test("The texts of the sheet and of the notice")
+    func texts() {
+        #expect(PlanUpdate.applyTitle(checked: 1, total: 1) == "Atualizar o treino")
+        #expect(PlanUpdate.applyTitle(checked: 2, total: 3) == "Atualizar o treino (2)")
+        #expect(PlanUpdate.applyTitle(checked: 0, total: 3) == "Nada marcado")
+        #expect(PlanUpdate.updatedText(workoutName: "Push", count: 1) == "Push atualizado · 1 mudança")
+        #expect(PlanUpdate.updatedText(workoutName: "Push", count: 3) == "Push atualizado · 3 mudanças")
+        #expect(PlanUpdate.kgText(nil) == "0")
+        #expect(PlanUpdate.kgText(1250.5) == "1250,5")
+        #expect(PlanUpdate.sameLoad(nil, 0))
+        #expect(!PlanUpdate.sameLoad(40, 40.25))
+    }
+}

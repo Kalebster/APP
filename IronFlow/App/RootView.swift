@@ -35,6 +35,10 @@ struct RootView: View {
     @State private var homeStackID = UUID()
     /// The workout whose editor the Treinos tab opens: one created by "Adicionar a um treino" elsewhere.
     @State private var requestedWorkout: Workout?
+    /// What a session just finished did differently from its workout, offered once its screen has closed.
+    @State private var finishedPlanUpdate: PlanUpdate?
+    /// "Atualizar o treino Push?".
+    @State private var planUpdate: PlanUpdate?
 
     /// The selected tab; a tap on the Início or the Histórico starts the measure of how long it takes to
     /// show (`PerformanceTrace`), which the screen ends at its first frame.
@@ -126,11 +130,19 @@ struct RootView: View {
             selectedTab = .workouts
             requestedWorkout = workout
         }
-        .fullScreenCover(item: $openedSession) { session in
-            SessionView(session: session, rest: rest, onFinish: showHomeAfterFinishing) {
+        .fullScreenCover(item: $openedSession, onDismiss: offerPlanUpdate) { session in
+            SessionView(session: session, rest: rest) { update in
+                showHomeAfterFinishing()
+                finishedPlanUpdate = update
+            } onClose: {
                 openedSession = nil
             }
             .tint(Color.accentColor)
+        }
+        .sheet(item: $planUpdate) { update in
+            PlanUpdateSheet(update: update) { changes in
+                apply(changes, of: update)
+            }
         }
         // A session finished or discarded elsewhere is never left on screen, and its rest ends.
         .onChange(of: activeSessions.map(\.id)) { _, activeIDs in
@@ -220,6 +232,30 @@ struct RootView: View {
     private func showHomeAfterFinishing() {
         homeStackID = UUID()
         selectedTab = .home
+    }
+
+    /// "Atualizar o treino Push?" once the session screen has closed, over the Início and its "Treino salvo".
+    private func offerPlanUpdate() {
+        guard let update = finishedPlanUpdate else { return }
+        finishedPlanUpdate = nil
+        planUpdate = update
+    }
+
+    /// Writes the checked changes in the workout and says how many: "Push atualizado · 2 mudanças". A
+    /// workout deleted meanwhile has nothing left to update.
+    private func apply(_ changes: [PlanUpdate.Change], of update: PlanUpdate) {
+        let workoutID = update.workoutID
+        do {
+            var descriptor = FetchDescriptor<Workout>(predicate: #Predicate { $0.id == workoutID })
+            descriptor.fetchLimit = 1
+            guard let workout = try context.fetch(descriptor).first else { return }
+            let count = try WorkoutService(context: context).applyPlanUpdate(changes, to: workout)
+            if count > 0 {
+                feedback.show(PlanUpdate.updatedText(workoutName: workout.name, count: count))
+            }
+        } catch {
+            feedback.errorMessage = UserFacingError.message(for: error)
+        }
     }
 
     /// Opens `session` over the tabs, or else the session in progress; nothing happens when there is none.

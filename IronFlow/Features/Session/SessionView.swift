@@ -16,8 +16,9 @@ struct SessionView: View {
     /// The rest between sets and its notice. Kept by the root view, so it goes on while the session is
     /// minimized.
     let rest: RestController
-    /// Once the session is finished and saved, before the screen closes: the app goes to the Início.
-    let onFinish: @MainActor () -> Void
+    /// Once the session is finished and saved, before the screen closes: the app goes to the Início, and
+    /// offers to update the workout with what was done differently (`PlanUpdate`), if anything was.
+    let onFinish: @MainActor (PlanUpdate?) -> Void
     /// Closes the screen (minimized, finished or discarded).
     let onClose: @MainActor () -> Void
 
@@ -920,12 +921,13 @@ struct SessionView: View {
             doneSets: sets.filter(\.isCompleted).count,
             volumeKg: SessionProgress.volumeKg(of: sets)
         )
+        let planUpdate = PlanUpdate.offer(for: session)
         do {
             try service.finishSession(session, endingAt: end)
             isClosed = true
             rest.stop()
             rootFeedback?.show(saved)
-            onFinish()
+            onFinish(planUpdate)
             onClose()
         } catch {
             errorMessage = UserFacingError.message(for: error)

@@ -66,6 +66,8 @@ enum Theme {
         static let suggestionText = Color(.suggestionText)
         /// The outline of a set's completion mark.
         static let controlBorder = Color(.controlBorder)
+        /// The ring of a checkbox not checked (2 points), as in "Atualizar o treino Push?".
+        static let checkboxBorder = Color(.checkboxBorder)
         /// The row of the current set, its fields and their suggestion.
         static let currentSetBackground = Color(.currentSetBackground)
         static let currentFieldBackground = Color(.currentFieldBackground)

@@ -234,6 +234,133 @@ struct WorkoutService {
         try context.saveOrRollback()
     }
 
+    // MARK: - Updating the plan after a session
+
+    /// "Atualizar o treino": writes the checked changes of a session (`PlanUpdate`) in the workout, in one
+    /// save, and returns how many were written. Each is checked against the workout as it is now: a change
+    /// whose exercise or set the workout no longer has, or whose exercise it already has (or is archived),
+    /// is left out. Only the workout changes; the sessions keep what they recorded. All or nothing: every
+    /// value is checked before anything changes, and a value the plan cannot hold is reported.
+    @discardableResult
+    func applyPlanUpdate(_ changes: [PlanUpdate.Change], to workout: Workout) throws -> Int {
+        var usedIDs = Set(workout.exercises.compactMap { $0.exercise?.id })
+        let prepared = try changes.compactMap { try prepare($0.kind, in: workout, usedIDs: &usedIDs) }
+        guard !prepared.isEmpty else { return 0 }
+
+        let timestamp = now()
+        var nextIndex = workout.exercises.count
+        for change in prepared {
+            switch change {
+            case .loads(let loads):
+                for (plannedSet, weightKg) in loads {
+                    plannedSet.weightKg = weightKg
+                    plannedSet.updatedAt = timestamp
+                }
+            case .extraSets(let item, let sets):
+                let firstIndex = item.plannedSets.count
+                for (offset, set) in sets.enumerated() {
+                    makePlannedSet(sortIndex: firstIndex + offset, values: set.values, setType: set.type, at: timestamp)
+                        .workoutExercise = item
+                }
+                item.updatedAt = timestamp
+            case .swap(let item, let exercise, let loads):
+                item.exercise = exercise
+                item.updatedAt = timestamp
+                for (plannedSet, weightKg) in loads {
+                    plannedSet.weightKg = weightKg
+                    plannedSet.updatedAt = timestamp
+                }
+            case .newExercise(let exercise, let sets):
+                let item = WorkoutExercise(sortIndex: nextIndex)
+                nextIndex += 1
+                item.createdAt = timestamp
+                item.updatedAt = timestamp
+                context.insert(item)
+                item.workout = workout
+                item.exercise = exercise
+                for (index, set) in sets.enumerated() {
+                    makePlannedSet(sortIndex: index, values: set.values, setType: set.type, at: timestamp).workoutExercise = item
+                }
+            }
+        }
+        workout.updatedAt = timestamp
+        try context.saveOrRollback()
+        return prepared.count
+    }
+
+    /// A change of `applyPlanUpdate(_:to:)` with its values checked and its records found, ready to write.
+    private enum PreparedPlanChange {
+        case loads([(PlannedSet, Double?)])
+        case extraSets(WorkoutExercise, [(values: PlannedSetValues, type: SetType)])
+        case swap(WorkoutExercise, Exercise, [(PlannedSet, Double?)])
+        case newExercise(Exercise, [(values: PlannedSetValues, type: SetType)])
+    }
+
+    /// Checks one change against the workout as it is: `nil` when the workout can no longer take it; throws
+    /// for a value the plan cannot hold. Changes nothing. `usedIDs` are the exercises of the workout, with
+    /// those the changes before it bring in.
+    private func prepare(_ kind: PlanUpdate.Kind, in workout: Workout, usedIDs: inout Set<UUID>) throws -> PreparedPlanChange? {
+        let findItem = { (id: UUID) in workout.exercises.first { $0.id == id } }
+        switch kind {
+        case .loads(let itemID, let loads):
+            guard let item = findItem(itemID) else { return nil }
+            let sets = item.orderedPlannedSets
+            let changed = try loads.filter { $0.index < sets.count }.map { load in
+                try Self.checked(sets[load.index], weightKg: load.to)
+            }
+            return changed.isEmpty ? nil : .loads(changed)
+
+        case .extraSets(let itemID, let doneSets):
+            guard let item = findItem(itemID), let last = item.orderedPlannedSets.last, !doneSets.isEmpty else { return nil }
+            let sets = try doneSets.map { done in
+                let values = PlannedSetValues(weightKg: done.weightKg, repsMin: last.repsMin, repsMax: last.repsMax)
+                try values.validate()
+                return (values: values, type: done.setType)
+            }
+            return .extraSets(item, sets)
+
+        case .swap(let itemID, let exerciseID, let doneSets):
+            guard let item = findItem(itemID), let exercise = try libraryExercise(exerciseID),
+                  !exercise.isArchived, !usedIDs.contains(exercise.id)
+            else { return nil }
+            let loads = try zip(item.orderedPlannedSets, doneSets).map { plannedSet, done in
+                try Self.checked(plannedSet, weightKg: done.weightKg)
+            }
+            if let old = item.exercise?.id {
+                usedIDs.remove(old)
+            }
+            usedIDs.insert(exercise.id)
+            return .swap(item, exercise, loads)
+
+        case .newExercise(let exerciseID, let doneSets):
+            guard !doneSets.isEmpty, let exercise = try libraryExercise(exerciseID),
+                  !exercise.isArchived, !usedIDs.contains(exercise.id)
+            else { return nil }
+            let sets = try doneSets.map { done in
+                let values = PlannedSetValues(weightKg: done.weightKg, repsMin: done.reps, repsMax: done.reps)
+                try values.validate()
+                return (values: values, type: done.setType)
+            }
+            usedIDs.insert(exercise.id)
+            return .newExercise(exercise, sets)
+        }
+    }
+
+    /// `plannedSet` with the load `weightKg`, once its values with that load are valid.
+    private static func checked(_ plannedSet: PlannedSet, weightKg: Double?) throws -> (PlannedSet, Double?) {
+        var values = PlannedSetValues(plannedSet)
+        values.weightKg = weightKg
+        try values.validate()
+        return (plannedSet, weightKg)
+    }
+
+    /// The library exercise with `id`, or `nil` once it is deleted.
+    private func libraryExercise(_ id: UUID) throws -> Exercise? {
+        var descriptor = FetchDescriptor<Exercise>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        return try context.fetch(descriptor).first
+    }
+
     // MARK: - Private
 
     private func makePlannedSet(sortIndex: Int, values: PlannedSetValues, setType: SetType, at timestamp: Date) -> PlannedSet {
