@@ -60,14 +60,16 @@ final class MoveWorkoutUITests: IronFlowUITestCase, CountsByPeriod {
         let app = launchOnHome(seed: workouts + plan, extraArguments: longToastArguments)
 
         // The ⋯ beside "Programado", 8 points into the card's margin, as in the model: its dots on 32
-        // points, 15 below the card's top, in a 44-point touch area.
+        // points, 15 below the card's top, in a 44-point touch area. The card's content ends 32 points from
+        // the screen's edge (16 of margin, 1 of border and 15 inside), so the dots are centered 40 from it
+        // (39,2 in the model's image).
         let menu = app.buttons["home.today.menu"]
         XCTAssertTrue(menu.waitForExistence(timeout: 10), "No ⋯ on Treino de hoje")
         XCTAssertEqual(menu.label, "Opções do treino de hoje")
         let width = app.windows.firstMatch.frame.width
         recordMeasurement("Mover: ⋯", "\(menu.frame)")
         XCTAssertEqual(menu.frame.width, 44, accuracy: 0.5)
-        XCTAssertEqual(menu.frame.midX, width - 47, accuracy: 1, "The ⋯ is not where the model has it: \(menu.frame)")
+        XCTAssertEqual(menu.frame.midX, width - 39.2, accuracy: 1, "The ⋯ is not where the model has it: \(menu.frame)")
         let saturday = element(labelStartingWith: "Sábado, 17", in: app)
         XCTAssertFalse(saturday.label.contains("treino programado"), "Saturday: \(saturday.label)")
 

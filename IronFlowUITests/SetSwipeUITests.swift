@@ -26,17 +26,23 @@ final class SetSwipeUITests: IronFlowUITestCase {
         app.buttons.matching(identifier: "session.set.type")
     }
 
-    /// Waits until the query finds `count` elements.
+    /// The session's sets in all, as its progress says ("0 de 14 séries"): the list makes only the rows near
+    /// the screen, so counting them would miss the others.
     @MainActor
-    private func waitForCount(_ query: XCUIElementQuery, _ count: Int, timeout: TimeInterval = 10) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if query.count == count {
-                return true
-            }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.3))
-        }
-        return query.count == count
+    private func setsText(_ total: Int) -> String {
+        " de \(total) séries"
+    }
+
+    /// Waits until the session has `total` sets in all.
+    @MainActor
+    private func waitForSets(_ total: Int, in app: XCUIApplication) -> Bool {
+        waitForLabel(of: element("session.progress", in: app), containing: setsText(total))
+    }
+
+    /// Whether the session has `total` sets in all now.
+    @MainActor
+    private func hasSets(_ total: Int, in app: XCUIApplication) -> Bool {
+        element("session.progress", in: app).label.contains(setsText(total))
     }
 
     /// Drags a set row sideways by `distance` points (to the left when negative) from the middle of the
@@ -67,7 +73,7 @@ final class SetSwipeUITests: IronFlowUITestCase {
         continueAfterFailure = false
         let app = launchOnTab("Treinos", seed: [pull], extraArguments: longToastArguments)
         startWorkout(named: "Pull", in: app)
-        XCTAssertTrue(waitForCount(checks(in: app), 6), "The session should have 6 sets")
+        XCTAssertTrue(waitForSets(6, in: app), "The session should have 6 sets")
 
         // The first set done starts the rest.
         checks(in: app).element(boundBy: 0).tap()
@@ -76,14 +82,14 @@ final class SetSwipeUITests: IronFlowUITestCase {
 
         // Past half the width to the left: it goes at once, done as it is, and its rest ends.
         drag(rows(in: app).element(boundBy: 0), by: -200)
-        XCTAssertTrue(waitForCount(checks(in: app), 5), "Set not deleted by the swipe")
+        XCTAssertTrue(waitForSets(5, in: app), "Set not deleted by the swipe")
         XCTAssertTrue(waitForUndo("Série 1 apagada", in: app), "No Desfazer after deleting a set")
         XCTAssertTrue(rest.waitForNonExistence(timeout: 10), "The rest of the set deleted goes on")
         XCTAssertFalse(app.buttons["session.set.swipe.delete"].exists, "The row stayed open after acting")
 
         // "Desfazer": the set comes back done, in its place, and so does its rest.
         app.buttons["undo.button"].tap()
-        XCTAssertTrue(waitForCount(checks(in: app), 6), "Desfazer did not bring the set back")
+        XCTAssertTrue(waitForSets(6, in: app), "Desfazer did not bring the set back")
         XCTAssertTrue(checks(in: app).element(boundBy: 0).isSelected, "The set came back not done")
         XCTAssertTrue(rest.waitForExistence(timeout: 10), "Desfazer did not bring the rest back")
         XCTAssertTrue(element("undo", in: app).waitForNonExistence(timeout: 5), "The notice stayed after Desfazer")
@@ -92,7 +98,7 @@ final class SetSwipeUITests: IronFlowUITestCase {
         // copy of the load and of the type is checked in `SessionServiceTests` and below).
         let repetitions = app.textFields.matching(identifier: "session.set.reps")
         drag(rows(in: app).element(boundBy: 0), by: 200)
-        XCTAssertTrue(waitForCount(checks(in: app), 7), "Set not copied by the swipe")
+        XCTAssertTrue(waitForSets(7, in: app), "Set not copied by the swipe")
         XCTAssertTrue(waitForUndo("Série 1 copiada abaixo", in: app), "No Desfazer after copying a set")
         XCTAssertFalse(checks(in: app).element(boundBy: 1).isSelected, "The copy is done")
         let copiedReps = repetitions.element(boundBy: 1).value as? String
@@ -103,20 +109,20 @@ final class SetSwipeUITests: IronFlowUITestCase {
 
         // A double tap on "Desfazer" undoes once: the copy goes, and only the copy.
         app.buttons["undo.button"].doubleTap()
-        XCTAssertTrue(waitForCount(checks(in: app), 6), "Desfazer did not take the copy away")
+        XCTAssertTrue(waitForSets(6, in: app), "Desfazer did not take the copy away")
         RunLoop.current.run(until: Date().addingTimeInterval(1))
-        XCTAssertEqual(checks(in: app).count, 6, "A double tap on Desfazer undid twice")
+        XCTAssertTrue(hasSets(6, in: app), "A double tap on Desfazer undid twice")
         XCTAssertTrue(checks(in: app).element(boundBy: 0).isSelected, "The set copied was taken away")
 
         // An exercise keeps at least 1 set: Rosca Direta goes down to one, and then says why.
         let curlFirst = rows(in: app).element(boundBy: 3)
         drag(curlFirst, by: -200)
-        XCTAssertTrue(waitForCount(checks(in: app), 5), "Second exercise's set not deleted")
+        XCTAssertTrue(waitForSets(5, in: app), "Second exercise's set not deleted")
         drag(rows(in: app).element(boundBy: 3), by: -200)
-        XCTAssertTrue(waitForCount(checks(in: app), 4), "Second exercise's set not deleted")
+        XCTAssertTrue(waitForSets(4, in: app), "Second exercise's set not deleted")
         drag(rows(in: app).element(boundBy: 3), by: -200)
         XCTAssertTrue(waitForToast("O exercício precisa ter pelo menos 1 série.", in: app), "No notice for the last set")
-        XCTAssertEqual(checks(in: app).count, 4, "The last set of an exercise was deleted")
+        XCTAssertTrue(hasSets(4, in: app), "The last set of an exercise was deleted")
         XCTAssertTrue(element("undo", in: app).waitForNonExistence(timeout: 5), "The notice and Desfazer show together")
     }
 
@@ -125,7 +131,7 @@ final class SetSwipeUITests: IronFlowUITestCase {
         continueAfterFailure = false
         let app = launchOnTab("Treinos", seed: [push, "set-types:Push"], extraArguments: longToastArguments)
         startWorkout(named: "Push", in: app)
-        XCTAssertTrue(waitForCount(checks(in: app), 14), "The session should have 14 sets")
+        XCTAssertTrue(waitForSets(14, in: app), "The session should have 14 sets")
         checks(in: app).element(boundBy: 0).tap()
         XCTAssertTrue(element("session.rest", in: app).waitForExistence(timeout: 10), "No rest after checking a set")
 
@@ -164,7 +170,7 @@ final class SetSwipeUITests: IronFlowUITestCase {
         fourth.tap()
         XCTAssertTrue(delete.waitForNonExistence(timeout: 5), "A touch elsewhere did not close the row")
         XCTAssertFalse(fourth.isSelected, "The touch that closed the row checked a set")
-        XCTAssertEqual(checks(in: app).count, 14, "The touch that closed the row changed the sets")
+        XCTAssertTrue(hasSets(14, in: app), "The touch that closed the row changed the sets")
 
         // To the right: "Copiar", at the card's left edge; its button copies.
         let copy = app.buttons["session.set.swipe.copy"]
@@ -176,7 +182,7 @@ final class SetSwipeUITests: IronFlowUITestCase {
         XCTAssertEqual(copy.label, "Copiar série")
         attachScreenshot(named: "162-session-swipe-copy", of: app)
         copy.tap()
-        XCTAssertTrue(waitForCount(checks(in: app), 15), "Copiar did not copy the set")
+        XCTAssertTrue(waitForSets(15, in: app), "Copiar did not copy the set")
         XCTAssertTrue(waitForUndo("Série 2 copiada abaixo", in: app), "No Desfazer after Copiar")
         XCTAssertEqual(types(in: app).element(boundBy: 2).label, "Série 3, Preparatória", "The copy lost its type")
         XCTAssertFalse(copy.exists, "The row stayed open after Copiar")
@@ -185,7 +191,7 @@ final class SetSwipeUITests: IronFlowUITestCase {
         drag(rows(in: app).element(boundBy: 2), by: -110)
         XCTAssertTrue(delete.waitForExistence(timeout: 10), "No Apagar after 110 points")
         delete.tap()
-        XCTAssertTrue(waitForCount(checks(in: app), 14), "Apagar did not delete the set")
+        XCTAssertTrue(waitForSets(14, in: app), "Apagar did not delete the set")
         XCTAssertTrue(waitForUndo("Série 3 apagada", in: app), "No Desfazer after Apagar")
         attachScreenshot(named: "163-session-set-deleted-undo", of: app)
     }
@@ -195,7 +201,7 @@ final class SetSwipeUITests: IronFlowUITestCase {
         continueAfterFailure = false
         let app = launchOnTab("Treinos", seed: [pull], extraArguments: longToastArguments)
         startWorkout(named: "Pull", in: app)
-        XCTAssertTrue(waitForCount(checks(in: app), 6), "The session should have 6 sets")
+        XCTAssertTrue(waitForSets(6, in: app), "The session should have 6 sets")
 
         // "Copiar série", before "Remover série", copies once even with a double tap.
         types(in: app).element(boundBy: 0).tap()
@@ -205,15 +211,15 @@ final class SetSwipeUITests: IronFlowUITestCase {
         XCTAssertTrue(remove.isEnabled, "Remover série unavailable with 3 sets")
         copy.doubleTap()
         XCTAssertTrue(copy.waitForNonExistence(timeout: 10), "Type sheet not closed")
-        XCTAssertTrue(waitForCount(checks(in: app), 7), "Copiar série did not copy")
+        XCTAssertTrue(waitForSets(7, in: app), "Copiar série did not copy")
         XCTAssertTrue(waitForUndo("Série 1 copiada abaixo", in: app), "No Desfazer after Copiar série")
         RunLoop.current.run(until: Date().addingTimeInterval(1))
-        XCTAssertEqual(checks(in: app).count, 7, "A double tap on Copiar série copied twice")
+        XCTAssertTrue(hasSets(7, in: app), "A double tap on Copiar série copied twice")
 
         // With one set left, "Remover série" is unavailable and says why.
         for count in [6, 5, 4] {
             drag(rows(in: app).element(boundBy: 0), by: -200)
-            XCTAssertTrue(waitForCount(checks(in: app), count), "Set not deleted")
+            XCTAssertTrue(waitForSets(count, in: app), "Set not deleted")
         }
         XCTAssertEqual(types(in: app).element(boundBy: 0).label, "Série 1, atual")
         types(in: app).element(boundBy: 0).tap()
@@ -222,7 +228,7 @@ final class SetSwipeUITests: IronFlowUITestCase {
         XCTAssertEqual(element("setType.removeHint", in: app).label, "O exercício precisa ter pelo menos 1 série.")
         XCTAssertTrue(copy.isEnabled, "The last set cannot be copied")
         copy.tap()
-        XCTAssertTrue(waitForCount(checks(in: app), 5), "Copiar série did not copy the last set")
+        XCTAssertTrue(waitForSets(5, in: app), "Copiar série did not copy the last set")
     }
 
     @MainActor
@@ -234,7 +240,7 @@ final class SetSwipeUITests: IronFlowUITestCase {
             extraArguments: longToastArguments + ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         )
         startWorkout(named: "Pull", in: app)
-        XCTAssertTrue(waitForCount(checks(in: app), 6), "The session should have 6 sets")
+        XCTAssertTrue(waitForSets(6, in: app), "The session should have 6 sets")
 
         // With the set in two lines, the button is as tall as the row and still 84 points wide.
         let first = rows(in: app).element(boundBy: 0)
@@ -250,11 +256,11 @@ final class SetSwipeUITests: IronFlowUITestCase {
         XCTAssertEqual(delete.frame.height, first.frame.height, accuracy: 1, "Apagar is not as tall as the row")
         attachScreenshot(named: "165-session-swipe-accessibility", of: app)
         delete.tap()
-        XCTAssertTrue(waitForCount(checks(in: app), 5), "Apagar did not delete the set")
+        XCTAssertTrue(waitForSets(5, in: app), "Apagar did not delete the set")
         let undo = app.buttons["undo.button"]
         XCTAssertTrue(undo.waitForExistence(timeout: 10), "No Desfazer with the largest text")
         XCTAssertGreaterThanOrEqual(undo.frame.height, 44, "Desfazer answers on \(undo.frame.height) points")
         undo.tap()
-        XCTAssertTrue(waitForCount(checks(in: app), 6), "Desfazer did not bring the set back")
+        XCTAssertTrue(waitForSets(6, in: app), "Desfazer did not bring the set back")
     }
 }
