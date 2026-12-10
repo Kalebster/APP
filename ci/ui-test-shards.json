@@ -49,7 +49,8 @@
       "MusclesUITests/testPickerShowsEveryMuscle": 30.0,
       "HistoryUITests/testMonthsOpenAndClose": 45.0,
       "HistoryUITests/testCalendarGoesThroughTheMonths": 35.0,
-      "SetSwipeUITests/testSwipePastHalfDeletesAndCopiesWithUndo": 75.0
+      "SetSwipeUITests/testSwipePastHalfDeletesAndCopiesWithUndo": 75.0,
+      "MoveWorkoutUITests/testTheWorkoutOfTheOtherDayComesToTodayAndThePlanShowsTheSwap": 70.0
     },
     "2": {
       "BMRCalculatorUITests/testChoicesUpToUsingTheGoal": 53.5,
@@ -96,7 +97,8 @@
       "HistoryUITests/testLargestTextKeepsEverythingReadable": 30.0,
       "HistoryUITests/testEmptyHistory": 15.0,
       "SetSwipeUITests/testTheTypeSheetCopiesAndKeepsTheLastSet": 55.0,
-      "SetSwipeUITests/testSwipeWithTheLargestText": 40.0
+      "SetSwipeUITests/testSwipeWithTheLargestText": 40.0,
+      "MoveWorkoutUITests/testThePlanNoticeAndAChangedDayUndoesTheSwap": 50.0
     },
     "3": {
       "BMRCalculatorUITests/testCalculatorWithSavedChoices": 29.6,
@@ -139,7 +141,9 @@
       "ExerciseSwapUITests/testSwapInTheSessionKeepsTheSetsDoneAndThePlan": 120.0,
       "HistoryUITests/testCustomizeChoosesUpToFourInOrderAndKeepsThem": 50.0,
       "HistoryUITests/testSessionDetailShowsTheTypesOfTheSets": 35.0,
-      "SetSwipeUITests/testReleasedPastSixtyPointsTheButtonStaysAndATouchElsewhereCloses": 80.0
+      "SetSwipeUITests/testReleasedPastSixtyPointsTheButtonStaysAndATouchElsewhereCloses": 80.0,
+      "MoveWorkoutUITests/testMoveTodayToARestDayAndUndo": 60.0,
+      "MoveWorkoutUITests/testMoveWithTheLargestText": 45.0
     }
   },
   "separate": {

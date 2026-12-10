@@ -84,8 +84,13 @@ enum ExternalWorkoutError: Error, Equatable {
 
 /// A weekly plan operation that the business rules do not allow.
 enum WeeklyPlanError: Error, Equatable {
-    /// A weekday outside 1 (Monday) to 7 (Sunday).
+    /// A weekday outside 1 (Monday) to 7 (Sunday); for "Mover para outro dia", a day that is not later in
+    /// this week.
     case invalidWeekday
+    /// "Mover para outro dia" with today or the chosen day already in a swap of this week.
+    case dayAlreadyMoved
+    /// "Mover para outro dia" without a planned workout today.
+    case nothingToMove
 }
 
 /// Saving failed. All unsaved changes of the operation were discarded.

@@ -19,8 +19,16 @@ enum UserFacingError {
             case .alreadyMarked:
                 String(localized: "Este dia já está marcado.")
             }
-        case is WeeklyPlanError:
-            String(localized: "Escolha um dia de segunda a domingo.")
+        case let error as WeeklyPlanError:
+            switch error {
+            case .invalidWeekday:
+                String(localized: "Escolha um dia de segunda a domingo.")
+            // As in the model, when a day of the swap is already in another one.
+            case .dayAlreadyMoved:
+                String(localized: "Desfaça a troca de dia antes")
+            case .nothingToMove:
+                String(localized: "Nada programado para hoje.")
+            }
         // A repetition field that is empty or not a whole number, the only input error.
         case is PlannedSetInputError:
             String(localized: "Informe as repetições com números inteiros.")

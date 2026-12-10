@@ -18,11 +18,11 @@ struct UserFacingErrorTests {
             WorkoutError.workoutHasNoExercises, WorkoutError.exerciseMissing, WorkoutError.plannedSetsMissing,
             WorkoutError.invalidPosition,
             SessionError.activeSessionExists, SessionError.multipleActiveSessions, SessionError.sessionNotActive,
-            SessionError.noCompletedSets, SessionError.repsRequired,
+            SessionError.noCompletedSets, SessionError.repsRequired, SessionError.lastSet, SessionError.setNotRestorable,
             ExerciseError.systemExerciseNotEditable, ExerciseError.systemExerciseNotDeletable,
             ExerciseError.confirmationRequired(workoutIDs: []),
             ExternalWorkoutError.futureDay, ExternalWorkoutError.alreadyMarked,
-            WeeklyPlanError.invalidWeekday,
+            WeeklyPlanError.invalidWeekday, WeeklyPlanError.dayAlreadyMoved, WeeklyPlanError.nothingToMove,
         ]
 
         let messages = errors.map { UserFacingError.message(for: $0) }
@@ -51,6 +51,14 @@ struct UserFacingErrorTests {
         #expect(UserFacingError.message(for: SessionError.repsRequired) == "Informe as repetições.")
         #expect(UserFacingError.message(for: SessionError.sessionNotActive) == "Este treino já foi encerrado.")
         #expect(UserFacingError.message(for: ValidationError.invalidReps) == "As repetições devem ser maiores que zero.")
+        #expect(UserFacingError.message(for: SessionError.lastSet) == "O exercício precisa ter pelo menos 1 série.")
+        #expect(UserFacingError.message(for: SessionError.setNotRestorable) == "Não dá mais para desfazer")
+    }
+
+    @Test("Specific messages for Mover para outro dia")
+    func moveMessages() {
+        #expect(UserFacingError.message(for: WeeklyPlanError.dayAlreadyMoved) == "Desfaça a troca de dia antes")
+        #expect(UserFacingError.message(for: WeeklyPlanError.nothingToMove) == "Nada programado para hoje.")
     }
 
     @Test("Save failures and unknown errors get a generic message")

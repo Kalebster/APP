@@ -369,11 +369,14 @@ struct TodayWorkoutContent: Equatable {
     let accessibilityText: String
 
     /// The content for `state`. `summary` ("4 exercícios · 12 séries") and `muscleGroups` describe the
-    /// workout planned for today.
+    /// workout planned for today. `movedAwayText` ("Push foi para sábado. Hoje: Pull.", `TodayMove`), once
+    /// today's workout went to another day, takes the place of the line under the title of a workout still
+    /// to do or of the rest day.
     init(
         state: TodayWorkoutState,
         summary: String = "",
         muscleGroups: [String] = [],
+        movedAwayText: String? = nil,
         now: Date = AppClock.now,
         calendar: Calendar = .current
     ) {
@@ -387,12 +390,13 @@ struct TodayWorkoutContent: Equatable {
             chips = []
             accessibilityText = [String(localized: "Treino em andamento"), title, started].joined(separator: ", ")
         case .scheduled(_, let name):
+            let line = movedAwayText ?? summary
             badge = String(localized: "Programado")
             title = name
-            subtitle = summary
+            subtitle = line
             chips = muscleGroups
             let groups = muscleGroups.joined(separator: " · ")
-            accessibilityText = ([name, String(localized: "programado para hoje"), summary] + (groups.isEmpty ? [] : [groups]))
+            accessibilityText = ([name, String(localized: "programado para hoje"), line] + (groups.isEmpty ? [] : [groups]))
                 .joined(separator: ", ")
         case .scheduledCompleted(let name, let duration):
             badge = String(localized: "Concluído")
@@ -411,7 +415,7 @@ struct TodayWorkoutContent: Equatable {
         case .nothingPlanned:
             badge = String(localized: "Livre")
             title = String(localized: "Descanso hoje")
-            subtitle = String(localized: "Nada programado para hoje. Quer treinar mesmo assim?")
+            subtitle = movedAwayText ?? String(localized: "Nada programado para hoje. Quer treinar mesmo assim?")
             chips = []
             accessibilityText = "\(title). \(subtitle)"
         }

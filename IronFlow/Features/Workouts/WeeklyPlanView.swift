@@ -15,6 +15,8 @@ struct WeeklyPlanView: View {
     @Query(sort: [SortDescriptor(\Workout.createdAt), SortDescriptor(\Workout.name)]) private var workouts: [Workout]
     /// The weekly plan: at most seven records, so all of them are read.
     @Query private var plan: [WeeklyPlanDay]
+    /// The swaps of "Mover para outro dia": a few records, so all of them are read.
+    @Query private var weekSwaps: [WeekPlanSwap]
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -24,6 +26,8 @@ struct WeeklyPlanView: View {
     /// The day just changed, outlined for a moment.
     @State private var changedWeekday: Int?
     @State private var errorMessage: String?
+    /// "Troca de dia desfeita".
+    @State private var toast: ToastMessage?
 
     var body: some View {
         let calendar = TrainingDay.calendar
@@ -35,6 +39,8 @@ struct WeeklyPlanView: View {
         let plannedDays = WeeklyPlanSummary.plannedDayCount(plan: plan, workouts: workouts)
         let week = WeekSummary.week(containing: now, calendar: calendar)
         let byID = Dictionary(workouts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        // The plan itself below; the swaps of this week above it, each with its own "Desfazer".
+        let swaps = WeekPlanSwaps.current(weekSwaps, plan: plan, now: now, calendar: calendar)
 
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
@@ -54,6 +60,27 @@ struct WeeklyPlanView: View {
 
                 goalCard(plannedDays: plannedDays)
                     .padding(.bottom, 6)
+
+                if !swaps.isEmpty {
+                    // 26 points down to the days, as in the model.
+                    VStack(spacing: 8) {
+                        ForEach(swaps) { swap in
+                            if let movedName = swap.fromWorkoutID.flatMap({ byID[$0]?.name }) {
+                                WeekMoveNotice(
+                                    text: WeekPlanSwaps.noticeText(
+                                        movedName: movedName,
+                                        otherName: swap.toWorkoutID.flatMap { byID[$0]?.name },
+                                        from: swap.fromWeekday,
+                                        to: swap.toWeekday
+                                    )
+                                ) {
+                                    undo(swapID: swap.id)
+                                }
+                            }
+                        }
+                    }
+                    .padding(.bottom, 18)
+                }
 
                 ForEach(rows) { row in
                     let workout = row.workoutID.flatMap { byID[$0] }
@@ -123,6 +150,19 @@ struct WeeklyPlanView: View {
         }
         .updatingCurrentDate($now)
         .errorAlert($errorMessage)
+        .toast($toast)
+    }
+
+    /// "Desfazer" of a notice: both days follow the plan again this week. A second tap finds the swap gone
+    /// and does nothing.
+    private func undo(swapID: UUID) {
+        do {
+            if try WeekPlanSwapService(context: context).undo(swapID: swapID) {
+                toast = ToastMessage(String(localized: "Troca de dia desfeita"))
+            }
+        } catch {
+            errorMessage = UserFacingError.message(for: error)
+        }
     }
 
     /// "Meta da semana: 4 treinos" on the highlight, with what it means.
@@ -165,6 +205,62 @@ struct WeeklyPlanView: View {
         } catch {
             errorMessage = UserFacingError.message(for: error)
         }
+    }
+}
+
+/// A swap of "Mover para outro dia" in the Programação semanal: "NESTA SEMANA" and "Push vai de sexta para
+/// sábado, e Pull vem para sexta.", with a white "Desfazer" 12 points after the text (at the right edge
+/// once the text takes two lines), as in the model. On the card with a blue outline; with the accessibility
+/// text sizes, the button goes below the text.
+private struct WeekMoveNotice: View {
+    let text: String
+    let onUndo: @MainActor () -> Void
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .footnote) private var buttonHeight: CGFloat = 32
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+        layout {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Nesta semana")
+                    .scaledFont(11, weight: .bold, lineHeight: 18.0 / 11)
+                    .tracking(0.6)
+                    .textCase(.uppercase)
+                    .foregroundStyle(Theme.Colors.brightText)
+                Text(verbatim: text)
+                    .scaledFont(13, lineHeight: 18.0 / 13)
+                    .foregroundStyle(Theme.Colors.mediumText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("plan.move")
+            Button(action: onUndo) {
+                Text("Desfazer")
+                    .scaledFont(13, weight: .bold)
+                    .foregroundStyle(Theme.Colors.primaryButtonText)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: buttonHeight)
+                    .background(Theme.Colors.primaryButton, in: Capsule())
+                    // 6 points above and below and 4 at the sides answer too, as in the model.
+                    .padding(.vertical, 6)
+                    .padding(.horizontal, 4)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.vertical, -6)
+            .padding(.horizontal, -4)
+            .accessibilityLabel(Text("Desfazer a troca de dia"))
+            .accessibilityIdentifier("plan.move.undo")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // The model's 12, 14, 12 and 12 inside its border of 1, drawn here inside the padding.
+        .padding(EdgeInsets(top: 13, leading: 15, bottom: 13, trailing: 13))
+        .background(Theme.Colors.cardBackground, in: shape)
+        .overlay(shape.strokeBorder(Theme.Colors.accent, lineWidth: 1))
     }
 }
 
