@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A workout in the "Meus treinos" grid: name, what it holds and its muscle groups, a start button (▶)
+/// A workout in the "Meus treinos" grid: name, what it holds and up to 3 of its muscle groups, a start button (▶)
 /// and an options menu (⋮) with "Editar treino", "Renomear treino" and "Excluir treino". The workout planned for today is highlighted, with "HOJE". The card opens
 /// the workout's editor; the other two controls sit over it, not inside its button, so each one is its
 /// own accessibility element. The card fills the height it is given, so the cards of a row match.
@@ -25,6 +25,8 @@ struct WorkoutGridCard: View {
     var body: some View {
         let summary = WorkoutListSummary.cardSummary(for: workout)
         let groups = WorkoutListSummary.muscleGroupsText(WorkoutListSummary.muscleGroups(of: workout))
+        // Up to 3 groups on the card, as in the model; VoiceOver reads them all.
+        let shownGroups = WorkoutListSummary.muscleGroupsText(WorkoutListSummary.cardMuscleGroups(of: workout))
 
         ZStack {
             Button(action: onOpen) {
@@ -53,8 +55,8 @@ struct WorkoutGridCard: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(summary)
                             .scaledFont(11, lineHeight: 1.35)
-                        if !groups.isEmpty {
-                            Text(verbatim: groups)
+                        if !shownGroups.isEmpty {
+                            Text(verbatim: shownGroups)
                                 .scaledFont(11, lineHeight: 1.35)
                         }
                     }

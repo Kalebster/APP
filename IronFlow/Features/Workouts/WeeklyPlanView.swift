@@ -203,9 +203,8 @@ private struct WeeklyPlanDayRow: View {
                         .accessibilityHidden(true)
                     }
                 }
-                Text(detail)
-                    .scaledFont(11)
-                    .lineLimit(lineLimit)
+                // One line, with "+N" for the groups that do not fit, like the model.
+                detail
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             AppIcon(.chevronRight, size: 12)
@@ -222,7 +221,7 @@ private struct WeeklyPlanDayRow: View {
         .contentShape(shape)
     }
 
-    /// Two lines at most, cut at the end; whole with the accessibility text sizes.
+    /// The name: two lines at most, cut at the end; whole with the accessibility text sizes.
     private var lineLimit: Int? {
         dynamicTypeSize.isAccessibilitySize ? nil : 2
     }
@@ -246,11 +245,9 @@ private struct WeeklyPlanDayRow: View {
 
     /// "2 exercícios · 6 séries" and, darker, " · Dorsais · Bíceps"; "Nenhum exercício ainda"; or "Sem
     /// treino neste dia".
-    private var detail: AttributedString {
+    private var detail: WorkoutDetailLine {
         guard let workout else {
-            var text = AttributedString(String(localized: "Sem treino neste dia"))
-            text.foregroundColor = Theme.Colors.secondaryText
-            return text
+            return WorkoutDetailLine(summary: String(localized: "Sem treino neste dia"))
         }
         return WeeklyPlanDaySheet.detail(of: workout)
     }
@@ -275,7 +272,6 @@ struct WeeklyPlanDaySheet: View {
     let onChoose: @MainActor (Workout?) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         FittedSheet {
@@ -301,7 +297,7 @@ struct WeeklyPlanDaySheet: View {
         VStack(spacing: 0) {
             option(
                 title: String(localized: "Descanso"),
-                detail: AttributedString(String(localized: "Sem treino neste dia")),
+                detail: WorkoutDetailLine(summary: String(localized: "Sem treino neste dia")),
                 spoken: [String(localized: "Descanso"), String(localized: "Sem treino neste dia")],
                 isSelected: row.workoutID == nil,
                 identifier: "plan.option.rest"
@@ -329,7 +325,7 @@ struct WeeklyPlanDaySheet: View {
 
     private func option(
         title: String,
-        detail: AttributedString,
+        detail: WorkoutDetailLine,
         spoken: [String],
         isSelected: Bool,
         identifier: String,
@@ -341,10 +337,8 @@ struct WeeklyPlanDaySheet: View {
                     Text(verbatim: title)
                         .scaledFont(14, weight: .bold)
                         .foregroundStyle(Theme.Colors.brightText)
-                    Text(detail)
-                        .scaledFont(11)
-                        .foregroundStyle(Theme.Colors.secondaryText)
-                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+                    // One line, with "+N" for the groups that do not fit, like the model.
+                    detail
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 AppIcon(.check, size: 13)
@@ -373,21 +367,14 @@ struct WeeklyPlanDaySheet: View {
 
     /// "4 exercícios · 15 séries" and, darker, " · Peito · Ombros · Tríceps"; "Nenhum exercício ainda" for a
     /// workout without exercises.
-    static func detail(of workout: Workout) -> AttributedString {
+    static func detail(of workout: Workout) -> WorkoutDetailLine {
         guard !workout.exercises.isEmpty else {
-            var text = AttributedString(String(localized: "Nenhum exercício ainda"))
-            text.foregroundColor = Theme.Colors.secondaryText
-            return text
+            return WorkoutDetailLine(summary: String(localized: "Nenhum exercício ainda"))
         }
-        var text = AttributedString(WorkoutListSummary.cardSummary(for: workout))
-        text.foregroundColor = Theme.Colors.secondaryText
-        let groups = WorkoutListSummary.muscleGroupsText(WorkoutListSummary.muscleGroups(of: workout))
-        if !groups.isEmpty {
-            var groupsText = AttributedString(" · \(groups)")
-            groupsText.foregroundColor = Theme.Colors.dimText
-            text += groupsText
-        }
-        return text
+        return WorkoutDetailLine(
+            summary: WorkoutListSummary.cardSummary(for: workout),
+            groups: WorkoutListSummary.muscleGroups(of: workout)
+        )
     }
 
     /// What VoiceOver reads after a workout's name: "4 exercícios · 15 séries", "Peito · Ombros ·

@@ -62,4 +62,32 @@ struct WorkoutListSummaryTests {
         #expect(WorkoutListSummary.muscleGroups(of: empty).isEmpty)
         #expect(WorkoutListSummary.muscleGroupsText([]) == "")
     }
+
+    @Test("When not every group fits: the groups that fit and +N for the others, down to +N alone")
+    func muscleGroupsThatFit() {
+        let groups: [MuscleGroup] = [.chest, .shoulders, .triceps]
+        #expect(WorkoutListSummary.muscleGroupsText(groups, shown: 3) == "Peito · Ombros · Tríceps")
+        #expect(WorkoutListSummary.muscleGroupsText(groups, shown: 2) == "Peito · Ombros +1")
+        #expect(WorkoutListSummary.muscleGroupsText(groups, shown: 1) == "Peito +2")
+        #expect(WorkoutListSummary.muscleGroupsText(groups, shown: 0) == "+3")
+        // Out of range: every group, or +N alone.
+        #expect(WorkoutListSummary.muscleGroupsText(groups, shown: 9) == "Peito · Ombros · Tríceps")
+        #expect(WorkoutListSummary.muscleGroupsText(groups, shown: -1) == "+3")
+        #expect(WorkoutListSummary.muscleGroupsText([], shown: 0) == "")
+    }
+
+    @Test("A card of the Treinos tab shows the first 3 groups of its workout")
+    func cardShowsThreeGroups() throws {
+        let harness = try ServiceTestHarness()
+        let items = try [
+            ("Supino", MuscleGroup.chest), ("Desenvolvimento", .shoulders), ("Tríceps Corda", .triceps), ("Rosca", .biceps),
+        ].map { name, group in
+            (try harness.exercises.createCustomExercise(name: name, muscleGroup: group), [PlannedSetValues.reps(8, 10)])
+        }
+        let workout = try harness.makeWorkout(name: "Superior", items: items)
+        #expect(WorkoutListSummary.muscleGroups(of: workout) == [.chest, .shoulders, .triceps, .biceps])
+        #expect(WorkoutListSummary.cardMuscleGroups(of: workout) == [.chest, .shoulders, .triceps])
+        let short = try harness.makeWorkout(name: "Curto", items: Array(items.prefix(2)))
+        #expect(WorkoutListSummary.cardMuscleGroups(of: short) == [.chest, .shoulders])
+    }
 }

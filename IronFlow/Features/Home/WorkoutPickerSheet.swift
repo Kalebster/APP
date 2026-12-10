@@ -74,7 +74,7 @@ struct WorkoutPickerSheet: View {
 }
 
 /// A workout of the picker: its name ("HOJE" when planned for today), "4 exercícios · 15 séries" with
-/// its muscle groups, and the white ▶. A workout without
+/// its muscle groups on one line ("+N" for those that do not fit), and the white ▶. A workout without
 /// exercises is faded, without ▶. VoiceOver reads all of it as one button.
 private struct WorkoutPickerRow: View {
     let workout: Workout
@@ -102,10 +102,16 @@ private struct WorkoutPickerRow: View {
                         )
                     }
                 }
-                Text(detail(isEmpty: isEmpty))
-                    .scaledFont(11)
-                    // One line, cut at its end, like the model; whole with the accessibility text sizes.
-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                // One line, with "+N" for the groups that do not fit, like the model; whole with the
+                // accessibility text sizes.
+                if isEmpty {
+                    WorkoutDetailLine(summary: String(localized: "Sem exercícios · adicione na tela Treinos"))
+                } else {
+                    WorkoutDetailLine(
+                        summary: WorkoutListSummary.cardSummary(for: workout),
+                        groups: WorkoutListSummary.muscleGroups(of: workout)
+                    )
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if !isEmpty {
@@ -123,25 +129,6 @@ private struct WorkoutPickerRow: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: accessibilityText(isEmpty: isEmpty)))
-    }
-
-    /// "4 exercícios · 15 séries" and, darker, " · Peito · Ombros · Tríceps"; for a workout without
-    /// exercises, "Sem exercícios · adicione na tela Treinos".
-    private func detail(isEmpty: Bool) -> AttributedString {
-        guard !isEmpty else {
-            var text = AttributedString(String(localized: "Sem exercícios · adicione na tela Treinos"))
-            text.foregroundColor = Theme.Colors.secondaryText
-            return text
-        }
-        var text = AttributedString(WorkoutListSummary.cardSummary(for: workout))
-        text.foregroundColor = Theme.Colors.secondaryText
-        let groups = WorkoutListSummary.muscleGroupsText(WorkoutListSummary.muscleGroups(of: workout))
-        if !groups.isEmpty {
-            var groupsText = AttributedString(" · \(groups)")
-            groupsText.foregroundColor = Theme.Colors.dimText
-            text += groupsText
-        }
-        return text
     }
 
     /// "Push, hoje, 4 exercícios · 15 séries, Peito · Ombros · Tríceps"; "Costas e Bíceps, Sem exercícios ·

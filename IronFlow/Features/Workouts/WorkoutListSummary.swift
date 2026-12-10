@@ -30,6 +30,22 @@ enum WorkoutListSummary {
         groups.map { String(localized: $0.displayName) }.joined(separator: " · ")
     }
 
+    /// The first `shown` of the groups and "+N" for the others, as in the model's rows: "Peito · Ombros
+    /// +1", "+3"; every group when `shown` is their count.
+    static func muscleGroupsText(_ groups: [MuscleGroup], shown: Int) -> String {
+        let shown = min(max(shown, 0), groups.count)
+        let names = muscleGroupsText(Array(groups.prefix(shown)))
+        guard shown < groups.count else { return names }
+        let more = "+\(groups.count - shown)"
+        return names.isEmpty ? more : "\(names) \(more)"
+    }
+
+    /// The groups a workout card of the Treinos tab shows: the first 3, as in the model. VoiceOver reads them
+    /// all (`muscleGroups(of:)`).
+    static func cardMuscleGroups(of workout: Workout) -> [MuscleGroup] {
+        Array(muscleGroups(of: workout).prefix(3))
+    }
+
     /// What a workout card says about its content: "3 exercícios · 12 séries", "1 exercício · 3 séries",
     /// or "Nenhum exercício" when the workout has none.
     static func cardSummary(exercises: Int, sets: Int) -> String {
