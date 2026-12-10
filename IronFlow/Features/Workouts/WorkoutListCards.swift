@@ -52,6 +52,9 @@ struct WorkoutGridCard: View {
                             // The room of the ⋮ menu, which sits over the top corner.
                             .padding(.trailing, 26)
                     }
+                    // Without "HOJE", the model's row holds the name and the ⋮ (27, 5 of it below the row):
+                    // the row is never lower than 22.
+                    .frame(minHeight: isToday ? nil : 22, alignment: .topLeading)
                     // One line under the other, 1,35 times the size each, as the model's two lines.
                     VStack(alignment: .leading, spacing: 0) {
                         Text(summary)

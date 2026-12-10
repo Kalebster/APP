@@ -427,7 +427,8 @@ struct EditorOrderingRow: View {
         HStack(spacing: 10) {
             HStack(spacing: 10) {
                 EditorExerciseTile(exercise: exercise)
-                VStack(alignment: .leading, spacing: 2) {
+                // 1 between the name and the count, as in the model.
+                VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: name)
                         .scaledFont(14, weight: .heavy)
                         .fixedSize(horizontal: false, vertical: true)
