@@ -114,6 +114,12 @@ enum Theme {
         static let chartRule = Color(.chartRule)
         /// The lines between the rows of the "Tipos de máquina" sheet: white at 8%.
         static let sheetListSeparator = Color(.sheetListSeparator)
+        // The muscle regions of the exercise filters.
+        /// The box of the open region's muscles, below the first line of filters: white at 4.5%.
+        static let muscleBoxBackground = Color(.muscleBoxBackground)
+        /// The outline of the region whose muscle is chosen: white at 55% (the same value as
+        /// `currentCheckBorder`).
+        static let openRegionBorder = Color(.currentCheckBorder)
     }
 
     enum Metrics {

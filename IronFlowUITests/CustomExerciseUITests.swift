@@ -296,7 +296,7 @@ final class CustomExerciseUITests: IronFlowUITestCase {
     func testCreateWithTheFiltersAndFromTheEmptySearch() throws {
         continueAfterFailure = false
         let app = launchOnTab("Exercícios", extraArguments: lastingToastArguments)
-        tapFilter(app.buttons["exercises.filter.chest"], changing: element("exercises.count", in: app))
+        chooseMuscle("chest", prefix: "exercises", in: app)
         let dumbbells = app.buttons["exercises.equipment.dumbbell"]
         XCTAssertTrue(dumbbells.waitForExistence(timeout: 10), "No Halteres")
         tapFilter(dumbbells, changing: element("exercises.count", in: app))

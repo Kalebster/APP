@@ -289,10 +289,8 @@ final class WorkoutUITests: IronFlowUITestCase {
         // the workout saying so, its sheet with that combination off, and two more chosen.
         scrollToBottom(in: app)
         app.buttons["workout.addExercises"].tap()
-        let chest = app.buttons["picker.filter.chest"]
-        XCTAssertTrue(chest.waitForExistence(timeout: 10), "Chest filter not shown")
-        // The picker has no count: the first card changes from the first exercise of all to the first of the chest.
-        tapFilter(chest, changing: app.buttons.matching(identifier: "picker.card").element(boundBy: 0))
+        XCTAssertTrue(app.textFields["picker.search"].waitForExistence(timeout: 10), "The picker did not open")
+        chooseMuscle("chest", prefix: "picker", in: app)
         let inWorkout = pickerCard("Crucifixo Alto", in: app)
         XCTAssertTrue(inWorkout.waitForExistence(timeout: 10), "Exercise not found in the picker")
         XCTAssertTrue(inWorkout.label.hasSuffix("no treino: Polia"), "Missing 'No treino': \(inWorkout.label)")

@@ -90,17 +90,100 @@ struct ExerciseCatalogTests {
 
     // MARK: - Group filters
 
-    @Test("The group filters are Todos, the 16 groups in the approved order, and Meus only with an exercise of the user's own")
+    @Test("The group filters are Todos, the 4 regions, the 16 groups in the approved order, and Meus only with an exercise of the user's own")
     func groupFilters() {
+        let regions: [ExerciseCatalog.GroupFilter] = [.region(.trunk), .region(.back), .region(.arms), .region(.legs)]
         let groups: [ExerciseCatalog.GroupFilter] = [
             .group(.chest), .group(.back), .group(.upperBack), .group(.traps), .group(.lowerBack), .group(.shoulders),
             .group(.biceps), .group(.triceps), .group(.forearms), .group(.abs), .group(.quadriceps),
             .group(.hamstrings), .group(.glutes), .group(.adductors), .group(.calves), .group(.fullBody),
         ]
-        #expect(ExerciseCatalog.groupFilters(in: items()) == [.all] + groups)
-        #expect(ExerciseCatalog.groupFilters(in: items([custom("Meu Supino", .chest)])) == [.all, .mine] + groups)
+        #expect(ExerciseCatalog.groupFilters(in: items()) == [.all] + regions + groups)
+        #expect(ExerciseCatalog.groupFilters(in: items([custom("Meu Supino", .chest)])) == [.all, .mine] + regions + groups)
         // A custom exercise of a group no base has adds it.
         #expect(ExerciseCatalog.groupFilters(in: items([custom("Meu", .other)])).last == .group(.other))
+        // A region is offered only with a row of one of its muscles.
+        let onlyLegs = items().filter { $0.group == .glutes }
+        #expect(ExerciseCatalog.groupFilters(in: onlyLegs) == [.all, .region(.legs), .group(.glutes)])
+    }
+
+    @Test("The regions hold every muscle group but Corpo inteiro and Outro, each in one region, in the group order")
+    func regions() {
+        #expect(MuscleRegion.allCases.map { String(localized: $0.displayName) } == ["Tronco", "Costas", "Braços", "Pernas"])
+        #expect(MuscleRegion.trunk.groups == [.chest, .abs])
+        #expect(MuscleRegion.back.groups == [.back, .upperBack, .traps, .lowerBack])
+        #expect(MuscleRegion.arms.groups == [.shoulders, .biceps, .triceps, .forearms])
+        #expect(MuscleRegion.legs.groups == [.quadriceps, .hamstrings, .glutes, .adductors, .calves])
+        for group in MuscleGroup.allCases {
+            let holding = MuscleRegion.allCases.filter { $0.groups.contains(group) }
+            #expect(holding.count == ([.fullBody, .other].contains(group) ? 0 : 1), "\(group)")
+            #expect(group.region == holding.first)
+        }
+        for region in MuscleRegion.allCases {
+            #expect(region.groups == MuscleGroup.allCases.filter(region.groups.contains), "\(region)")
+        }
+    }
+
+    @Test("The first line has Todos, Meus, the regions and the groups in no region; a region, or one of its muscles, opens its muscles")
+    func groupChipsLayout() {
+        let all = items([custom("Meu Supino", .chest), custom("Meu", .other)])
+        let top: [ExerciseCatalog.GroupFilter] = [.all, .mine, .region(.trunk), .region(.back), .region(.arms), .region(.legs), .group(.fullBody), .group(.other)]
+
+        let closed = ExerciseCatalog.groupChips(in: all, shown: .all)
+        #expect(closed == ExerciseCatalog.GroupChips(top: top, openRegion: nil, muscles: []))
+        #expect(ExerciseCatalog.groupChips(in: all, shown: .mine).openRegion == nil)
+        #expect(ExerciseCatalog.groupChips(in: all, shown: .group(.fullBody)).openRegion == nil)
+
+        let back = ExerciseCatalog.groupChips(in: all, shown: .region(.back))
+        #expect(back.top == top)
+        #expect(back.openRegion == .back)
+        #expect(back.muscles == [.group(.back), .group(.upperBack), .group(.traps), .group(.lowerBack)])
+
+        let glutes = ExerciseCatalog.groupChips(in: all, shown: .group(.glutes))
+        #expect(glutes.openRegion == .legs)
+        #expect(glutes.muscles == [.group(.quadriceps), .group(.hamstrings), .group(.glutes), .group(.adductors), .group(.calves)])
+
+        // Only the muscles with a row are in the box.
+        let fewer = all.filter { $0.group != .abs }
+        #expect(ExerciseCatalog.groupChips(in: fewer, shown: .region(.trunk)).muscles == [.group(.chest)])
+    }
+
+    @Test("A tap on the region chosen goes back to Todos; any other tap chooses its filter")
+    func tappingAFilter() {
+        #expect(ExerciseCatalog.filter(tapping: .region(.legs), shown: .region(.legs)) == .all)
+        #expect(ExerciseCatalog.filter(tapping: .region(.legs), shown: .group(.glutes)) == .region(.legs))
+        #expect(ExerciseCatalog.filter(tapping: .region(.legs), shown: .all) == .region(.legs))
+        #expect(ExerciseCatalog.filter(tapping: .group(.glutes), shown: .group(.glutes)) == .group(.glutes))
+        #expect(ExerciseCatalog.filter(tapping: .group(.glutes), shown: .region(.legs)) == .group(.glutes))
+        #expect(ExerciseCatalog.filter(tapping: .all, shown: .all) == .all)
+    }
+
+    @Test("A region keeps the rows, the equipment and the count of all its muscles; one no longer offered falls back to Todos")
+    func regionFilter() {
+        let all = items([custom("Meu Supino", .chest), custom("Minha Remada", .back)])
+        let trunk = ExerciseCatalog.filtered(all, group: .region(.trunk), equipment: nil, search: "")
+        let chest = ExerciseCatalog.filtered(all, group: .group(.chest), equipment: nil, search: "")
+        let abs = ExerciseCatalog.filtered(all, group: .group(.abs), equipment: nil, search: "")
+        #expect(trunk.count == chest.count + abs.count)
+        #expect(Set(trunk.map(\.id)) == Set((chest + abs).map(\.id)))
+        // In the list's order.
+        #expect(trunk == all.filter { [.chest, .abs].contains($0.group) })
+        #expect(names(trunk).contains("Meu Supino"))
+
+        // The equipment of the region is that of its muscles together.
+        let legs = MuscleRegion.legs.groups.reduce(into: Set<Equipment>()) { used, group in
+            used.formUnion(ExerciseCatalog.equipment(for: .group(group), in: all))
+        }
+        #expect(ExerciseCatalog.equipment(for: .region(.legs), in: all) == Equipment.allCases.filter(legs.contains))
+        #expect(ExerciseCatalog.equipment(.kettlebell, for: .region(.legs), in: all) == .kettlebell)
+
+        // With the search and an equipment.
+        let barbellBench = ExerciseCatalog.filtered(all, group: .region(.trunk), equipment: .barbell, search: "supino")
+        #expect(names(barbellBench) == ["Supino Declinado", "Supino Inclinado", "Supino Reto"])
+
+        #expect(ExerciseCatalog.groupFilter(.region(.trunk), in: all) == .region(.trunk))
+        #expect(ExerciseCatalog.groupFilter(.region(.arms), in: all.filter { $0.group == .chest }) == .all)
+        #expect(ExerciseCatalog.isFiltering(group: .region(.arms), equipment: nil))
     }
 
     @Test("A group keeps its bases and the user's own of it; Meus keeps the user's own of every group; a filter no longer offered falls back to Todos")

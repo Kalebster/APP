@@ -137,7 +137,8 @@ struct ExercisePickerView: View {
                     searchText: $searchText,
                     chosenGroup: $chosenGroup,
                     chosenEquipment: $chosenEquipment,
-                    identifierPrefix: "picker"
+                    identifierPrefix: "picker",
+                    regionChevronSpacing: 7
                 )
                 cards(shown, group: group, equipment: equipment)
                     .padding(.horizontal, Theme.Metrics.screenPadding)

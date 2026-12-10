@@ -54,11 +54,23 @@ enum ExerciseCatalog {
         }
     }
 
-    /// The group filter: every exercise, the user's own ("Meus") or one muscle group.
+    /// The group filter: every exercise, the user's own ("Meus"), a whole region ("Tronco") or one muscle
+    /// group.
     enum GroupFilter: Hashable {
         case all
         case mine
+        case region(MuscleRegion)
         case group(MuscleGroup)
+    }
+
+    /// The group filters as they are laid out: the first line ("Todos", "Meus", the regions, then the groups
+    /// in no region) and, when a region or one of its muscles is chosen, the box of that region's muscles.
+    struct GroupChips: Equatable {
+        let top: [GroupFilter]
+        /// The region whose muscles are shown below the first line.
+        let openRegion: MuscleRegion?
+        /// The muscles of the open region that have a row.
+        let muscles: [GroupFilter]
     }
 
     /// The 103 bases as rows, built once.
@@ -129,12 +141,41 @@ enum ExerciseCatalog {
     }
 
     /// The group filters offered: "Todos", "Meus" when there is an active exercise of the user's own (or,
-    /// in the Exercícios tab, an archived one: `hasArchivedCustom`), and the groups that have a row, in the
-    /// group order.
+    /// in the Exercícios tab, an archived one: `hasArchivedCustom`), the regions with a row, in the region
+    /// order, and the groups that have a row, in the group order.
     static func groupFilters(in items: [Item], hasArchivedCustom: Bool = false) -> [GroupFilter] {
         let groups = Set(items.map(\.group))
         let mine: [GroupFilter] = hasArchivedCustom || items.contains(where: \.isCustom) ? [.mine] : []
-        return [.all] + mine + MuscleGroup.allCases.filter(groups.contains).map(GroupFilter.group)
+        let regions = MuscleRegion.allCases.filter { $0.groups.contains(where: groups.contains) }
+        return [.all] + mine + regions.map(GroupFilter.region) + MuscleGroup.allCases.filter(groups.contains).map(GroupFilter.group)
+    }
+
+    /// The filters offered (`groupFilters`) as they are laid out, with the region of the filter shown open:
+    /// the region chosen, or that of the muscle chosen.
+    static func groupChips(in items: [Item], hasArchivedCustom: Bool = false, shown: GroupFilter) -> GroupChips {
+        let offered = groupFilters(in: items, hasArchivedCustom: hasArchivedCustom)
+        let openRegion: MuscleRegion? = switch shown {
+        case .region(let region): region
+        case .group(let group): group.region
+        case .all, .mine: nil
+        }
+        let top = offered.filter { filter in
+            if case .group(let group) = filter { return group.region == nil }
+            return true
+        }
+        let muscles = openRegion.map { region in
+            offered.filter { filter in
+                if case .group(let group) = filter { return group.region == region }
+                return false
+            }
+        } ?? []
+        return GroupChips(top: top, openRegion: openRegion, muscles: muscles)
+    }
+
+    /// The filter a tap on a chip chooses: a tap on the region chosen goes back to "Todos".
+    static func filter(tapping filter: GroupFilter, shown: GroupFilter) -> GroupFilter {
+        if case .region = filter, filter == shown { return .all }
+        return filter
     }
 
     /// The group filter in use: the one chosen, or "Todos" when it is no longer offered (its last
@@ -183,7 +224,7 @@ enum ExerciseCatalog {
         }
     }
 
-    /// Whether a group other than "Todos", or an equipment, narrows the list.
+    /// Whether a group or region other than "Todos", or an equipment, narrows the list.
     static func isFiltering(group: GroupFilter, equipment: Equipment?) -> Bool {
         group != .all || equipment != nil
     }
@@ -198,6 +239,7 @@ enum ExerciseCatalog {
         switch group {
         case .all: true
         case .mine: item.isCustom
+        case .region(let region): region.groups.contains(item.group)
         case .group(let muscleGroup): item.group == muscleGroup
         }
     }

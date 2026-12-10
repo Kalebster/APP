@@ -204,6 +204,46 @@ extension XCTestCase {
         }
     }
 
+    /// The region of each muscle chip of the group filters (Ajustar o treino na hora, parte 2): a muscle is
+    /// shown only in its region's box, opened by a tap on the region.
+    static let muscleRegions: [String: String] = [
+        "chest": "trunk", "abs": "trunk",
+        "back": "back", "upperBack": "back", "traps": "back", "lowerBack": "back",
+        "shoulders": "arms", "biceps": "arms", "triceps": "arms", "forearms": "arms",
+        "quadriceps": "legs", "hamstrings": "legs", "glutes": "legs", "adductors": "legs", "calves": "legs",
+    ]
+
+    /// The chip of a muscle (`chest`) of the list or picker with `prefix` ("exercises", "picker"), its region
+    /// opened first when its box is not: a tap on the region, which also filters the whole region.
+    @MainActor
+    func muscleChip(_ muscle: String, prefix: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let chip = app.buttons["\(prefix).filter.\(muscle)"]
+        guard let region = Self.muscleRegions[muscle] else { return chip }
+        let regionChip = app.buttons["\(prefix).filter.region.\(region)"]
+        XCTAssertTrue(regionChip.waitForExistence(timeout: 10), "No region \(region)", file: file, line: line)
+        if !chip.exists {
+            tapFilter(regionChip, changing: chip)
+            XCTAssertTrue(chip.waitForExistence(timeout: 10), "\(muscle) not shown in its region", file: file, line: line)
+        }
+        return chip
+    }
+
+    /// Chooses a muscle (`chest`) of the list or picker with `prefix`, opening its region first, and waits
+    /// until it is chosen; a lost tap is repeated once, as in `tapFilter`.
+    @MainActor
+    @discardableResult
+    func chooseMuscle(_ muscle: String, prefix: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let chip = muscleChip(muscle, prefix: prefix, in: app, file: file, line: line)
+        chip.tap()
+        if !waitUntilSelected(chip, timeout: 5), !chip.isSelected {
+            XCTContext.runActivity(named: "Tap lost: tapping the muscle once more") { _ in
+                chip.tap()
+            }
+        }
+        XCTAssertTrue(waitUntilSelected(chip, timeout: 10), "\(muscle) not chosen", file: file, line: line)
+        return chip
+    }
+
     @MainActor
     private func waitUntilSelected(_ tab: XCUIElement, timeout: TimeInterval) -> Bool {
         let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: tab)
