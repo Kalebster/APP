@@ -5,8 +5,8 @@ import SwiftData
 /// gets the day and the time zone of the device (as the app counted its day until then), every finished
 /// session its totals (`SessionTotals`) and whether each of its exercises is assisted
 /// (`Session.recordAssistedExercises`), every exercise of a session in progress started from a workout the
-/// exercise of that workout it came from (`Session.linkToPlan`), and the current week the goal of the weekly
-/// plan of that day (`WeekGoals`). Nothing is removed, and nothing else changes.
+/// exercise of that workout it came from, and its sets the planned sets they came from (`Session.linkToPlan`),
+/// and the current week the goal of the weekly plan of that day (`WeekGoals`). Nothing is removed, and nothing else changes.
 enum SessionRecordsMigration {
     static func fill(_ context: ModelContext, now: Date = AppClock.now, calendar: Calendar = TrainingDay.calendar) throws {
         let timeZone = calendar.timeZone

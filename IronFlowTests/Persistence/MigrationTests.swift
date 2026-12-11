@@ -561,6 +561,8 @@ struct MigrationTests {
         var withoutSetsID = UUID()
         var activeID = UUID()
         var benchItemID = UUID()
+        var benchPlannedSetID = UUID()
+        var benchID = UUID()
 
         do {
             // Written by the frozen main models of version 8, as version 8 did.
@@ -582,6 +584,8 @@ struct MigrationTests {
             withoutSetsID = graph.withoutSets.id
             activeID = graph.active.id
             benchItemID = try #require(graph.workout.exercises.first { $0.sortIndex == 0 }).id
+            benchPlannedSetID = graph.benchPlannedSet.id
+            benchID = graph.bench.id
             history = try frozenV8HistorySnapshot(context)
             details = try frozenV8DetailSnapshot(context)
             bodyData = try frozenBodyDataSnapshot(context)
@@ -590,7 +594,7 @@ struct MigrationTests {
             plan = try weeklyPlanSnapshot(context)
         }
         #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v8, "Not a version 8 store")
-        #expect(history.count == 23)
+        #expect(history.count == 24)
 
         do {
             let migrated = try ModelContainerFactory.makePersistent(at: storeURL)
@@ -612,11 +616,17 @@ struct MigrationTests {
             let active = try #require(try fetchSession(id: activeID, in: context))
             #expect(active.isActive)
             #expect(SessionTotals(recordedIn: active) == SessionTotals())
-            #expect(active.orderedExercises[0].orderedSetLogs.map(\.isCompleted) == [true, false])
-            // The exercise of the session in progress is linked to the one of its workout, so finishing it can
-            // offer to update the plan; the finished sessions are history and get no link. No week has a swap.
+            #expect(active.orderedExercises[0].orderedSetLogs.map(\.isCompleted) == [true, false, false])
+            // The exercise of the session in progress is linked to the one of its workout, with the exercise
+            // the plan had there, so finishing it can offer to update the plan; the finished sessions are
+            // history and get no link. No week has a swap.
             #expect(active.orderedExercises.map(\.plannedExerciseID) == [benchItemID])
-            #expect(finished.exercises.allSatisfy { $0.plannedExerciseID == nil })
+            #expect(active.orderedExercises.map(\.startExerciseID) == [benchID])
+            #expect(finished.exercises.allSatisfy { $0.plannedExerciseID == nil && $0.startExerciseID == nil })
+            #expect(finished.exercises.flatMap(\.setLogs).allSatisfy { $0.plannedSetID == nil })
+            // Its sets created with it take the planned sets in order: the plan has one, so the second set
+            // stays without one, and so does the set added during the session.
+            #expect(active.orderedExercises[0].orderedSetLogs.map(\.plannedSetID) == [benchPlannedSetID, nil, nil])
             #expect(try context.fetchCount(FetchDescriptor<WeekPlanSwap>()) == 0)
 
             // Finishing the session in progress records its totals, as for any session.
@@ -645,6 +655,8 @@ struct MigrationTests {
         #expect(SessionTotals(recordedIn: finished) == FrozenV8Graph.finishedTotals)
         #expect(try fetchSession(id: activeID, in: context)?.volumeKg == 600)
         #expect(try fetchSession(id: activeID, in: context)?.orderedExercises.map(\.plannedExerciseID) == [benchItemID])
+        // Finished, it kept only its set done, with its planned set.
+        #expect(try fetchSession(id: activeID, in: context)?.orderedExercises.first?.orderedSetLogs.map(\.plannedSetID) == [benchPlannedSetID])
     }
 
     @Test("A version 8 store with 3 years of training migrates to version 9 with the totals of every session, in a measured time")

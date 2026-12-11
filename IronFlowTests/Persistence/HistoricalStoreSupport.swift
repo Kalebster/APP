@@ -603,13 +603,16 @@ func frozenV7SetTypeKeys(_ context: ModelContext) throws -> [String] {
 /// A version 8 store as that version wrote it, with the frozen version 8 classes: a built-in exercise and
 /// an exercise of the user's own done on a Graviton (assisted: its load is not lifted), the "Push" plan
 /// with both, a finished session with sets of every type, done and not done, a finished session without a
-/// set done, and a session still in progress with a set done.
+/// set done, and a session still in progress with a set done, a set not done and a set added during it.
 @MainActor
 struct FrozenV8Graph {
     let workout: SchemaV8.Workout
     let finished: SchemaV8.Session
     let withoutSets: SchemaV8.Session
     let active: SchemaV8.Session
+    /// The planned set of "Supino Reto (Barra)" in "Push".
+    let benchPlannedSet: SchemaV8.PlannedSet
+    let bench: SchemaV8.Exercise
 
     /// The totals the migration records for `finished`: four sets done without the warm-up (a working set
     /// on the Graviton among them), their repetitions, two exercises, and 60 × 10 + 70 × 8 + 72.5 × 6 kg
@@ -628,6 +631,7 @@ struct FrozenV8Graph {
 
         let workout = SchemaV8.Workout(name: "Push")
         context.insert(workout)
+        var plannedSets: [SchemaV8.PlannedSet] = []
         for (index, exercise) in [bench, assisted].enumerated() {
             let item = SchemaV8.WorkoutExercise(sortIndex: index)
             context.insert(item)
@@ -637,6 +641,7 @@ struct FrozenV8Graph {
             let planned = SchemaV8.PlannedSet(sortIndex: 0, weightKg: index == 0 ? 60 : 30, repsMin: 8, repsMax: 10)
             context.insert(planned)
             planned.workoutExercise = item
+            plannedSets.append(planned)
         }
 
         let finished = insertSession(of: workout, startedAt: SampleGraph.sessionStart, into: context)
@@ -652,9 +657,14 @@ struct FrozenV8Graph {
         insertPerformed(bench, at: 0, in: withoutSets, sets: [(60, 10, .working, false)], into: context)
 
         let active = insertSession(of: workout, startedAt: SampleGraph.sessionEnd.addingTimeInterval(86_400), into: context)
-        insertPerformed(bench, at: 0, in: active, sets: [(60, 10, .working, true), (60, nil, .working, false)], into: context)
+        let activeBench = insertPerformed(bench, at: 0, in: active, sets: [(60, 10, .working, true), (60, nil, .working, false)], into: context)
+        // "+ série" 10 minutes in: created after the session, it is a set more than the plan.
+        let added = SchemaV8.SetLog(sortIndex: 2, weightKg: 60, reps: nil, targetWeightKg: 60, targetRepsMin: 8, targetRepsMax: 10, setType: .working)
+        context.insert(added)
+        added.createdAt = active.startedAt.addingTimeInterval(600)
+        added.sessionExercise = activeBench
 
-        return FrozenV8Graph(workout: workout, finished: finished, withoutSets: withoutSets, active: active)
+        return FrozenV8Graph(workout: workout, finished: finished, withoutSets: withoutSets, active: active, benchPlannedSet: plannedSets[0], bench: bench)
     }
 
     private static func insertSession(of workout: SchemaV8.Workout, startedAt: Date, into context: ModelContext) -> SchemaV8.Session {
@@ -664,14 +674,16 @@ struct FrozenV8Graph {
         return session
     }
 
-    /// A performed exercise with `sets` (load, repetitions, type, done), each done set done 5 minutes in.
+    /// A performed exercise with `sets` (load, repetitions, type, done), created with the session as version
+    /// 8 did, each done set done 5 minutes in.
+    @discardableResult
     private static func insertPerformed(
         _ exercise: SchemaV8.Exercise,
         at index: Int,
         in session: SchemaV8.Session,
         sets: [(Double, Int?, SetType, Bool)],
         into context: ModelContext
-    ) {
+    ) -> SchemaV8.SessionExercise {
         let performed = SchemaV8.SessionExercise(sortIndex: index, exerciseNameSnapshot: exercise.name, muscleGroupSnapshot: MuscleGroup(storageKey: exercise.muscleGroupRaw))
         context.insert(performed)
         performed.session = session
@@ -682,7 +694,9 @@ struct FrozenV8Graph {
             log.sessionExercise = performed
             log.isCompleted = values.3
             log.completedAt = values.3 ? session.startedAt.addingTimeInterval(300) : nil
+            log.createdAt = session.startedAt
         }
+        return performed
     }
 }
 

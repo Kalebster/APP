@@ -938,7 +938,8 @@ struct SessionServiceTests {
             targetWeightKg: 22.25,
             targetRepsMin: 6,
             targetRepsMax: 8,
-            setTypeRaw: SetType.failure.rawValue
+            setTypeRaw: SetType.failure.rawValue,
+            plannedSetID: workout.orderedExercises[0].orderedPlannedSets[1].id
         ))
     }
 
@@ -967,6 +968,9 @@ struct SessionServiceTests {
         #expect(copy.targetRepsMax == 10)
         #expect(copy.isCompleted == false)
         #expect(copy.completedAt == nil)
+        // A set more than the plan: no planned set.
+        #expect(logs[0].plannedSetID != nil)
+        #expect(copy.plannedSetID == nil)
         #expect(copy.createdAt == harness.clock.current)
         #expect(session.updatedAt == harness.clock.current)
         #expect(try planCounts() == plan)
@@ -1004,6 +1008,9 @@ struct SessionServiceTests {
         #expect(restored.isCompleted)
         #expect(restored.completedAt == completedAt)
         #expect(restored.targetRepsMin == 6)
+        #expect(restored.plannedSetID == workout.orderedExercises[0].orderedPlannedSets[1].id)
+        // The set added during the session has no planned set.
+        #expect(logs[2].plannedSetID == nil)
         #expect(session.updatedAt == harness.clock.current)
         #expect(try count(SetLog.self, in: harness.context) == 4)
         #expect(harness.context.hasChanges == false)

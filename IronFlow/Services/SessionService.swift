@@ -35,6 +35,8 @@ struct RemovedSet: Equatable, Sendable {
     let targetRepsMin: Int?
     let targetRepsMax: Int?
     let setTypeRaw: String
+    /// The planned set it came from (`SetLog.plannedSetID`), which it keeps once back.
+    var plannedSetID: UUID?
 }
 
 /// Business rules for performed workouts (sessions) and their sets.
@@ -141,10 +143,12 @@ struct SessionService {
             performed.exercise = entry.exercise
             performed.restSeconds = entry.restSeconds
             performed.plannedExerciseID = entry.item
+            performed.startExerciseID = entry.exercise.id
 
             for (setIndex, planned) in entry.sets.enumerated() {
-                makeSetLog(sortIndex: setIndex, planned: PlannedSetValues(planned), setType: planned.setType, at: timestamp)
-                    .sessionExercise = performed
+                let log = makeSetLog(sortIndex: setIndex, planned: PlannedSetValues(planned), setType: planned.setType, at: timestamp)
+                log.plannedSetID = planned.id
+                log.sessionExercise = performed
             }
         }
 
@@ -206,7 +210,7 @@ struct SessionService {
     }
 
     /// Appends a set to a performed exercise of the active session, with the load and targets of its last
-    /// set and no repetitions. It follows the editor's rule for its type (`SetType.typeOfCopy`): a copy
+    /// set, no repetitions and no planned set (a set more than the plan). It follows the editor's rule for its type (`SetType.typeOfCopy`): a copy
     /// of a failure set is a failure set, and of a warm-up or feeder set a working set. Changes only the
     /// session, never the planned workout.
     @discardableResult
@@ -223,7 +227,8 @@ struct SessionService {
     }
 
     /// Copies a set of the active session right below it: the same type, load, repetitions and targets, not
-    /// done. The sets after it move down. Changes only the session, never the planned workout.
+    /// done, and no planned set (a set more than the plan). The sets after it move down. Changes only the
+    /// session, never the planned workout.
     @discardableResult
     func copySet(_ log: SetLog) throws -> SetLog {
         let session = try activeSession(of: log)
@@ -275,7 +280,8 @@ struct SessionService {
             targetWeightKg: log.targetWeightKg,
             targetRepsMin: log.targetRepsMin,
             targetRepsMax: log.targetRepsMax,
-            setTypeRaw: log.setTypeRaw
+            setTypeRaw: log.setTypeRaw,
+            plannedSetID: log.plannedSetID
         )
         let timestamp = now()
         SortIndexing.renumber(ordered.filter { $0.id != log.id }, at: timestamp)
@@ -311,6 +317,7 @@ struct SessionService {
         )
         log.id = removed.id
         log.setTypeRaw = removed.setTypeRaw
+        log.plannedSetID = removed.plannedSetID
         log.isCompleted = removed.isCompleted
         log.completedAt = removed.completedAt
         log.createdAt = removed.createdAt
@@ -386,8 +393,10 @@ struct SessionService {
         added.session = session
         added.exercise = exercise
         added.restSeconds = performed.restSeconds
-        // It takes the place of the planned exercise in the sets left, so finishing compares it with that one.
+        // It takes the place of the planned exercise in the sets left, so finishing compares it with that one;
+        // the sets left keep their planned sets.
         added.plannedExerciseID = performed.plannedExerciseID
+        added.startExerciseID = performed.startExerciseID
         if left.isEmpty {
             makeSetLog(sortIndex: 0, copying: nil, at: timestamp).sessionExercise = added
         } else {
@@ -606,7 +615,7 @@ struct SessionService {
     }
 
     /// A set not done, moved to another exercise: its number and type stay, and so do its target
-    /// repetitions; the load (typed or planned) and the repetitions go.
+    /// repetitions and its planned set; the load (typed or planned) and the repetitions go.
     private func clearForReplacement(_ log: SetLog, at timestamp: Date) {
         log.weightKg = nil
         log.reps = nil

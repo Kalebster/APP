@@ -205,11 +205,15 @@ struct ReplaceExerciseTests {
         #expect(session.orderedExercises[0].exerciseNameSnapshot == "Supino na Máquina Nova")
     }
 
-    @Test("Each exercise of a session started from a workout is linked to the planned one; the one that replaces it takes the link; an added one and a free session have none")
+    @Test("Each exercise of a session started from a workout is linked to the planned one, with the exercise the plan had there, and each set to its planned set; the one that replaces it takes the links; an added one and a free session have none")
     func sessionLinksToThePlan() throws {
         let items = workout.orderedExercises
+        let startExercises = items.map { $0.exercise?.id }
+        let plannedSets: [[UUID?]] = items.map { $0.orderedPlannedSets.map(\.id) }
         let session = try harness.sessions.startSession(from: workout)
         #expect(session.orderedExercises.map(\.plannedExerciseID) == items.map(\.id))
+        #expect(session.orderedExercises.map(\.startExerciseID) == startExercises)
+        #expect(session.orderedExercises.map { $0.orderedSetLogs.map(\.plannedSetID) } == plannedSets)
 
         // In place, without a set done: the same performed exercise, with its link.
         try harness.sessions.replaceExercise(session.orderedExercises[1], with: dumbbellBench)
@@ -221,6 +225,14 @@ struct ReplaceExerciseTests {
         #expect(replacement.performed.plannedExerciseID == items[0].id)
         #expect(session.orderedExercises.map(\.plannedExerciseID) == [items[0].id, items[0].id, items[1].id, items[2].id, nil])
         #expect(added.map(\.plannedExerciseID) == [nil])
+        // The exercise the plan had there at the start stays, whatever took its place.
+        #expect(session.orderedExercises.map(\.startExerciseID) == [startExercises[0], startExercises[0], startExercises[1], startExercises[2], nil])
+        // The set done stays with its planned set; the sets left take theirs to the new exercise.
+        let setLinks = session.orderedExercises.map { $0.orderedSetLogs.map(\.plannedSetID) }
+        #expect(setLinks[0] == [plannedSets[0][0]])
+        #expect(setLinks[1] == Array(plannedSets[0].dropFirst()))
+        #expect(setLinks[2] == plannedSets[1])
+        #expect(setLinks[4].allSatisfy { $0 == nil })
 
         try harness.sessions.discardSession(session)
         let free = try harness.sessions.startFreeSession()
@@ -269,7 +281,7 @@ struct ReplaceExerciseTests {
         #expect(harness.context.hasChanges == false)
     }
 
-    @Test("With every set done, the new exercise comes with one empty working set")
+    @Test("With every set done, the new exercise comes with one empty working set, with no planned set")
     func sessionEverySetDone() throws {
         let session = try harness.sessions.startSession(from: workout)
         let performed = session.orderedExercises[1]
@@ -282,6 +294,7 @@ struct ReplaceExerciseTests {
         #expect(replacement.performed.orderedSetLogs.count == 1)
         #expect(replacement.performed.orderedSetLogs[0].setType == .working)
         #expect(replacement.performed.orderedSetLogs[0].isCompleted == false)
+        #expect(replacement.performed.orderedSetLogs[0].plannedSetID == nil)
     }
 
     @Test("Finished, the session keeps both exercises, each with its own sets; the history, records and Última vez of each count only its sets")

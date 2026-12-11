@@ -26,6 +26,14 @@ extension SchemaV9 {
         /// Stable storage key of the set type; read and write it through `setType`. Added in version 5;
         /// the sets of older stores are migrated as working sets.
         var setTypeRaw: String = SetType.working.rawValue
+        /// The `id` of the planned set it came from (`PlannedSet`): set when the session starts from a workout,
+        /// kept when its exercise is replaced ("Substituir exercício") and when "Desfazer" brings it back, so
+        /// finishing compares it with that planned set (`PlanUpdate`); `nil` for a copy, a set added during
+        /// the session ("+ série"), the sets of an exercise added during it and those of a free session. Kept
+        /// as the `id`, not a relationship: the plan may change or lose the set, and the history never
+        /// depends on it. Added in version 9, before it was released; the migration from version 8 gives it
+        /// to the sets of a session in progress.
+        var plannedSetID: UUID?
 
         var sessionExercise: SessionExercise?
 
