@@ -3,7 +3,8 @@
 
 ci/ui-test-shards.json assigns every interface test to exactly one part, with the time it took in
 recent runs; each part runs on its own machine. The few tests listed under "separate" run in a job of
-their own (the performance test with 3 years of training) and in no part. This script:
+their own (the performance test with 3 years of training) or before the tests of the jobs of 375 and
+430 pt (the warm-up of the simulator), and in no part. This script:
 
   arguments   prints the xcodebuild arguments of one part, or of the short diagnostic run (the tests
               and repetitions typed when the run was started by hand, read from the environment
