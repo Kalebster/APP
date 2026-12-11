@@ -88,7 +88,8 @@ struct EditorLiftTests {
         // The second card, held 300 points down the screen (400 in the window).
         var lift = EditorLift(from: 1, fingerY: 400, itemIDs: itemIDs)
         #expect(lift.fingerInList(viewport: viewport) == nil, "Not laid out yet")
-        #expect(!lift.autoScroll(in: viewport))
+        let scrolledBeforeLayout = lift.autoScroll(in: viewport)
+        #expect(!scrolledBeforeLayout)
 
         lift.place(frames: frames, contentHeight: 316, viewport: viewport)
         // The list goes down 98 points, so the card's middle (202) is under the finger.
@@ -117,9 +118,11 @@ struct EditorLiftTests {
         var lift = EditorLift(from: 13, fingerY: 790, itemIDs: (0..<14).map { _ in UUID() })
         lift.place(frames: list.frames, contentHeight: list.height, viewport: viewport)
         #expect(!lift.scrollsByItself(in: viewport))
-        #expect(!lift.autoScroll(in: viewport))
+        let scrolledHeldStill = lift.autoScroll(in: viewport)
+        #expect(!scrolledHeldStill)
         lift.move(to: 795)
-        #expect(!lift.autoScroll(in: viewport))
+        let scrolledAfterATremor = lift.autoScroll(in: viewport)
+        #expect(!scrolledAfterATremor)
         let finger = lift.fingerInList(viewport: viewport) ?? 0
         #expect(EditorLift.destination(from: 13, fingerY: finger, frames: list.frames) == 13)
     }
@@ -159,7 +162,41 @@ struct EditorLiftTests {
         // Back between the zones, it stops.
         up.move(to: 450)
         #expect(!up.scrollsByItself(in: viewport))
-        #expect(!up.autoScroll(in: viewport))
+        let scrolledBetweenZones = up.autoScroll(in: viewport)
+        #expect(!scrolledBetweenZones)
+    }
+
+    @Test("When the screen grows after the list was placed, as when the keyboard closes, the scroll stops at the new end")
+    func screenGrows() {
+        let list = longList
+        // Placed with the keyboard open: 400 points of screen.
+        var lift = EditorLift(from: 0, fingerY: 200, itemIDs: (0..<14).map { _ in UUID() })
+        let short = CGRect(x: 0, y: 100, width: 402, height: 400)
+        lift.place(frames: list.frames, contentHeight: list.height, viewport: short)
+        #expect(lift.scrollRange == -10...668)
+        lift.move(to: 495)
+        while lift.autoScroll(in: short) {}
+        #expect(lift.scroll == 668)
+
+        // The keyboard closed: 700 points. The card held stays under the finger where it can.
+        lift.place(frames: list.frames, contentHeight: list.height, viewport: viewport)
+        #expect(lift.scrollRange == -10...368)
+        #expect(lift.scroll == 368)
+    }
+
+    @Test("The automatic scroll goes as far as the time since the last step asks, at most 4 steps at once")
+    func autoScrollFollowsTheTime() {
+        let list = longList
+        var lift = EditorLift(from: 0, fingerY: 200, itemIDs: (0..<14).map { _ in UUID() })
+        lift.place(frames: list.frames, contentHeight: list.height, viewport: viewport)
+        // 20 points below the bottom of the screen: the most, 12 points a 60th of a second.
+        lift.move(to: 820)
+        let scrolledTwoSteps = lift.autoScroll(in: viewport, seconds: 1.0 / 30)
+        #expect(scrolledTwoSteps)
+        #expect(lift.scroll == 14)
+        let scrolledFourSteps = lift.autoScroll(in: viewport, seconds: 2)
+        #expect(scrolledFourSteps)
+        #expect(lift.scroll == 62)
     }
 
     @Test("The list scrolls faster nearer the edge, and not at all between the zones")

@@ -484,16 +484,22 @@ struct WorkoutEditorView: View {
         .background(Theme.Colors.screenBackground)
         .contentShape(Rectangle())
         .accessibilityHidden(true)
-        // About 60 steps a second while the finger is near an edge, until the list reaches its end.
+        // About 60 steps a second while the finger is near an edge, until the list reaches its end; each
+        // step as far as the time since the last one asks.
         .task(id: scrollsByItself) {
             guard scrollsByItself else { return }
+            let clock = ContinuousClock()
+            var last = clock.now
             while !Task.isCancelled {
                 do {
                     try await Task.sleep(for: .milliseconds(16))
                 } catch {
                     return
                 }
-                guard var current = self.lift, current.autoScroll(in: liftViewport) else { return }
+                let now = clock.now
+                let seconds = (now - last) / .seconds(1)
+                last = now
+                guard var current = self.lift, current.autoScroll(in: liftViewport, seconds: seconds) else { return }
                 self.lift = current
             }
         }
@@ -503,13 +509,16 @@ struct WorkoutEditorView: View {
     private nonisolated static let liftSpace = "editor.lift"
 
     /// Once the list shown while an exercise is held is laid out: scrolls it so the card held is under the
-    /// finger.
+    /// finger; when the list or the screen changes after that (the keyboard closing), its scroll's range
+    /// follows.
     private func placeLift() {
-        guard var lift, lift.scroll == nil, liftViewport.height > 0, liftContentHeight > 0 else { return }
+        guard var lift, liftViewport.height > 0, liftContentHeight > 0 else { return }
         let frames = lift.itemIDs.indices.compactMap { liftFrames[$0] }
         guard frames.count == lift.itemIDs.count else { return }
         lift.place(frames: frames, contentHeight: liftContentHeight, viewport: liftViewport)
-        self.lift = lift
+        if lift != self.lift {
+            self.lift = lift
+        }
     }
 
     /// "Adicionar exercícios", dashed, and "▶ Iniciar <nome>".

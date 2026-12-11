@@ -182,16 +182,78 @@ struct PlanUpdateTests {
         let planned = plan[0].orderedPlannedSets
         try harness.workouts.updatePlannedSet(planned[0], values: .reps(8, 10, kg: 50))
         try harness.workouts.updatePlannedSet(planned[1], values: .reps(8, 10, kg: 42.5))
+        try harness.workouts.updatePlannedSet(planned[2], values: .reps(6, 8, kg: 50))
         // Done as planned at the start, and as the plan has it now: neither is a new load.
         try complete(performed(0, of: session), set: 0, kg: 40, reps: 10)
         try complete(performed(0, of: session), set: 1, kg: 42.5, reps: 10)
+        // Neither: a new load, shown from the load the plan has now, the one it replaces.
         try complete(performed(0, of: session), set: 2, kg: 47.5, reps: 6)
 
         let update = try #require(PlanUpdate.offer(for: session))
-        #expect(update.changes.map(\.detail) == ["Série 3 · 45 → 47,5 kg"])
+        #expect(update.changes.map(\.detail) == ["Série 3 · 50 → 47,5 kg"])
         try harness.sessions.finishSession(session)
         #expect(try harness.workouts.applyPlanUpdate(update.changes, to: workout) == 1)
         #expect(plan[0].orderedPlannedSets.map(\.weightKg) == [50, 42.5, 47.5])
+    }
+
+    @Test("Swapped once every planned set was done: the sets done with the exercise that came in take the planned sets, in order")
+    func swapAfterEverySetDone() throws {
+        let session = try start()
+        try complete(performed(0, of: session), set: 0, kg: 40, reps: 10)
+        try complete(performed(0, of: session), set: 1, kg: 40, reps: 10)
+        try complete(performed(0, of: session), set: 2, kg: 45, reps: 6)
+        let replaced = try harness.sessions.replaceExercise(performed(0, of: session), with: fly)
+        // Its one set came from no planned set: it was added with the swap.
+        #expect(replaced.performed.orderedSetLogs.map(\.plannedSetID) == [nil])
+        try complete(replaced.performed, set: 0, kg: 20, reps: 12)
+
+        let update = try #require(PlanUpdate.offer(for: session))
+        #expect(update.changes.map(\.detail) == ["por Crucifixo (Máquina), com as cargas de hoje"])
+        let planned = plan[0].orderedPlannedSets
+        #expect(update.changes[0].kind == .swap(itemID: plan[0].id, exerciseID: fly.id, loads: [
+            PlanUpdate.SetLoad(plannedSetID: planned[0].id, weightKg: 20),
+        ]))
+        try harness.sessions.finishSession(session)
+        #expect(try harness.workouts.applyPlanUpdate(update.changes, to: workout) == 1)
+        #expect(plan[0].exercise?.id == fly.id)
+        #expect(plan[0].orderedPlannedSets.map(\.weightKg) == [20, 40, 45])
+    }
+
+    @Test("A session in progress at the migration from version 8 is linked to its plan, even with the plan changed during it")
+    func linkedAtTheMigration() throws {
+        let session = try start()
+        // As a session of version 8: no links.
+        for performed in session.exercises {
+            performed.plannedExerciseID = nil
+            performed.startExerciseID = nil
+            for log in performed.setLogs {
+                log.plannedSetID = nil
+            }
+        }
+        let planned = plan[0].orderedPlannedSets
+        // During it, the plan's first set went to 50 kg and its third left the plan.
+        try harness.workouts.updatePlannedSet(planned[0], values: .reps(8, 10, kg: 50))
+        try harness.workouts.removePlannedSet(planned[2])
+
+        session.linkToPlan()
+
+        #expect(session.orderedExercises.map(\.plannedExerciseID) == plan.map { $0.id as UUID? })
+        #expect(session.orderedExercises.map(\.startExerciseID) == [bench.id, incline.id])
+        let links = performed(0, of: session).orderedSetLogs.map(\.plannedSetID)
+        try #require(links.count == 3)
+        // The first by order (its load changed), the second in its place.
+        #expect(links[0] == planned[0].id)
+        #expect(links[1] == planned[1].id)
+        // The third came from a planned set the plan no longer has.
+        let gone = try #require(links[2])
+        #expect(!plan.flatMap(\.plannedSets).map(\.id).contains(gone))
+        #expect(performed(1, of: session).orderedSetLogs.map(\.plannedSetID) == plan[1].orderedPlannedSets.map { $0.id as UUID? })
+
+        // Done as planned at the start: nothing to offer, not even the set that left the plan.
+        try complete(performed(0, of: session), set: 0, kg: 40, reps: 10)
+        try complete(performed(0, of: session), set: 1, kg: 40, reps: 10)
+        try complete(performed(0, of: session), set: 2, kg: 45, reps: 6)
+        #expect(PlanUpdate.offer(for: session) == nil)
     }
 
     @Test("An exercise swapped or a planned set removed in the plan during the session gives nothing")

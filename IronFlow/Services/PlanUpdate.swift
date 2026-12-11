@@ -10,7 +10,7 @@ import Foundation
 /// from it (`SessionExercise.plannedExerciseID`) with a set done, unless the plan has another exercise
 /// there now than when the session started (`startExerciseID`):
 /// - another exercise than that one is a swap ("Substituir exercício"): the planned sets done with it take
-///   the loads done;
+///   the loads done, and its sets added after the swap the planned sets left;
 /// - otherwise each set done with another load than its planned set had at the start, and than it has now,
 ///   is a new load, and the sets done that came from no planned set (copied, or added with "+ série") are
 ///   extra sets.
@@ -27,7 +27,7 @@ struct PlanUpdate: Identifiable, Equatable {
         let reps: Int
     }
 
-    /// A planned set's load at the start and the one done for it.
+    /// A planned set's load in the plan now and the one done for it.
     struct Load: Equatable, Sendable {
         /// The planned set (`PlannedSet.id`).
         let plannedSetID: UUID
@@ -186,10 +186,7 @@ struct PlanUpdate: Identifiable, Equatable {
                 guard let exerciseID = entry.exerciseID, !entry.isArchived,
                       !planExercises.contains(exerciseID), swappedIn.insert(exerciseID).inserted
                 else { continue }
-                let loads = entry.sets.compactMap { set -> SetLoad? in
-                    guard set.isCompleted, let id = set.plannedSetID, positions[id] != nil else { return nil }
-                    return SetLoad(plannedSetID: id, weightKg: set.weightKg)
-                }
+                let loads = swapLoads(entry.sets, plan: item.sets)
                 kinds.append((
                     .swap(itemID: item.id, exerciseID: exerciseID, loads: loads),
                     String(localized: "Trocar \(item.name)"),
@@ -202,9 +199,11 @@ struct PlanUpdate: Identifiable, Equatable {
             var seen = Set<UUID>()
             for set in entry.sets where set.isCompleted {
                 guard let id = set.plannedSetID, let index = positions[id], seen.insert(id).inserted else { continue }
-                // Done as planned at the start, or as the plan has it now: nothing to change.
-                guard !sameLoad(set.weightKg, set.plannedWeightKg), !sameLoad(set.weightKg, item.sets[index].weightKg) else { continue }
-                loads.append(Load(plannedSetID: id, index: index, from: set.plannedWeightKg, to: set.weightKg))
+                // Done as planned at the start, or as the plan has it now: nothing to change. The row shows the
+                // load the plan has now, the one the change replaces.
+                let now = item.sets[index].weightKg
+                guard !sameLoad(set.weightKg, set.plannedWeightKg), !sameLoad(set.weightKg, now) else { continue }
+                loads.append(Load(plannedSetID: id, index: index, from: now, to: set.weightKg))
             }
             loads.sort { $0.index < $1.index }
             if !loads.isEmpty {
@@ -245,6 +244,25 @@ struct PlanUpdate: Identifiable, Equatable {
         return kinds.enumerated().map { index, change in
             Change(id: index, kind: change.0, title: change.1, detail: change.2)
         }
+    }
+
+    /// The loads of a swap: each planned set done with the exercise that came in takes its load; the sets
+    /// done with it that came from no planned set (added after the swap) take the planned sets left, in
+    /// order, so the plan keeps no load of the exercise that left where today's could go.
+    static func swapLoads(_ sets: [PerformedItem.LoggedSet], plan: [PlannedItem.PlannedLoad]) -> [SetLoad] {
+        let planned = Set(plan.map(\.id))
+        var loads: [SetLoad] = []
+        var used = Set<UUID>()
+        for set in sets where set.isCompleted {
+            guard let id = set.plannedSetID, planned.contains(id), used.insert(id).inserted else { continue }
+            loads.append(SetLoad(plannedSetID: id, weightKg: set.weightKg))
+        }
+        var left = plan.map(\.id).filter { !used.contains($0) }.makeIterator()
+        for set in sets where set.isCompleted && set.plannedSetID == nil {
+            guard let id = left.next() else { break }
+            loads.append(SetLoad(plannedSetID: id, weightKg: set.weightKg))
+        }
+        return loads
     }
 
     // MARK: - Texts

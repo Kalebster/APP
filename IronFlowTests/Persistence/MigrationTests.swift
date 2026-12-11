@@ -624,9 +624,15 @@ struct MigrationTests {
             #expect(active.orderedExercises.map(\.startExerciseID) == [benchID])
             #expect(finished.exercises.allSatisfy { $0.plannedExerciseID == nil && $0.startExerciseID == nil })
             #expect(finished.exercises.flatMap(\.setLogs).allSatisfy { $0.plannedSetID == nil })
-            // Its sets created with it take the planned sets in order: the plan has one, so the second set
-            // stays without one, and so does the set added during the session.
-            #expect(active.orderedExercises[0].orderedSetLogs.map(\.plannedSetID) == [benchPlannedSetID, nil, nil])
+            // Its sets created with it take the planned sets in order. The plan has one now: the second set
+            // came from one the plan no longer has, and gets an id no planned set has, so finishing does not
+            // offer it as a set more than the plan. The set added during the session stays without one.
+            let links = active.orderedExercises[0].orderedSetLogs.map(\.plannedSetID)
+            try #require(links.count == 3)
+            #expect(links[0] == benchPlannedSetID)
+            let gone = try #require(links[1], "The set of a planned set the plan no longer has got no link")
+            #expect(gone != benchPlannedSetID)
+            #expect(links[2] == nil)
             #expect(try context.fetchCount(FetchDescriptor<WeekPlanSwap>()) == 0)
 
             // Finishing the session in progress records its totals, as for any session.

@@ -139,7 +139,8 @@ final class EditorHoldUITests: IronFlowUITestCase {
         )
         openWorkout(named: "Push", in: app)
 
-        hold("Supino Reto (Barra)", andDropAt: 0.92, in: app)
+        // Past the bottom of the list, where it scrolls by itself the fastest.
+        hold("Supino Reto (Barra)", andDropAt: 0.99, holdingFor: 2, in: app)
         XCTAssertTrue(app.buttons["workout.menu"].waitForExistence(timeout: 10), "The cards did not come back")
         let moved = header("Supino Reto (Barra)", in: app)
         XCTAssertTrue(moved.waitForExistence(timeout: 10), "The exercise moved is not on the screen")
@@ -158,9 +159,10 @@ final class EditorHoldUITests: IronFlowUITestCase {
         let app = launchOnTab("Treinos", seed: longSeed)
         openWorkout(named: "Longo", in: app)
 
-        // The first one, taken to the bottom of the screen and held there: the list scrolls to its end and
-        // it becomes the last. The screen brings it to the middle, with no exercise below it.
-        hold("Supino Reto (Barra)", andDropAt: 0.94, holdingFor: 3, in: app)
+        // The first one, taken past the bottom of the list and held there: the list scrolls to its end, at
+        // its fastest (some 700 points a second; the list is under 1000 taller than the screen), and it
+        // becomes the last. The screen brings it to the middle, with no exercise below it.
+        hold("Supino Reto (Barra)", andDropAt: 0.99, holdingFor: 3, in: app)
         XCTAssertTrue(app.buttons["workout.menu"].waitForExistence(timeout: 10), "The cards did not come back")
         let moved = header("Supino Reto (Barra)", in: app)
         XCTAssertTrue(moved.waitForExistence(timeout: 10), "The exercise moved is not on the screen")
@@ -168,8 +170,8 @@ final class EditorHoldUITests: IronFlowUITestCase {
         let below = headers(in: app).allElementsBoundByIndex.filter { $0.frame.minY > moved.frame.minY }
         XCTAssertTrue(below.isEmpty, "Not the last: \(below.map(\.label))")
 
-        // Taken to the top of the screen and held there: the list scrolls to its start and it is the first again.
-        hold("Supino Reto (Barra)", andDropAt: 0.08, holdingFor: 3, in: app)
+        // Taken above the top of the list and held there: the list scrolls to its start and it is the first again.
+        hold("Supino Reto (Barra)", andDropAt: 0.03, holdingFor: 3, in: app)
         XCTAssertTrue(app.buttons["workout.menu"].waitForExistence(timeout: 10), "The cards did not come back")
         XCTAssertEqual(Array(order(in: app).prefix(2)), ["Supino Reto (Barra)", "Supino Reto (Halter)"])
     }

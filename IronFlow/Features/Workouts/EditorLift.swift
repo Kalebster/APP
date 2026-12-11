@@ -27,6 +27,8 @@ struct EditorLift: Equatable {
     /// How far the list is scrolled (its content up by that much), once its cards were laid out: `nil`
     /// before.
     private(set) var scroll: CGFloat?
+    /// Where the scroll started, with the card held under the finger.
+    private(set) var startScroll: CGFloat?
     /// The scroll's range: from the top of the list to its end, and as far as the start when the exercise
     /// held needed more to start under the finger.
     private(set) var scrollRange: ClosedRange<CGFloat> = 0...0
@@ -55,20 +57,30 @@ struct EditorLift: Equatable {
     }
 
     /// The cards were laid out (`frames`, in the list's coordinates; the list `contentHeight` tall in
-    /// `viewport`, in the window): the list scrolls so the card held is centered on the finger.
+    /// `viewport`, in the window): the first time, the list scrolls so the card held is centered on the
+    /// finger; after that, as when the keyboard closes, the range follows the list and the screen.
     mutating func place(frames: [CGRect], contentHeight: CGFloat, viewport: CGRect) {
-        guard scroll == nil, frames.indices.contains(from) else { return }
-        let initial = frames[from].midY - (fingerY - viewport.minY)
-        scroll = initial
-        scrollRange = Self.scrollRange(initial: initial, contentHeight: contentHeight, viewportHeight: viewport.height)
+        if startScroll == nil {
+            guard frames.indices.contains(from) else { return }
+            let initial = frames[from].midY - (fingerY - viewport.minY)
+            startScroll = initial
+            scroll = initial
+        }
+        guard let startScroll, let scroll else { return }
+        let range = Self.scrollRange(initial: startScroll, contentHeight: contentHeight, viewportHeight: viewport.height)
+        scrollRange = range
+        self.scroll = min(max(scroll, range.lowerBound), range.upperBound)
     }
 
-    /// One step of the automatic scroll, with the finger near an edge of `viewport` (in the window); `false`
-    /// when the list did not move.
+    /// One step of the automatic scroll, `seconds` after the last one (a 60th of a second when the screen
+    /// keeps up), with the finger near an edge of `viewport` (in the window); `false` when the list did not
+    /// move. The speed depends on the time, not on the steps, so a slow moment does not slow it down.
     @discardableResult
-    mutating func autoScroll(in viewport: CGRect) -> Bool {
+    mutating func autoScroll(in viewport: CGRect, seconds: Double = 1.0 / 60) -> Bool {
         guard let scroll, hasMoved else { return false }
-        let step = Self.autoScrollStep(fingerY: fingerY - viewport.minY, viewportHeight: viewport.height)
+        // At most 4 steps at once, so a long pause does not make it jump.
+        let steps = CGFloat(min(max(seconds * 60, 0), 4))
+        let step = Self.autoScrollStep(fingerY: fingerY - viewport.minY, viewportHeight: viewport.height) * steps
         let next = min(max(scroll + step, scrollRange.lowerBound), scrollRange.upperBound)
         guard next != scroll else { return false }
         self.scroll = next
