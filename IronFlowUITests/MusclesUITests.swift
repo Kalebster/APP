@@ -16,13 +16,6 @@ final class MusclesUITests: IronFlowUITestCase {
     ]
     private let legs = ["quadriceps", "hamstrings", "glutes", "adductors", "calves"]
 
-    /// The screenshot's name, with the screen's width after it away from the iPhone 17 (402 pt).
-    @MainActor
-    private func screenshotName(_ name: String, in app: XCUIApplication) -> String {
-        let width = Int(app.frame.width.rounded())
-        return width == 402 ? name : "\(name)-\(width)"
-    }
-
     /// Checks the first line of the group chips of the list with `prefix` ("exercises", "picker"), with no
     /// region open: every chip in view, in lines from the margin, and the equipment in one row.
     @MainActor
@@ -138,7 +131,7 @@ final class MusclesUITests: IronFlowUITestCase {
             "caixa \(String(format: "%.1f", frame.minX))–\(String(format: "%.1f", frame.maxX)) × "
                 + "\(String(format: "%.1f", frame.minY))–\(String(format: "%.1f", frame.maxY)); \(lines.count) linhas de músculos"
         )
-        attachScreenshot(named: screenshotName(screenshot, in: app), of: app)
+        attachScreenshot(named: screenshot, of: app)
 
         // A second tap on the region chosen: Todos again, the box closed.
         tapFilter(region, changing: muscles[0])
@@ -152,7 +145,7 @@ final class MusclesUITests: IronFlowUITestCase {
         continueAfterFailure = false
         let app = launchOnTab("Exercícios", seed: seed)
         checkMusclesInView(prefix: "exercises", in: app)
-        attachScreenshot(named: screenshotName("143-exercises-muscles", in: app), of: app)
+        attachScreenshot(named: "143-exercises-muscles", of: app)
         checkRegionOpens(prefix: "exercises", in: app, screenshot: "159-exercises-region-legs")
 
         // A muscle chosen: its region open, outlined and not chosen; the chips scroll with the list.
@@ -162,7 +155,7 @@ final class MusclesUITests: IronFlowUITestCase {
         let trunk = app.buttons["exercises.filter.region.trunk"]
         XCTAssertFalse(trunk.isSelected, "Tronco chosen with Peito")
         XCTAssertEqual(trunk.value as? String, "aberta", "Tronco is not open")
-        attachScreenshot(named: screenshotName("144-exercises-muscles-chest", in: app), of: app)
+        attachScreenshot(named: "144-exercises-muscles-chest", of: app)
         // A short drag on the list, held at its end: the chips go up with it and stay on the screen.
         let all = app.buttons["exercises.filter.all"]
         let top = all.frame.minY
@@ -181,7 +174,7 @@ final class MusclesUITests: IronFlowUITestCase {
         build.tap()
         XCTAssertTrue(app.textFields["picker.search"].waitForExistence(timeout: 10), "The picker did not open")
         checkMusclesInView(prefix: "picker", in: app)
-        attachScreenshot(named: screenshotName("145-picker-muscles", in: app), of: app)
+        attachScreenshot(named: "145-picker-muscles", of: app)
         checkRegionOpens(prefix: "picker", in: app, screenshot: "160-picker-region-legs")
 
         let chest = chooseMuscle("chest", prefix: "picker", in: app)
@@ -190,6 +183,6 @@ final class MusclesUITests: IronFlowUITestCase {
         // The first of the chest, in view on every screen width.
         XCTAssertTrue(pickerCard("Crucifixo", in: app).waitForExistence(timeout: 10), "The chest exercises are not shown")
         XCTAssertFalse(pickerCard("Rosca Direta", in: app).exists, "Exercises of other groups are shown")
-        attachScreenshot(named: screenshotName("146-picker-muscles-chest", in: app), of: app)
+        attachScreenshot(named: "146-picker-muscles-chest", of: app)
     }
 }

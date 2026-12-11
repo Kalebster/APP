@@ -708,10 +708,14 @@ extension XCTestCase {
         add(attachment)
     }
 
+    /// Keeps a screenshot with the test result. Away from the iPhone 17 (402 pt), as in the job of the
+    /// screen widths, its name carries the width ("143-exercises-muscles-375"), so the same test on each
+    /// screen gives a screenshot of its own.
     @MainActor
     func attachScreenshot(named name: String, of app: XCUIApplication) {
         let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = name
+        let width = Int(app.frame.width.rounded())
+        screenshot.name = width == 402 ? name : "\(name)-\(width)"
         screenshot.lifetime = .keepAlways
         add(screenshot)
     }
