@@ -407,7 +407,7 @@ struct WeeklyPlanDaySheet: View {
                     .accessibilityHidden(true)
                 option(
                     title: workout.name,
-                    detail: Self.detail(of: workout),
+                    detail: Self.detail(of: workout, groupsColor: Theme.Colors.secondaryText),
                     spoken: [workout.name] + Self.contentParts(of: workout),
                     isSelected: row.workoutID == workout.id,
                     identifier: "plan.option.\(workout.name)"
@@ -462,15 +462,16 @@ struct WeeklyPlanDaySheet: View {
         }
     }
 
-    /// "4 exercícios · 15 séries" and, darker, " · Peito · Ombros · Tríceps"; "Nenhum exercício ainda" for a
-    /// workout without exercises.
-    static func detail(of workout: Workout) -> WorkoutDetailLine {
+    /// "4 exercícios · 15 séries" and, in `groupsColor` (darker unless given), " · Peito · Ombros ·
+    /// Tríceps"; "Nenhum exercício ainda" for a workout without exercises.
+    static func detail(of workout: Workout, groupsColor: Color = Theme.Colors.dimText) -> WorkoutDetailLine {
         guard !workout.exercises.isEmpty else {
             return WorkoutDetailLine(summary: String(localized: "Nenhum exercício ainda"))
         }
         return WorkoutDetailLine(
             summary: WorkoutListSummary.cardSummary(for: workout),
-            groups: WorkoutListSummary.muscleGroups(of: workout)
+            groups: WorkoutListSummary.muscleGroups(of: workout),
+            groupsColor: groupsColor
         )
     }
 
