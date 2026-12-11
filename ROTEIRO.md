@@ -220,6 +220,7 @@ Detalhes pequenos achados no caminho ficam aqui e não viram etapa sozinhos: cad
   - Exercícios próprios (120 a 125), achadas na S4-C (a linha dos textos de 12 pt em duas linhas foi acertada na lista base):
     - folha dos músculos (120): no protótipo os chips aparecem com letra de uns 13,6 px, embora o CSS diga 13 px; no app (13 pt, como o CSS) cabem mais chips por linha, a folha tem uma linha de chips a menos e começa mais abaixo, e "Concluir" fica 15 pt mais abaixo. Decisão do dono na S4-C: fica 13 pt, como o CSS; a diferença vem do desenho da SF Pro no WebKit do Mac, sem o tracking do iOS, e não do tamanho;
     - exercício próprio de nome longo (123 e 124): o título em duas linhas (aceito pelo dono) desce o resto de 2,3 a 4 pt (medido de novo na lista base); em Meus (125) e em 71, o nome longo quebra em duas linhas no app (regra do app) e termina em "…" no protótipo.
+- Programação semanal com o maior texto, em 375 pt (171-375): o título quebra no meio da palavra ("Programaçã" / "o semanal"), porque "Programação" não cabe numa linha. Em 402 e 430 pt cabe. Achado nos screenshots das larguras da parte 2 do "Ajustar o treino na hora"; vem de antes da etapa.
 - "Remover série" da folha do tipo, no treino em andamento: ao remover a série que começou o descanso, o descanso continua (o "Apagar" do deslizar já encerra o descanso e limpa o aviso de descanso pronto, como pede o protótipo). Achado do /code-review na parte 2 do "Ajustar o treino na hora"; vem de antes da etapa.
 
 ## Pendências da vistoria
@@ -243,9 +244,11 @@ Detalhes pequenos achados no caminho ficam aqui e não viram etapa sozinhos: cad
   - `CustomExerciseUITests.testCreateFromTheTabOnAMachine` falhou ao abrir o app, com "Failed to terminate com.ironflow.app", logo depois de um teste da calculadora (run 48576014055);
   - `CustomExerciseUITests.testDeleteWithoutHistoryGoesBack`: a busca já tinha "pendulo", mas cada consulta da tela levava até 29 s e a espera de 15 s acabou antes (run 48627885624);
   - `MusclesUITests.testPickerShowsEveryMuscle`, em 375 pt: o toque em "Montar treino" não abriu o seletor, sem nenhuma animação depois dele, como o primeiro toque perdido na aba Exercícios do item acima (mesmo run);
-  - `HomeUITests.testEditSummaryValues` (o mesmo do item do PR #27): o toque em "Meta de calorias", meio segundo depois de a folha da altura fechar, não abriu o editor (run 48653480181).
+  - `HomeUITests.testEditSummaryValues` (o mesmo do item do PR #27): o toque em "Meta de calorias", meio segundo depois de a folha da altura fechar, não abriu o editor (run 48653480181);
+  - `HomeWeekUITests.testWorkoutFinishedInTheAppCountsAndTodayCannotBeMarked`: o toque em "Adicionar exercício", logo que a tela do treino livre apareceu, não abriu o seletor (run 48706414702); passou nos 2 runs seguintes.
 
   Todos parecem ser do simulador sob carga; se voltarem, investigar.
+- A medida "Rolagem do Início" do job "Desempenho com 3 anos" varia muito entre runs da mesma máquina: com 3 anos, de 0 a 66,2 ms atrasados por segundo; sem dados, de 0 a 144 ms/s. Na rodada 2 da parte 2 do "Ajustar o treino na hora", ela passou do limite (2× 5 ms/s) em 2 runs seguidos (+56,7 e +11,3 ms/s), sem mudança no Início entre eles e o run anterior (+6,8 com 3 anos, dentro do limite), e o job foi rodado de novo, sem mudança no código. Medir mais rolagens ou repetir a medida ficaria para uma etapa que mexa no CI, com a aprovação do dono.
 - Aquecimento do simulador no CI: custa de 25 a 87 s por parte e não mostrou ganho claro em 2 runs. Comparar o tempo do primeiro teste de cada parte nos próximos runs e decidir na próxima etapa que mexer no CI.
 
 ## Decisões
