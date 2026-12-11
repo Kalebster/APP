@@ -103,7 +103,8 @@
       "MoveWorkoutUITests/testThePlanNoticeAndAChangedDayUndoesTheSwap": 50.0,
       "PlanUpdateUITests/testOnlyThisTimeKeepsTheWorkout": 45.0,
       "EditorHoldUITests/testHoldAndDragAnExerciseToTheEndAndToTheTop": 70.0,
-      "HomeScreenUITests/testPlanWeekLinkKeepsItsTouchAreaWithTheSmallestText": 12.0
+      "HomeScreenUITests/testPlanWeekLinkKeepsItsTouchAreaWithTheSmallestText": 12.0,
+      "EditorHoldUITests/testTheListScrollsByItselfNearTheEdgesOfALongWorkout": 70.0
     },
     "3": {
       "BMRCalculatorUITests/testCalculatorWithSavedChoices": 29.6,

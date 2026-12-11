@@ -63,6 +63,124 @@ struct EditorLiftTests {
         #expect(EditorLift.offset(of: 5, from: 0, fingerY: 500, frames: frames) == 0)
     }
 
+    /// The screen the list shows, in the window: 700 points from 100.
+    private let viewport = CGRect(x: 0, y: 100, width: 402, height: 700)
+
+    /// 14 cards of 60 points, 12 apart, under a title of 60: their middles are at 90, 162… 1026, in a list
+    /// 1068 tall.
+    private var longList: (frames: [CGRect], height: CGFloat) {
+        let frames = (0..<14).map { CGRect(x: 16, y: 60 + CGFloat($0) * 72, width: 370, height: 60) }
+        return (frames, 1_068)
+    }
+
+    /// Scrolls `lift` by itself until it stops, as the screen does about 60 times a second.
+    private func scrollUntilItStops(_ lift: inout EditorLift) -> Int {
+        var steps = 0
+        while steps < 1_000, lift.autoScroll(in: viewport) {
+            steps += 1
+        }
+        return steps
+    }
+
+    @Test("Lifted, the card held starts under the finger; released without moving, it stays in its place")
+    func liftedUnderTheFinger() throws {
+        let itemIDs = (0..<3).map { _ in UUID() }
+        // The second card, held 300 points down the screen (400 in the window).
+        var lift = EditorLift(from: 1, fingerY: 400, itemIDs: itemIDs)
+        #expect(lift.fingerInList(viewport: viewport) == nil, "Not laid out yet")
+        #expect(!lift.autoScroll(in: viewport))
+
+        lift.place(frames: frames, contentHeight: 316, viewport: viewport)
+        // The list goes down 98 points, so the card's middle (202) is under the finger.
+        #expect(lift.scroll == -98)
+        #expect(lift.scrollRange == -98 ... -98, "A short list does not scroll")
+        let finger = try #require(lift.fingerInList(viewport: viewport))
+        #expect(finger == 202)
+        #expect(EditorLift.offset(of: 1, from: 1, fingerY: finger, frames: frames) == 0)
+        #expect(EditorLift.destination(from: 1, fingerY: finger, frames: frames) == 1)
+
+        // Laid out again: it stays where it started.
+        lift.place(frames: frames, contentHeight: 316, viewport: viewport.offsetBy(dx: 0, dy: 50))
+        #expect(lift.scroll == -98)
+
+        // A tremor of the finger is not a move.
+        lift.move(to: 405)
+        #expect(!lift.hasMoved)
+        #expect(EditorLift.destination(from: 1, fingerY: try #require(lift.fingerInList(viewport: viewport)), frames: frames) == 1)
+    }
+
+    @Test("Held near an edge and released without moving, the list does not scroll by itself")
+    func heldNearAnEdge() {
+        let list = longList
+        // The last card, held 10 points above the bottom of the screen.
+        var lift = EditorLift(from: 13, fingerY: 790, itemIDs: (0..<14).map { _ in UUID() })
+        lift.place(frames: list.frames, contentHeight: list.height, viewport: viewport)
+        #expect(!lift.scrollsByItself(in: viewport))
+        #expect(!lift.autoScroll(in: viewport))
+        lift.move(to: 795)
+        #expect(!lift.autoScroll(in: viewport))
+        #expect(EditorLift.destination(from: 13, fingerY: lift.fingerInList(viewport: viewport) ?? 0, frames: list.frames) == 13)
+    }
+
+    @Test("Near the bottom the list scrolls by itself to its end, near the top to its start: every place can be reached")
+    func scrollsToEveryPlace() throws {
+        let list = longList
+        let itemIDs = (0..<14).map { _ in UUID() }
+
+        // The first card, held 100 points down the screen, taken to its bottom.
+        var down = EditorLift(from: 0, fingerY: 200, itemIDs: itemIDs)
+        down.place(frames: list.frames, contentHeight: list.height, viewport: viewport)
+        #expect(down.scroll == -10)
+        #expect(down.scrollRange == -10...368)
+        down.move(to: 790)
+        #expect(down.hasMoved)
+        #expect(down.scrollsByItself(in: viewport))
+        #expect(scrollUntilItStops(&down) > 0)
+        #expect(down.scroll == 368, "The end of the list meets the bottom of the screen")
+        #expect(!down.scrollsByItself(in: viewport))
+        let bottom = try #require(down.fingerInList(viewport: viewport))
+        #expect(EditorLift.destination(from: 0, fingerY: bottom, frames: list.frames) == 13)
+
+        // The last card, held in the middle of the screen, taken above its top.
+        var up = EditorLift(from: 13, fingerY: 500, itemIDs: itemIDs)
+        up.place(frames: list.frames, contentHeight: list.height, viewport: viewport)
+        #expect(up.scroll == 626)
+        #expect(up.scrollRange == 0...626)
+        up.move(to: 90)
+        #expect(scrollUntilItStops(&up) > 0)
+        #expect(up.scroll == 0)
+        let top = try #require(up.fingerInList(viewport: viewport))
+        #expect(EditorLift.destination(from: 13, fingerY: top, frames: list.frames) == 0)
+
+        // Back between the zones, it stops.
+        up.move(to: 450)
+        #expect(!up.scrollsByItself(in: viewport))
+        #expect(!up.autoScroll(in: viewport))
+    }
+
+    @Test("The list scrolls faster nearer the edge, and not at all between the zones")
+    func autoScrollStep() {
+        #expect(EditorLift.autoScrollStep(fingerY: 350, viewportHeight: 700) == 0)
+        #expect(EditorLift.autoScrollStep(fingerY: 64, viewportHeight: 700) == 0)
+        #expect(EditorLift.autoScrollStep(fingerY: 32, viewportHeight: 700) == -6)
+        #expect(EditorLift.autoScrollStep(fingerY: 0, viewportHeight: 700) == -12)
+        #expect(EditorLift.autoScrollStep(fingerY: -40, viewportHeight: 700) == -12, "Above the screen: the most")
+        #expect(EditorLift.autoScrollStep(fingerY: 636, viewportHeight: 700) == 0)
+        #expect(EditorLift.autoScrollStep(fingerY: 668, viewportHeight: 700) == 6)
+        #expect(EditorLift.autoScrollStep(fingerY: 760, viewportHeight: 700) == 12, "Below the screen: the most")
+        // A screen shorter than both zones: the nearer edge.
+        #expect(EditorLift.autoScrollStep(fingerY: 40, viewportHeight: 100) == -4.5)
+        #expect(EditorLift.autoScrollStep(fingerY: 60, viewportHeight: 100) == 4.5)
+    }
+
+    @Test("The scroll goes from the top of the list to its end, and as far as the start needed")
+    func scrollRange() {
+        #expect(EditorLift.scrollRange(initial: 100, contentHeight: 1_000, viewportHeight: 700) == 0...300)
+        #expect(EditorLift.scrollRange(initial: -50, contentHeight: 1_000, viewportHeight: 700) == -50...300)
+        #expect(EditorLift.scrollRange(initial: 500, contentHeight: 1_000, viewportHeight: 700) == 0...500)
+        #expect(EditorLift.scrollRange(initial: 20, contentHeight: 300, viewportHeight: 700) == 0...20)
+    }
+
     @Test("The offset of the list's move puts the exercise in the place chosen")
     func moveOffset() {
         #expect(EditorLift.moveOffset(from: 0, to: 2) == 3)

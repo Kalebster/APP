@@ -1,11 +1,20 @@
 import XCTest
 
 /// "Ordenar segurando" in the workout editor: half a second on the top of an exercise lifts it and shows
-/// the exercises as in "Ordenar exercícios"; dragging and releasing puts it in its new place, kept after
-/// leaving. Moving the finger first scrolls the screen and changes nothing. The drags are slow and held a
-/// moment over the new place, so the screen follows them on a busy machine too.
+/// the exercises as in "Ordenar exercícios", with it under the finger; dragging and releasing puts it in its
+/// new place, kept after leaving, and near the edges of the screen the list scrolls by itself. Released
+/// without moving, nothing changes. Moving the finger first scrolls the screen and changes nothing. The
+/// drags are slow and held a moment over the new place, so the screen follows them on a busy machine too.
 final class EditorHoldUITests: IronFlowUITestCase {
     private let seed = ["workout:Push:Supino Reto (Barra)|Supino Inclinado (Halter)|Desenvolvimento (Halter)"]
+    /// 14 exercises: the list of "Ordenar exercícios" is taller than the screen, on every iPhone.
+    private let longSeed = ["workout:Longo:" + [
+        "Supino Reto (Barra)", "Supino Reto (Halter)", "Supino Reto (Máquina)",
+        "Supino Inclinado (Barra)", "Supino Inclinado (Halter)", "Supino Inclinado (Máquina)",
+        "Supino Declinado (Barra)", "Supino Declinado (Halter)", "Supino Declinado (Máquina)",
+        "Supino Sentado (Máquina)", "Crucifixo (Halter)", "Crucifixo (Máquina)",
+        "Crucifixo (Polia)", "Crucifixo Inclinado (Halter)",
+    ].joined(separator: "|")]
 
     @MainActor
     private func headers(in app: XCUIApplication) -> XCUIElementQuery {
@@ -35,9 +44,9 @@ final class EditorHoldUITests: IronFlowUITestCase {
     }
 
     /// Touches the exercise `name` on its name, holds it, then drags it to the height `y` of the window
-    /// (0 is the top, 1 the bottom) and releases it there.
+    /// (0 is the top, 1 the bottom), stays there for `duration` seconds and releases it.
     @MainActor
-    private func hold(_ name: String, andDropAt y: CGFloat, in app: XCUIApplication) {
+    private func hold(_ name: String, andDropAt y: CGFloat, holdingFor duration: TimeInterval = 0.6, in app: XCUIApplication) {
         let start = header(name, in: app)
         // The list makes only the cards near the screen: one further down is brought up first.
         for _ in 0..<3 where !(start.exists && start.isHittable) {
@@ -49,7 +58,7 @@ final class EditorHoldUITests: IronFlowUITestCase {
             forDuration: 0.8,
             thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)),
             withVelocity: XCUIGestureVelocity(rawValue: 150),
-            thenHoldForDuration: 0.6
+            thenHoldForDuration: duration
         )
     }
 
@@ -103,12 +112,11 @@ final class EditorHoldUITests: IronFlowUITestCase {
         XCTAssertTrue(!first.exists || first.frame.minY < top - 20, "The screen did not scroll: \(top) → \(first.frame.minY)")
         XCTAssertEqual(order(in: app), ["Supino Reto (Barra)", "Supino Inclinado (Halter)", "Desenvolvimento (Halter)"])
 
-        // Held and released where it was: the same order, and the cards back. As in the model, the one held
-        // goes under the finger in the list of "Ordenar exercícios", which starts at the top: the first one
-        // stays in its place there; one further down, under the shorter list, would go to the end.
+        // The one in the middle, held and released where it was: the list of "Ordenar exercícios" starts
+        // with it under the finger, so the order is the same, and the cards come back.
         scrollToTop(in: app)
-        let held = header("Supino Reto (Barra)", in: app)
-        XCTAssertTrue(held.waitForExistence(timeout: 10), "No first exercise")
+        let held = header("Supino Inclinado (Halter)", in: app)
+        XCTAssertTrue(held.waitForExistence(timeout: 10), "No second exercise")
         XCTAssertTrue(waitUntilSettled(held), "Screen still moving")
         held.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).press(forDuration: 1.2)
         XCTAssertTrue(app.buttons["workout.menu"].waitForExistence(timeout: 10), "The cards did not come back")
@@ -137,8 +145,32 @@ final class EditorHoldUITests: IronFlowUITestCase {
         XCTAssertTrue(moved.waitForExistence(timeout: 10), "The exercise moved is not on the screen")
         XCTAssertTrue(waitUntilSettled(moved), "Screen still moving")
         attachScreenshot(named: "176-editor-hold-accessibility", of: app)
-        // With the largest text the list of "Ordenar exercícios" may not show every exercise at once: the
-        // first one is another now.
-        XCTAssertNotEqual(order(in: app).first, "Supino Reto (Barra)", "Not moved down")
+        // With the largest text the list of "Ordenar exercícios" may be taller than the screen: dropped at
+        // its bottom, the list scrolls to its end and the exercise becomes the last, with none below it.
+        let below = headers(in: app).allElementsBoundByIndex.filter { $0.frame.minY > moved.frame.minY }
+        XCTAssertTrue(below.isEmpty, "Not the last: \(below.map(\.label))")
+        XCTAssertEqual(order(in: app).first, "Supino Inclinado (Halter)", "Not moved down")
+    }
+
+    @MainActor
+    func testTheListScrollsByItselfNearTheEdgesOfALongWorkout() throws {
+        continueAfterFailure = false
+        let app = launchOnTab("Treinos", seed: longSeed)
+        openWorkout(named: "Longo", in: app)
+
+        // The first one, taken to the bottom of the screen and held there: the list scrolls to its end and
+        // it becomes the last. The screen brings it to the middle, with no exercise below it.
+        hold("Supino Reto (Barra)", andDropAt: 0.94, holdingFor: 3, in: app)
+        XCTAssertTrue(app.buttons["workout.menu"].waitForExistence(timeout: 10), "The cards did not come back")
+        let moved = header("Supino Reto (Barra)", in: app)
+        XCTAssertTrue(moved.waitForExistence(timeout: 10), "The exercise moved is not on the screen")
+        XCTAssertTrue(waitUntilSettled(moved), "Screen still moving")
+        let below = headers(in: app).allElementsBoundByIndex.filter { $0.frame.minY > moved.frame.minY }
+        XCTAssertTrue(below.isEmpty, "Not the last: \(below.map(\.label))")
+
+        // Taken to the top of the screen and held there: the list scrolls to its start and it is the first again.
+        hold("Supino Reto (Barra)", andDropAt: 0.08, holdingFor: 3, in: app)
+        XCTAssertTrue(app.buttons["workout.menu"].waitForExistence(timeout: 10), "The cards did not come back")
+        XCTAssertEqual(Array(order(in: app).prefix(2)), ["Supino Reto (Barra)", "Supino Reto (Halter)"])
     }
 }

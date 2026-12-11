@@ -1,21 +1,112 @@
 import SwiftUI
 import UIKit
 
-/// "Ordenar segurando", as in the model: in the workout editor, half a second on the top of an exercise
-/// (its icon and name) shows the exercises as in "Ordenar exercícios", with that one lifted under the
-/// finger; dragging takes it to any position and releasing puts it there, back in the cards. Moving the
-/// finger before the half second scrolls the screen. "Ordenar exercícios", with its arrows, stays (it is
-/// also the way with VoiceOver).
+/// "Ordenar segurando": in the workout editor, half a second on the top of an exercise (its icon and name)
+/// shows the exercises as in "Ordenar exercícios", with that one lifted under the finger, where it was;
+/// dragging takes it to any position and releasing puts it there, back in the cards. Near the top or the
+/// bottom of the screen the list scrolls by itself, so every position can be reached; released without
+/// moving, nothing changes. Moving the finger before the half second scrolls the screen. "Ordenar
+/// exercícios", with its arrows, stays (it is also the way with VoiceOver). Unlike the model, whose list
+/// starts at the top, the list starts with the exercise held under the finger, on purpose.
 ///
-/// The exercise held and the finger's height. Pure logic: the positions come from the cards as they were
-/// laid out, in the window's coordinates.
+/// The exercise held, the finger's height and how far the list is scrolled. Pure logic: the positions come
+/// from the cards as they were laid out, in the list's coordinates (its top is 0, not scrolled), and the
+/// finger's from the window.
 struct EditorLift: Equatable {
     /// The position of the exercise held when it was lifted, from 0.
     let from: Int
     /// The finger's height, in the window.
-    var fingerY: CGFloat
+    private(set) var fingerY: CGFloat
     /// The exercises of the workout, in order, when it was lifted: the move is made only on that list.
     let itemIDs: [UUID]
+    /// Where the finger lifted the exercise, in the window.
+    let startFingerY: CGFloat
+    /// Whether the finger has moved since the exercise was lifted: until then the list does not scroll by
+    /// itself, so an exercise held near an edge and released stays in its place.
+    private(set) var hasMoved = false
+    /// How far the list is scrolled (its content up by that much), once its cards were laid out: `nil`
+    /// before.
+    private(set) var scroll: CGFloat?
+    /// The scroll's range: from the top of the list to its end, and as far as the start when the exercise
+    /// held needed more to start under the finger.
+    private(set) var scrollRange: ClosedRange<CGFloat> = 0...0
+
+    /// The finger must move this far, in points, before the list scrolls by itself.
+    static let moveThreshold: CGFloat = 10
+    /// The height of the zones at the top and the bottom of the screen where the list scrolls by itself.
+    static let edgeZone: CGFloat = 64
+    /// The most the list scrolls in a step of the automatic scroll (about 60 a second), with the finger at
+    /// the edge or past it.
+    static let maxScrollStep: CGFloat = 12
+
+    init(from: Int, fingerY: CGFloat, itemIDs: [UUID]) {
+        self.from = from
+        self.fingerY = fingerY
+        self.itemIDs = itemIDs
+        startFingerY = fingerY
+    }
+
+    /// The finger moved to `fingerY`, in the window.
+    mutating func move(to fingerY: CGFloat) {
+        self.fingerY = fingerY
+        if abs(fingerY - startFingerY) > Self.moveThreshold {
+            hasMoved = true
+        }
+    }
+
+    /// The cards were laid out (`frames`, in the list's coordinates; the list `contentHeight` tall in
+    /// `viewport`, in the window): the list scrolls so the card held is centered on the finger.
+    mutating func place(frames: [CGRect], contentHeight: CGFloat, viewport: CGRect) {
+        guard scroll == nil, frames.indices.contains(from) else { return }
+        let initial = frames[from].midY - (fingerY - viewport.minY)
+        scroll = initial
+        scrollRange = Self.scrollRange(initial: initial, contentHeight: contentHeight, viewportHeight: viewport.height)
+    }
+
+    /// One step of the automatic scroll, with the finger near an edge of `viewport` (in the window); `false`
+    /// when the list did not move.
+    @discardableResult
+    mutating func autoScroll(in viewport: CGRect) -> Bool {
+        guard let scroll, hasMoved else { return false }
+        let step = Self.autoScrollStep(fingerY: fingerY - viewport.minY, viewportHeight: viewport.height)
+        let next = min(max(scroll + step, scrollRange.lowerBound), scrollRange.upperBound)
+        guard next != scroll else { return false }
+        self.scroll = next
+        return true
+    }
+
+    /// Whether the list scrolls by itself now, in `viewport` (in the window).
+    func scrollsByItself(in viewport: CGRect) -> Bool {
+        guard let scroll, hasMoved else { return false }
+        let step = Self.autoScrollStep(fingerY: fingerY - viewport.minY, viewportHeight: viewport.height)
+        return step < 0 ? scroll > scrollRange.lowerBound : step > 0 && scroll < scrollRange.upperBound
+    }
+
+    /// The finger in the list's coordinates, with `viewport` (in the window); `nil` before the cards were
+    /// laid out.
+    func fingerInList(viewport: CGRect) -> CGFloat? {
+        scroll.map { fingerY - viewport.minY + $0 }
+    }
+
+    /// The scroll's range: from 0 (the top of the list) to where its end meets the bottom of the screen,
+    /// widened to `initial` when the card held needed it to start under the finger.
+    static func scrollRange(initial: CGFloat, contentHeight: CGFloat, viewportHeight: CGFloat) -> ClosedRange<CGFloat> {
+        min(initial, 0)...max(initial, contentHeight - viewportHeight)
+    }
+
+    /// The step of the automatic scroll with the finger at `fingerY` from the top of a screen
+    /// `viewportHeight` tall: up (negative) in the zone at the top, down in the zone at the bottom, faster
+    /// nearer the edge; 0 between them.
+    static func autoScrollStep(fingerY: CGFloat, viewportHeight: CGFloat) -> CGFloat {
+        let fromBottom = viewportHeight - fingerY
+        if fingerY < edgeZone, fingerY <= fromBottom {
+            return -maxScrollStep * min(1, (edgeZone - fingerY) / edgeZone)
+        }
+        if fromBottom < edgeZone {
+            return maxScrollStep * min(1, (edgeZone - fromBottom) / edgeZone)
+        }
+        return 0
+    }
 
     /// Where the exercise held goes once released: the finger past the middle of another card takes that
     /// card's place. `frames` are the cards, in order, as laid out.
