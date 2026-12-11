@@ -353,7 +353,7 @@ def complete(args):
 
     lines = ["## Testes de interface completos", ""]
     lines.append(f"- Testes no pacote compilado: {len(bundle) if bundle is not None else 'indisponível'}"
-                 + (f" ({len(separate)} num job próprio: {', '.join(sorted(separate))})" if separate else ""))
+                 + (f" ({len(separate)} fora das partes: {', '.join(sorted(separate))})" if separate else ""))
     lines.append(f"- Testes executados: {len(rows)}, em {len(runs)} partes; passaram {sum(r[2] == 'passed' for r in rows)}")
     lines.append("")
     lines.append("| Parte | Testes | Previsto | Medido |")

@@ -7,7 +7,9 @@ import XCTest
 /// first 6 minutes of tests, none after 10, whatever the test; in those two jobs the first tests are those of
 /// the workout editor. It works the app as they do (the editor opened and closed, the whole screen read)
 /// until every step has answered quickly for 3 minutes in a row, and gives up after 10: the tests then run
-/// all the same. Each slow step and the result are in the log as "Aquecimento".
+/// all the same. Each slow step and the result are in the log as "Aquecimento". It runs only when the CI
+/// asks for it (`IRONFLOW_WARMUP`, given to xcodebuild as `TEST_RUNNER_IRONFLOW_WARMUP`), so a run of every
+/// test in Xcode skips it.
 final class SimulatorWarmUpUITests: IronFlowUITestCase {
     /// A step slower than this is one of a simulator still busy: on a warm one, a tap with the wait for
     /// what it opens, or a reading of the whole screen, takes a few seconds; the slow ones of the first
@@ -21,6 +23,7 @@ final class SimulatorWarmUpUITests: IronFlowUITestCase {
 
     @MainActor
     func testWaitUntilTheSimulatorAnswersQuickly() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["IRONFLOW_WARMUP"] == "1", "Only before the tests of the CI")
         let app = launchOnTab("Treinos", seed: ["workout:Push:Supino Reto (Barra)|Supino Inclinado (Halter)|Desenvolvimento (Halter)"])
         let card = app.buttons["workouts.card"].firstMatch
         let title = element("workout.title", in: app)
@@ -32,8 +35,10 @@ final class SimulatorWarmUpUITests: IronFlowUITestCase {
         var slowSteps = 0
         var slowest: TimeInterval = 0
 
-        /// Runs one step and counts it; a slow one starts the quiet period again.
+        /// Runs one step and counts it; a slow one starts the quiet period again. Past the limit no step
+        /// runs, so the warm-up ends within one step of it.
         func measure(_ name: String, _ step: () -> Void) {
+            guard Date().timeIntervalSince(start) < limit else { return }
             let began = Date()
             step()
             let seconds = Date().timeIntervalSince(began)
@@ -57,16 +62,16 @@ final class SimulatorWarmUpUITests: IronFlowUITestCase {
                 return
             }
             measure("abrir o treino") {
-                if card.waitForExistence(timeout: 60) {
+                if card.waitForExistence(timeout: 30) {
                     card.tap()
-                    _ = title.waitForExistence(timeout: 60)
+                    _ = title.waitForExistence(timeout: 30)
                 }
             }
             measure("ler o editor") { _ = app.descendants(matching: .any).count }
             measure("voltar") {
-                if back.waitForExistence(timeout: 60) {
+                if back.waitForExistence(timeout: 30) {
                     back.tap()
-                    _ = list.waitForExistence(timeout: 60)
+                    _ = list.waitForExistence(timeout: 30)
                 }
             }
             measure("ler a lista") { _ = app.descendants(matching: .any).count }

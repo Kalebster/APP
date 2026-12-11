@@ -32,28 +32,28 @@ final class EditorHoldUITests: IronFlowUITestCase {
     }
 
     /// The exercises in order, read in "Ordenar exercícios", where they are all on the screen; it is
-    /// closed again with "Concluir". Each tap waits for what it opens (`tap(_:until:_:)`).
+    /// closed again with "Concluir". Each tap waits for what it opens (`tap(_:in:until:_:)`).
     @MainActor
     private func order(in app: XCUIApplication) -> [String] {
         let menu = app.buttons["workout.menu"]
         XCTAssertTrue(menu.waitForExistence(timeout: 10), "No ⋯ of the workout")
         let option = app.buttons["Ordenar exercícios"]
-        tap(menu, until: { option.exists }, "No Ordenar exercícios in the menu")
+        tap(menu, in: app, until: { option.exists }, "No Ordenar exercícios in the menu")
         let rows = app.descendants(matching: .any).matching(identifier: "workout.ordering.exercise")
-        tap(option, until: { rows.firstMatch.exists }, "Reorder mode not entered")
+        tap(option, in: app, until: { rows.firstMatch.exists }, "Reorder mode not entered")
         let names = rows.allElementsBoundByIndex.map { $0.label.components(separatedBy: ", ").first ?? $0.label }
         let done = app.buttons["workout.ordering.done"]
         XCTAssertTrue(done.waitForExistence(timeout: 10), "No Concluir in reorder mode")
-        tap(done, until: { menu.exists }, "Reorder mode not left")
+        tap(done, in: app, until: { menu.exists }, "Reorder mode not left")
         return names
     }
 
     /// Touches the exercise `name` on its name, holds it, then drags it to the height `y` of the window
     /// (0 is the top, 1 the bottom), stays there for `duration` seconds and releases it. A hold the app
-    /// took moves the exercise, and the screen brings it to the middle; one it did not take leaves it
-    /// exactly where it was (seen in CI: main at 3b63b5e, run 48827084212, 375 pt, with the app answering
-    /// every reading of the screen at once), and is made once more, in the test log as "Gesto repetido".
-    /// The caller checks where the exercise went.
+    /// took moves the exercise, and the screen brings it to the middle; one it did not take leaves every
+    /// exercise exactly where it was, with the same name in the same place (seen in CI: main at 3b63b5e,
+    /// run 48827084212, 375 pt, with the app answering every reading of the screen at once), and is made
+    /// once more, in the test log as "Gesto repetido". The caller checks where the exercise went.
     @MainActor
     private func hold(_ name: String, andDropAt y: CGFloat, holdingFor duration: TimeInterval = 0.6, in app: XCUIApplication) {
         let start = header(name, in: app)
@@ -63,15 +63,21 @@ final class EditorHoldUITests: IronFlowUITestCase {
         }
         XCTAssertTrue(start.waitForExistence(timeout: 10), "No header for \(name)")
         XCTAssertTrue(waitUntilSettled(start, timeout: settleTimeout), "\(name) still moving")
-        let before = start.frame
+        let before = layout(in: app)
         drag(start, to: y, holdingFor: duration, in: app)
         guard app.buttons["workout.menu"].waitForExistence(timeout: 10),
               waitUntilSettled(start, timeout: settleTimeout),
-              start.frame == before
+              layout(in: app) == before
         else { return }
         XCTContext.runActivity(named: "Gesto repetido: segurar \(name)") { _ in
             drag(start, to: y, holdingFor: duration, in: app)
         }
+    }
+
+    /// The headers the list has made, each name with its place on the screen.
+    @MainActor
+    private func layout(in app: XCUIApplication) -> [String] {
+        headers(in: app).allElementsBoundByIndex.map { "\($0.label) \($0.frame)" }
     }
 
     /// The hold itself: `start` pressed long enough to lift it, dragged slowly to the height `y` of the

@@ -324,16 +324,16 @@ jobs:
       # A simulator that has just booted answers slowly for its first minutes, and here the first tests, those
       # of the workout editor, paid for it (main at 3b63b5e, run 48827084212: readings of the screen of 30 s).
       # SimulatorWarmUpUITests works the app until every step has answered quickly for 3 minutes in a row, at
-      # most 10, and shows how it went ("Aquecimento"). These jobs start once unit-and-release has ended and
-      # still end before the 3 parts, so the CI as a whole does not take longer. Only an aid: if it fails or
-      # gives up, the tests still run.
+      # most 10, and shows how it went ("Aquecimento"); it runs only with TEST_RUNNER_IRONFLOW_WARMUP. These
+      # jobs start once unit-and-release has ended: in run 48721591791 they ended 6 and 10 minutes before the
+      # last part. Only an aid: if it fails or gives up, the tests still run.
       - name: Wait for the simulator to answer quickly
         continue-on-error: true
-        timeout-minutes: 15
+        timeout-minutes: 20
         run: |
           set -euo pipefail
           status=0
-          xcodebuild test-without-building \
+          TEST_RUNNER_IRONFLOW_WARMUP=1 xcodebuild test-without-building \
             -project IronFlow.xcodeproj \
             -scheme IronFlow \
             -configuration Debug \
@@ -391,6 +391,7 @@ jobs:
           name: test-results-ui-width-${{ matrix.width }}
           path: |
             ${{ env.RESULT_BUNDLE_PATH }}
+            build/WarmUpResults.xcresult
           if-no-files-found: warn
           retention-days: 7
 
