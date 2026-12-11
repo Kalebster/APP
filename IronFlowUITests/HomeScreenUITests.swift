@@ -84,6 +84,19 @@ final class HomeScreenUITests: IronFlowUITestCase, CountsByPeriod {
         XCTAssertTrue(plan.waitForExistence(timeout: 10), "Início not shown again")
     }
 
+    /// With the smallest text the link "Programar semana" is shorter, and it still answers on 44 points.
+    @MainActor
+    func testPlanWeekLinkKeepsItsTouchAreaWithTheSmallestText() throws {
+        continueAfterFailure = false
+        let app = launchOnHome(seed: workouts, extraArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXS"])
+
+        let plan = app.buttons["home.week.plan"]
+        XCTAssertTrue(plan.waitForExistence(timeout: 10), "No invitation to plan the week")
+        XCTAssertGreaterThanOrEqual(plan.frame.height, 44, "Programar semana answers on \(plan.frame.height) points")
+        plan.tap()
+        XCTAssertTrue(element("plan.screen", in: app).waitForExistence(timeout: 10), "Plan screen not opened")
+    }
+
     /// A rest day with workouts: "Escolher treino" opens the sheet, a workout without exercises cannot be
     /// started, and tapping a row starts its workout at once.
     @MainActor

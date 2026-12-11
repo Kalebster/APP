@@ -37,7 +37,10 @@ enum SetSwipe {
         return (x < 0 ? -1 : 1) * (half + (abs(x) - half) * resistance)
     }
 
-    static func release(offset: CGFloat, width: CGFloat) -> Release {
+    /// What the row does when it is let go. A drag the system cancelled (a call, the app leaving the screen)
+    /// only closes it: nothing is deleted or copied unless the finger lets go.
+    static func release(offset: CGFloat, width: CGFloat, isCancelled: Bool = false) -> Release {
+        guard !isCancelled else { return .close }
         if isFull(offset: offset, width: width) {
             return .act(side(of: offset))
         }
@@ -171,11 +174,11 @@ struct SetSwipeRow<Content: View>: View {
         }
     }
 
-    private func end(_ translation: CGFloat) {
+    private func end(_ translation: CGFloat, isCancelled: Bool) {
         guard isDragging else { return }
         isDragging = false
         let position = SetSwipe.offset(base: base, translation: translation, width: width)
-        switch SetSwipe.release(offset: position, width: width) {
+        switch SetSwipe.release(offset: position, width: width, isCancelled: isCancelled) {
         case .act(let side):
             // The row goes all the way out, and then acts.
             isActing = true
@@ -234,8 +237,8 @@ struct SetSwipeRow<Content: View>: View {
 private struct HorizontalPanGesture: UIGestureRecognizerRepresentable {
     let onBegin: @MainActor () -> Void
     let onChange: @MainActor (CGFloat) -> Void
-    /// The drag ended, or was cancelled, at this translation.
-    let onEnd: @MainActor (CGFloat) -> Void
+    /// The drag ended at this translation; `true` when the system cancelled it instead.
+    let onEnd: @MainActor (_ translation: CGFloat, _ isCancelled: Bool) -> Void
 
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
         Coordinator()
@@ -256,8 +259,10 @@ private struct HorizontalPanGesture: UIGestureRecognizerRepresentable {
             onChange(translation)
         case .changed:
             onChange(translation)
-        case .ended, .cancelled, .failed:
-            onEnd(translation)
+        case .ended:
+            onEnd(translation, false)
+        case .cancelled, .failed:
+            onEnd(translation, true)
         default:
             break
         }

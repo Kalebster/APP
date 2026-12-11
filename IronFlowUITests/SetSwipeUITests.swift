@@ -107,10 +107,12 @@ final class SetSwipeUITests: IronFlowUITestCase {
         XCTAssertEqual(types(in: app).element(boundBy: 1).label, "Série 2, atual")
         XCTAssertTrue(rest.exists, "Copying a set ended the rest")
 
-        // A double tap on "Desfazer" undoes once: the copy goes, and only the copy.
+        // A double tap on "Desfazer" undoes once: the copy goes, and only the copy. The double tap returns
+        // once the app has handled both touches; a second undo would say it can no longer undo.
         app.buttons["undo.button"].doubleTap()
         XCTAssertTrue(waitForSets(6, in: app), "Desfazer did not take the copy away")
-        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        XCTAssertTrue(element("undo", in: app).waitForNonExistence(timeout: 5), "The notice stayed after Desfazer")
+        XCTAssertFalse(app.staticTexts["Não dá mais para desfazer"].exists, "A double tap on Desfazer undid twice")
         XCTAssertTrue(hasSets(6, in: app), "A double tap on Desfazer undid twice")
         XCTAssertTrue(checks(in: app).element(boundBy: 0).isSelected, "The set copied was taken away")
 
@@ -213,7 +215,7 @@ final class SetSwipeUITests: IronFlowUITestCase {
         XCTAssertTrue(copy.waitForNonExistence(timeout: 10), "Type sheet not closed")
         XCTAssertTrue(waitForSets(7, in: app), "Copiar série did not copy")
         XCTAssertTrue(waitForUndo("Série 1 copiada abaixo", in: app), "No Desfazer after Copiar série")
-        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        // The double tap returns once the app has handled both touches: a second copy would be there now.
         XCTAssertTrue(hasSets(7, in: app), "A double tap on Copiar série copied twice")
 
         // With one set left, "Remover série" is unavailable and says why.

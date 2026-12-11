@@ -35,6 +35,14 @@ struct SetSwipeTests {
         #expect(SetSwipe.release(offset: -100, width: 0) == .open(.delete))
     }
 
+    @Test("A drag the system cancels only closes the row, wherever it was")
+    func cancelledRelease() {
+        #expect(SetSwipe.release(offset: -170, width: width, isCancelled: true) == .close)
+        #expect(SetSwipe.release(offset: 170, width: width, isCancelled: true) == .close)
+        #expect(SetSwipe.release(offset: -100, width: width, isCancelled: true) == .close)
+        #expect(SetSwipe.release(offset: -170, width: width, isCancelled: false) == .act(.delete))
+    }
+
     @Test("To the left deletes, to the right copies; open, the row rests at the button's width")
     func sides() {
         #expect(SetSwipe.side(of: -1) == .delete)
