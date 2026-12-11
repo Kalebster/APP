@@ -54,6 +54,21 @@ final class SetSwipeUITests: IronFlowUITestCase {
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: distance, dy: 0)), withVelocity: 500, thenHoldForDuration: 0.1)
     }
 
+    /// Drags a set row past half its width (to the left when `toTheLeft`), by 24 points more, so it acts on
+    /// every iPhone, whatever the row's width. It starts a little off the middle, so the finger ends on the
+    /// screen.
+    @MainActor
+    private func swipePastHalf(_ row: XCUIElement, toTheLeft: Bool) {
+        let distance = row.frame.width / 2 + 24
+        let start = row.coordinate(withNormalizedOffset: CGVector(dx: toTheLeft ? 0.55 : 0.45, dy: 0.5))
+        start.press(
+            forDuration: 0.05,
+            thenDragTo: start.withOffset(CGVector(dx: toTheLeft ? -distance : distance, dy: 0)),
+            withVelocity: 500,
+            thenHoldForDuration: 0.1
+        )
+    }
+
     /// The notice with "Desfazer", once it reads `text`.
     @MainActor
     private func waitForUndo(_ text: String, in app: XCUIApplication, timeout: TimeInterval = 12) -> Bool {
@@ -81,7 +96,7 @@ final class SetSwipeUITests: IronFlowUITestCase {
         XCTAssertTrue(rest.waitForExistence(timeout: 10), "No rest after checking a set")
 
         // Past half the width to the left: it goes at once, done as it is, and its rest ends.
-        drag(rows(in: app).element(boundBy: 0), by: -200)
+        swipePastHalf(rows(in: app).element(boundBy: 0), toTheLeft: true)
         XCTAssertTrue(waitForSets(5, in: app), "Set not deleted by the swipe")
         XCTAssertTrue(waitForUndo("Série 1 apagada", in: app), "No Desfazer after deleting a set")
         XCTAssertTrue(rest.waitForNonExistence(timeout: 10), "The rest of the set deleted goes on")
@@ -97,7 +112,7 @@ final class SetSwipeUITests: IronFlowUITestCase {
         // Past half the width to the right: a copy right below, with the same repetitions, not done (the
         // copy of the load and of the type is checked in `SessionServiceTests` and below).
         let repetitions = app.textFields.matching(identifier: "session.set.reps")
-        drag(rows(in: app).element(boundBy: 0), by: 200)
+        swipePastHalf(rows(in: app).element(boundBy: 0), toTheLeft: false)
         XCTAssertTrue(waitForSets(7, in: app), "Set not copied by the swipe")
         XCTAssertTrue(waitForUndo("Série 1 copiada abaixo", in: app), "No Desfazer after copying a set")
         XCTAssertFalse(checks(in: app).element(boundBy: 1).isSelected, "The copy is done")
@@ -118,11 +133,11 @@ final class SetSwipeUITests: IronFlowUITestCase {
 
         // An exercise keeps at least 1 set: Rosca Direta goes down to one, and then says why.
         let curlFirst = rows(in: app).element(boundBy: 3)
-        drag(curlFirst, by: -200)
+        swipePastHalf(curlFirst, toTheLeft: true)
         XCTAssertTrue(waitForSets(5, in: app), "Second exercise's set not deleted")
-        drag(rows(in: app).element(boundBy: 3), by: -200)
+        swipePastHalf(rows(in: app).element(boundBy: 3), toTheLeft: true)
         XCTAssertTrue(waitForSets(4, in: app), "Second exercise's set not deleted")
-        drag(rows(in: app).element(boundBy: 3), by: -200)
+        swipePastHalf(rows(in: app).element(boundBy: 3), toTheLeft: true)
         XCTAssertTrue(waitForToast("O exercício precisa ter pelo menos 1 série.", in: app), "No notice for the last set")
         XCTAssertTrue(hasSets(4, in: app), "The last set of an exercise was deleted")
         XCTAssertTrue(element("undo", in: app).waitForNonExistence(timeout: 5), "The notice and Desfazer show together")
@@ -220,7 +235,7 @@ final class SetSwipeUITests: IronFlowUITestCase {
 
         // With one set left, "Remover série" is unavailable and says why.
         for count in [6, 5, 4] {
-            drag(rows(in: app).element(boundBy: 0), by: -200)
+            swipePastHalf(rows(in: app).element(boundBy: 0), toTheLeft: true)
             XCTAssertTrue(waitForSets(count, in: app), "Set not deleted")
         }
         XCTAssertEqual(types(in: app).element(boundBy: 0).label, "Série 1, atual")

@@ -473,7 +473,9 @@ struct WorkoutEditorView: View {
         }
         .offset(y: -(lift.scroll ?? 0))
         .opacity(lift.scroll == nil ? 0 : 1)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // Exactly as tall as the screen's list, even when the cards are taller (a frame with only a maximum
+        // would grow with them, and its bottom, where the list scrolls by itself, would be off the screen).
+        .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
         .clipped()
         .onGeometryChange(for: CGRect.self) { proxy in
             proxy.frame(in: .global)

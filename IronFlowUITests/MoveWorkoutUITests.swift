@@ -164,7 +164,10 @@ final class MoveWorkoutUITests: IronFlowUITestCase, CountsByPeriod {
         XCTAssertTrue(waitForToast("Troca de dia desfeita", in: app), "No notice of the undo")
         XCTAssertTrue(notice.waitForNonExistence(timeout: 10), "The notice stayed")
 
+        // The notice of the undo draws over the top of the screen (without taking a touch): the back button
+        // is touched once the test can reach it.
         let back = app.buttons["plan.back"]
+        XCTAssertTrue(waitUntilSettled(back), "Back button not reachable")
         back.tap()
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Workout list not shown")
         XCTAssertTrue(waitForLabel(of: card("Push", in: app), containing: "programado para hoje"), "Push is not today's again")
