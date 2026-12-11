@@ -500,7 +500,7 @@ struct WorkoutEditorView: View {
     }
 
     /// The coordinate space of the list shown while an exercise is held: its top, not scrolled.
-    private static let liftSpace = "editor.lift"
+    private nonisolated static let liftSpace = "editor.lift"
 
     /// Once the list shown while an exercise is held is laid out: scrolls it so the card held is under the
     /// finger.

@@ -106,7 +106,8 @@ struct EditorLiftTests {
         // A tremor of the finger is not a move.
         lift.move(to: 405)
         #expect(!lift.hasMoved)
-        #expect(EditorLift.destination(from: 1, fingerY: try #require(lift.fingerInList(viewport: viewport)), frames: frames) == 1)
+        let trembling = try #require(lift.fingerInList(viewport: viewport))
+        #expect(EditorLift.destination(from: 1, fingerY: trembling, frames: frames) == 1)
     }
 
     @Test("Held near an edge and released without moving, the list does not scroll by itself")
@@ -119,7 +120,8 @@ struct EditorLiftTests {
         #expect(!lift.autoScroll(in: viewport))
         lift.move(to: 795)
         #expect(!lift.autoScroll(in: viewport))
-        #expect(EditorLift.destination(from: 13, fingerY: lift.fingerInList(viewport: viewport) ?? 0, frames: list.frames) == 13)
+        let finger = lift.fingerInList(viewport: viewport) ?? 0
+        #expect(EditorLift.destination(from: 13, fingerY: finger, frames: list.frames) == 13)
     }
 
     @Test("Near the bottom the list scrolls by itself to its end, near the top to its start: every place can be reached")
@@ -135,7 +137,8 @@ struct EditorLiftTests {
         down.move(to: 790)
         #expect(down.hasMoved)
         #expect(down.scrollsByItself(in: viewport))
-        #expect(scrollUntilItStops(&down) > 0)
+        let stepsDown = scrollUntilItStops(&down)
+        #expect(stepsDown > 0)
         #expect(down.scroll == 368, "The end of the list meets the bottom of the screen")
         #expect(!down.scrollsByItself(in: viewport))
         let bottom = try #require(down.fingerInList(viewport: viewport))
@@ -147,7 +150,8 @@ struct EditorLiftTests {
         #expect(up.scroll == 626)
         #expect(up.scrollRange == 0...626)
         up.move(to: 90)
-        #expect(scrollUntilItStops(&up) > 0)
+        let stepsUp = scrollUntilItStops(&up)
+        #expect(stepsUp > 0)
         #expect(up.scroll == 0)
         let top = try #require(up.fingerInList(viewport: viewport))
         #expect(EditorLift.destination(from: 13, fingerY: top, frames: list.frames) == 0)
