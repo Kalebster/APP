@@ -546,7 +546,7 @@ struct MigrationTests {
         #expect(try exerciseChoicesSnapshot(context).filter { $0.contains("equipment=machine") }.count == 1)
     }
 
-    @Test("A version 8 store, with sets of every type, a Graviton, plans and sessions, migrates to version 9, keeps every value, and every session gets its day, time zone and totals")
+    @Test("A version 8 store, with sets of every type, a Graviton, plans and sessions, migrates to version 9, keeps every value, every session gets its day, time zone and totals, and the session in progress its plan")
     func v8StoreMigrates() throws {
         let directory = try makeTemporaryDirectory()
         defer { removeTemporaryDirectory(directory) }
@@ -560,6 +560,9 @@ struct MigrationTests {
         var finishedID = UUID()
         var withoutSetsID = UUID()
         var activeID = UUID()
+        var benchItemID = UUID()
+        var benchPlannedSetID = UUID()
+        var benchID = UUID()
 
         do {
             // Written by the frozen main models of version 8, as version 8 did.
@@ -580,6 +583,9 @@ struct MigrationTests {
             finishedID = graph.finished.id
             withoutSetsID = graph.withoutSets.id
             activeID = graph.active.id
+            benchItemID = try #require(graph.workout.exercises.first { $0.sortIndex == 0 }).id
+            benchPlannedSetID = graph.benchPlannedSet.id
+            benchID = graph.bench.id
             history = try frozenV8HistorySnapshot(context)
             details = try frozenV8DetailSnapshot(context)
             bodyData = try frozenBodyDataSnapshot(context)
@@ -588,7 +594,7 @@ struct MigrationTests {
             plan = try weeklyPlanSnapshot(context)
         }
         #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v8, "Not a version 8 store")
-        #expect(history.count == 23)
+        #expect(history.count == 24)
 
         do {
             let migrated = try ModelContainerFactory.makePersistent(at: storeURL)
@@ -610,7 +616,24 @@ struct MigrationTests {
             let active = try #require(try fetchSession(id: activeID, in: context))
             #expect(active.isActive)
             #expect(SessionTotals(recordedIn: active) == SessionTotals())
-            #expect(active.orderedExercises[0].orderedSetLogs.map(\.isCompleted) == [true, false])
+            #expect(active.orderedExercises[0].orderedSetLogs.map(\.isCompleted) == [true, false, false])
+            // The exercise of the session in progress is linked to the one of its workout, with the exercise
+            // the plan had there, so finishing it can offer to update the plan; the finished sessions are
+            // history and get no link. No week has a swap.
+            #expect(active.orderedExercises.map(\.plannedExerciseID) == [benchItemID])
+            #expect(active.orderedExercises.map(\.startExerciseID) == [benchID])
+            #expect(finished.exercises.allSatisfy { $0.plannedExerciseID == nil && $0.startExerciseID == nil })
+            #expect(finished.exercises.flatMap(\.setLogs).allSatisfy { $0.plannedSetID == nil })
+            // Its sets created with it take the planned sets in order. The plan has one now: the second set
+            // came from one the plan no longer has, and gets an id no planned set has, so finishing does not
+            // offer it as a set more than the plan. The set added during the session stays without one.
+            let links = active.orderedExercises[0].orderedSetLogs.map(\.plannedSetID)
+            try #require(links.count == 3)
+            #expect(links[0] == benchPlannedSetID)
+            let gone = try #require(links[1], "The set of a planned set the plan no longer has got no link")
+            #expect(gone != benchPlannedSetID)
+            #expect(links[2] == nil)
+            #expect(try context.fetchCount(FetchDescriptor<WeekPlanSwap>()) == 0)
 
             // Finishing the session in progress records its totals, as for any session.
             let clock = SampleGraph.sessionEnd.addingTimeInterval(90_000)
@@ -637,6 +660,9 @@ struct MigrationTests {
         let finished = try #require(try fetchSession(id: finishedID, in: context))
         #expect(SessionTotals(recordedIn: finished) == FrozenV8Graph.finishedTotals)
         #expect(try fetchSession(id: activeID, in: context)?.volumeKg == 600)
+        #expect(try fetchSession(id: activeID, in: context)?.orderedExercises.map(\.plannedExerciseID) == [benchItemID])
+        // Finished, it kept only its set done, with its planned set.
+        #expect(try fetchSession(id: activeID, in: context)?.orderedExercises.first?.orderedSetLogs.map(\.plannedSetID) == [benchPlannedSetID])
     }
 
     @Test("A version 8 store with 3 years of training migrates to version 9 with the totals of every session, in a measured time")

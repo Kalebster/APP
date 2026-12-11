@@ -26,6 +26,19 @@ extension SchemaV9 {
         /// changes or is deleted; `false` while the session is in progress. Added in version 9; the
         /// finished sessions of older stores get it from their exercise at the migration.
         var wasAssisted: Bool = false
+        /// The `id` of the exercise of the planned workout it came from (`WorkoutExercise`): set when the session
+        /// starts from a workout and given to the exercise that takes its place ("Substituir exercício"), so
+        /// finishing can offer to update the plan (`PlanUpdate`); `nil` for an exercise added during the
+        /// session and in a free session. Kept as the `id`, not a relationship: the plan may change or lose
+        /// the exercise, and the history never depends on it. Added in version 9, before it was released;
+        /// the migration from version 8 gives it to the exercises of a session in progress.
+        var plannedExerciseID: UUID?
+        /// The library exercise the plan had in that place when the session started: set with
+        /// `plannedExerciseID` and kept when "Substituir exercício" changes the exercise, so finishing tells a
+        /// swap made in the session from one made in the plan meanwhile (`PlanUpdate`); `nil` without a plan
+        /// link. Added in version 9, before it was released; the migration from version 8 gives it to the
+        /// exercises of a session in progress that it links to the plan.
+        var startExerciseID: UUID?
 
         var session: Session?
         /// The library exercise; `nil` once that exercise is deleted.

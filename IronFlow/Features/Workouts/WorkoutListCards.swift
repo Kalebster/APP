@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A workout in the "Meus treinos" grid: name, what it holds and its muscle groups, a start button (▶)
+/// A workout in the "Meus treinos" grid: name, what it holds and up to 3 of its muscle groups, a start button (▶)
 /// and an options menu (⋮) with "Editar treino", "Renomear treino" and "Excluir treino". The workout planned for today is highlighted, with "HOJE". The card opens
 /// the workout's editor; the other two controls sit over it, not inside its button, so each one is its
 /// own accessibility element. The card fills the height it is given, so the cards of a row match.
@@ -25,6 +25,8 @@ struct WorkoutGridCard: View {
     var body: some View {
         let summary = WorkoutListSummary.cardSummary(for: workout)
         let groups = WorkoutListSummary.muscleGroupsText(WorkoutListSummary.muscleGroups(of: workout))
+        // Up to 3 groups on the card, as in the model; VoiceOver reads them all.
+        let shownGroups = WorkoutListSummary.muscleGroupsText(WorkoutListSummary.cardMuscleGroups(of: workout))
 
         ZStack {
             Button(action: onOpen) {
@@ -39,8 +41,9 @@ struct WorkoutGridCard: View {
                                 padding: EdgeInsets(top: 3, leading: 7, bottom: 3, trailing: 7)
                             )
                         }
+                        // The lines in whole points, as the model's WebKit lays them out.
                         Text(workout.name)
-                            .scaledFont(15, weight: .heavy)
+                            .scaledFont(15, weight: .heavy, webKitLine: true)
                             .foregroundStyle(Theme.Colors.brightText)
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
@@ -49,13 +52,16 @@ struct WorkoutGridCard: View {
                             // The room of the ⋮ menu, which sits over the top corner.
                             .padding(.trailing, 26)
                     }
+                    // Without "HOJE", the model's row holds the name and the ⋮ (27, 5 of it below the row):
+                    // the row is never lower than 22.
+                    .frame(minHeight: isToday ? nil : 22, alignment: .topLeading)
                     // One line under the other, 1,35 times the size each, as the model's two lines.
                     VStack(alignment: .leading, spacing: 0) {
                         Text(summary)
-                            .scaledFont(11, lineHeight: 1.35)
-                        if !groups.isEmpty {
-                            Text(verbatim: groups)
-                                .scaledFont(11, lineHeight: 1.35)
+                            .scaledFont(11, lineHeight: 1.35, webKitLine: true)
+                        if !shownGroups.isEmpty {
+                            Text(verbatim: shownGroups)
+                                .scaledFont(11, lineHeight: 1.35, webKitLine: true)
                         }
                     }
                     .foregroundStyle(isToday ? Theme.Colors.highlightSecondaryText : Theme.Colors.secondaryText)
@@ -246,6 +252,8 @@ struct EmptyWorkoutsCard: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            // The touch area takes no room: the card keeps the model's 34-point button.
+            .padding(.vertical, -5)
             .accessibilityIdentifier("workouts.empty.create")
         }
         .multilineTextAlignment(.center)

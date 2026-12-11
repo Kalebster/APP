@@ -18,6 +18,27 @@ struct SessionReplacement {
     let keepsDoneSets: Bool
 }
 
+/// A set removed from the session in progress, kept so "Desfazer" can put it back as it was: the same id,
+/// the same place among its exercise's sets and the same values.
+struct RemovedSet: Equatable, Sendable {
+    let id: UUID
+    /// The performed exercise it belonged to.
+    let sessionExerciseID: UUID
+    /// Its place among the exercise's sets, from 0.
+    let index: Int
+    let createdAt: Date
+    let weightKg: Double?
+    let reps: Int?
+    let isCompleted: Bool
+    let completedAt: Date?
+    let targetWeightKg: Double?
+    let targetRepsMin: Int?
+    let targetRepsMax: Int?
+    let setTypeRaw: String
+    /// The planned set it came from (`SetLog.plannedSetID`), which it keeps once back.
+    var plannedSetID: UUID?
+}
+
 /// Business rules for performed workouts (sessions) and their sets.
 ///
 /// At most one session is active (`endedAt == nil`). Only the active session can be
@@ -82,7 +103,8 @@ struct SessionService {
     }
 
     /// Starts a session from a workout, copying names, muscle groups, order, targets, set types and the
-    /// rest of each exercise.
+    /// rest of each exercise, and linking each exercise to the one of the workout it came from
+    /// (`SessionExercise.plannedExerciseID`).
     /// Later changes to the workout do not affect the session.
     ///
     /// The sets start empty: the planned load is kept as the set's target and offered in its empty
@@ -93,12 +115,12 @@ struct SessionService {
 
         let items = workout.orderedExercises
         guard !items.isEmpty else { throw WorkoutError.workoutHasNoExercises }
-        var plan: [(exercise: Exercise, sets: [PlannedSet], restSeconds: Int)] = []
+        var plan: [(item: UUID, exercise: Exercise, sets: [PlannedSet], restSeconds: Int)] = []
         for item in items {
             guard let exercise = item.exercise else { throw WorkoutError.exerciseMissing }
             let sets = item.orderedPlannedSets
             guard !sets.isEmpty else { throw WorkoutError.plannedSetsMissing }
-            plan.append((exercise, sets, item.restSeconds))
+            plan.append((item.id, exercise, sets, item.restSeconds))
         }
 
         let timestamp = now()
@@ -120,10 +142,13 @@ struct SessionService {
             performed.session = session
             performed.exercise = entry.exercise
             performed.restSeconds = entry.restSeconds
+            performed.plannedExerciseID = entry.item
+            performed.startExerciseID = entry.exercise.id
 
             for (setIndex, planned) in entry.sets.enumerated() {
-                makeSetLog(sortIndex: setIndex, planned: PlannedSetValues(planned), setType: planned.setType, at: timestamp)
-                    .sessionExercise = performed
+                let log = makeSetLog(sortIndex: setIndex, planned: PlannedSetValues(planned), setType: planned.setType, at: timestamp)
+                log.plannedSetID = planned.id
+                log.sessionExercise = performed
             }
         }
 
@@ -185,7 +210,7 @@ struct SessionService {
     }
 
     /// Appends a set to a performed exercise of the active session, with the load and targets of its last
-    /// set and no repetitions. It follows the editor's rule for its type (`SetType.typeOfCopy`): a copy
+    /// set, no repetitions and no planned set (a set more than the plan). It follows the editor's rule for its type (`SetType.typeOfCopy`): a copy
     /// of a failure set is a failure set, and of a warm-up or feeder set a working set. Changes only the
     /// session, never the planned workout.
     @discardableResult
@@ -201,19 +226,110 @@ struct SessionService {
         return log
     }
 
-    /// Removes a set of the active session; the sets after it move up. A performed exercise may be left
-    /// without sets. Changes only the session, never the planned workout or the history.
-    func removeSet(_ log: SetLog) throws {
+    /// Copies a set of the active session right below it: the same type, load, repetitions and targets, not
+    /// done, and no planned set (a set more than the plan). The sets after it move down. Changes only the
+    /// session, never the planned workout.
+    @discardableResult
+    func copySet(_ log: SetLog) throws -> SetLog {
         let session = try activeSession(of: log)
+        guard let performed = log.sessionExercise else { throw SessionError.sessionNotActive }
 
         let timestamp = now()
-        if let performed = log.sessionExercise {
-            SortIndexing.renumber(performed.orderedSetLogs.filter { $0.id != log.id }, at: timestamp)
-            performed.updatedAt = timestamp
-        }
+        var ordered = performed.orderedSetLogs
+        let index = (ordered.firstIndex { $0.id == log.id } ?? ordered.count - 1) + 1
+        let copy = SetLog(
+            sortIndex: index,
+            weightKg: log.weightKg,
+            reps: log.reps,
+            targetWeightKg: log.targetWeightKg,
+            targetRepsMin: log.targetRepsMin,
+            targetRepsMax: log.targetRepsMax,
+            setType: log.setType
+        )
+        copy.createdAt = timestamp
+        copy.updatedAt = timestamp
+        context.insert(copy)
+        copy.sessionExercise = performed
+        ordered.insert(copy, at: index)
+        SortIndexing.renumber(ordered, at: timestamp)
+        performed.updatedAt = timestamp
+        session.updatedAt = timestamp
+        try context.saveOrRollback()
+        return copy
+    }
+
+    /// Removes a set of the active session; the sets after it move up. The exercise keeps at least 1 set
+    /// (`SessionError.lastSet`). Returns what "Desfazer" needs to put it back (`restoreSet`). Changes only
+    /// the session, never the planned workout or the history.
+    @discardableResult
+    func removeSet(_ log: SetLog) throws -> RemovedSet {
+        let session = try activeSession(of: log)
+        guard let performed = log.sessionExercise else { throw SessionError.sessionNotActive }
+        let ordered = performed.orderedSetLogs
+        guard ordered.count > 1 else { throw SessionError.lastSet }
+
+        let removed = RemovedSet(
+            id: log.id,
+            sessionExerciseID: performed.id,
+            index: ordered.firstIndex { $0.id == log.id } ?? ordered.count - 1,
+            createdAt: log.createdAt,
+            weightKg: log.weightKg,
+            reps: log.reps,
+            isCompleted: log.isCompleted,
+            completedAt: log.completedAt,
+            targetWeightKg: log.targetWeightKg,
+            targetRepsMin: log.targetRepsMin,
+            targetRepsMax: log.targetRepsMax,
+            setTypeRaw: log.setTypeRaw,
+            plannedSetID: log.plannedSetID
+        )
+        let timestamp = now()
+        SortIndexing.renumber(ordered.filter { $0.id != log.id }, at: timestamp)
+        performed.updatedAt = timestamp
         session.updatedAt = timestamp
         context.delete(log)
         try context.saveOrRollback()
+        return removed
+    }
+
+    /// "Desfazer": puts a removed set back in its exercise, with its id, its place (or the end, when the
+    /// exercise has fewer sets now) and its values, done or not. Throws `SessionError.setNotRestorable`
+    /// when its exercise is no longer in the session in progress, or the set is already there.
+    @discardableResult
+    func restoreSet(_ removed: RemovedSet) throws -> SetLog {
+        let exerciseID = removed.sessionExerciseID
+        var descriptor = FetchDescriptor<SessionExercise>(predicate: #Predicate { $0.id == exerciseID })
+        descriptor.fetchLimit = 1
+        guard let performed = try context.fetch(descriptor).first,
+              let session = performed.session, session.isActive,
+              !performed.setLogs.contains(where: { $0.id == removed.id })
+        else { throw SessionError.setNotRestorable }
+
+        let timestamp = now()
+        var ordered = performed.orderedSetLogs
+        let log = SetLog(
+            sortIndex: removed.index,
+            weightKg: removed.weightKg,
+            reps: removed.reps,
+            targetWeightKg: removed.targetWeightKg,
+            targetRepsMin: removed.targetRepsMin,
+            targetRepsMax: removed.targetRepsMax
+        )
+        log.id = removed.id
+        log.setTypeRaw = removed.setTypeRaw
+        log.plannedSetID = removed.plannedSetID
+        log.isCompleted = removed.isCompleted
+        log.completedAt = removed.completedAt
+        log.createdAt = removed.createdAt
+        log.updatedAt = timestamp
+        context.insert(log)
+        log.sessionExercise = performed
+        ordered.insert(log, at: min(removed.index, ordered.count))
+        SortIndexing.renumber(ordered, at: timestamp)
+        performed.updatedAt = timestamp
+        session.updatedAt = timestamp
+        try context.saveOrRollback()
+        return log
     }
 
     /// Removes a performed exercise and its sets from the active session; the exercises after it move
@@ -277,6 +393,10 @@ struct SessionService {
         added.session = session
         added.exercise = exercise
         added.restSeconds = performed.restSeconds
+        // It takes the place of the planned exercise in the sets left, so finishing compares it with that one;
+        // the sets left keep their planned sets.
+        added.plannedExerciseID = performed.plannedExerciseID
+        added.startExerciseID = performed.startExerciseID
         if left.isEmpty {
             makeSetLog(sortIndex: 0, copying: nil, at: timestamp).sessionExercise = added
         } else {
@@ -495,7 +615,7 @@ struct SessionService {
     }
 
     /// A set not done, moved to another exercise: its number and type stay, and so do its target
-    /// repetitions; the load (typed or planned) and the repetitions go.
+    /// repetitions and its planned set; the load (typed or planned) and the repetitions go.
     private func clearForReplacement(_ log: SetLog, at timestamp: Date) {
         log.weightKg = nil
         log.reps = nil

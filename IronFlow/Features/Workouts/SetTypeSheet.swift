@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// "Tipo da série N": the four set types, each with the number in its colors, its name and what it
-/// means, the chosen one with a light gray check, and "Remover série" below. Choosing a type saves it and
-/// closes the sheet. Used by the workout editor and by the session in progress.
+/// means, the chosen one with a light gray check, and "Remover série" below; in the session in progress,
+/// "Copiar série" before it, which VoiceOver also offers on the set. Choosing a type saves it and closes
+/// the sheet. Used by the workout editor and by the session in progress.
 struct SetTypeSheet: View {
     let number: Int
     let selected: SetType
@@ -12,6 +13,8 @@ struct SetTypeSheet: View {
     let onChoose: @MainActor (SetType) -> Void
     /// Called once the sheet starts closing.
     let onRemove: @MainActor () -> Void
+    /// "Copiar série", called once the sheet starts closing; without it, no such button (the editor).
+    var onCopy: (@MainActor () -> Void)?
 
     @Environment(\.dismiss) private var dismiss
     @ScaledMetric(relativeTo: .subheadline) private var removeHeight: CGFloat = 46
@@ -26,6 +29,9 @@ struct SetTypeSheet: View {
                     .foregroundStyle(Theme.Colors.brightText)
                     .accessibilityAddTraits(.isHeader)
                 types
+                if let onCopy {
+                    copyButton(onCopy)
+                }
                 removeButton
                 if let removalUnavailableReason {
                     Text(verbatim: removalUnavailableReason)
@@ -93,6 +99,27 @@ struct SetTypeSheet: View {
         .accessibilityLabel(Text(verbatim: "\(String(localized: type.displayName)), \(String(localized: type.explanation))"))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("setType.\(type.rawValue)")
+    }
+
+    /// "Copiar série", as "Remover série" in the text's color, its icon in light gray.
+    private func copyButton(_ onCopy: @escaping @MainActor () -> Void) -> some View {
+        Button {
+            dismiss()
+            onCopy()
+        } label: {
+            HStack(spacing: 8) {
+                AppIcon(.copy, size: 18)
+                    .foregroundStyle(Theme.Colors.lightAccent)
+                Text("Copiar série")
+            }
+            .scaledFont(15, weight: .bold)
+            .foregroundStyle(Theme.Colors.brightText)
+            .frame(maxWidth: .infinity, minHeight: removeHeight)
+            .background(Theme.Colors.setFieldBackground, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("setType.copy")
     }
 
     /// "Remover série" in red, unavailable when the exercise has only this set.

@@ -33,6 +33,54 @@ struct GroupFilterChip: View {
     }
 }
 
+/// A region of the group filters ("Tronco", "Costas"...): a group chip with a chevron, which turns up while
+/// the region's muscles are open below. Chosen, it is white with black text; open because one of its
+/// muscles is chosen, its name is white and its outline white at 55%. It answers on 44 points; VoiceOver
+/// says whether it is open and, chosen, that a tap shows every exercise again.
+struct RegionFilterChip: View {
+    let title: LocalizedStringResource
+    let isSelected: Bool
+    let isOpen: Bool
+    /// The height of the capsule; the touch area grows above and below it to 44 points.
+    let height: CGFloat
+    /// Between the name and the chevron.
+    let chevronSpacing: CGFloat
+    let identifier: String
+    let action: @MainActor () -> Void
+
+    var body: some View {
+        let isParent = isOpen && !isSelected
+        Button(action: action) {
+            HStack(spacing: chevronSpacing) {
+                Text(title)
+                    .scaledFont(13, weight: .semibold)
+                    .lineLimit(1)
+                AppIcon(.chevronDown, size: 10, relativeTo: .footnote)
+                    .rotationEffect(.degrees(isOpen ? 180 : 0))
+            }
+            .foregroundStyle(isSelected ? Theme.Colors.primaryButtonText : isParent ? Theme.Colors.brightText : Theme.Colors.mediumText)
+            // The model's chevron goes 3 points into the margin of 13.
+            .padding(.leading, 13)
+            .padding(.trailing, 10)
+            .frame(minHeight: height)
+            .background(isSelected ? Theme.Colors.primaryButton : Theme.Colors.cardBackground, in: Capsule())
+            .overlay {
+                if !isSelected {
+                    Capsule().strokeBorder(isParent ? Theme.Colors.openRegionBorder : Theme.Colors.cardBorder, lineWidth: 1)
+                }
+            }
+            .padding(.vertical, ChipMetrics.touchExtra(for: height))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(title))
+        .accessibilityValue(isOpen ? Text("aberta") : Text("fechada"))
+        .accessibilityHint(isSelected ? Text("Toque para mostrar todos") : Text(verbatim: ""))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier(identifier)
+    }
+}
+
 /// An equipment filter: the icon and the name in an outlined capsule; the selected one is filled with
 /// the highlight. It answers on 44 points.
 struct EquipmentFilterChip: View {

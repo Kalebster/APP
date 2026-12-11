@@ -12,15 +12,26 @@ enum ToastDuration {
     /// tap that closed two sheets, the test only looked at the screen again 9,6 s later in CI). The app as
     /// people use it always has the standard time.
     static func current(for text: String, arguments: [String] = ProcessInfo.processInfo.arguments) -> Duration {
+        testSeconds(in: arguments).map { .seconds($0) } ?? standard(for: text)
+    }
+
+    /// How long a notice with "Desfazer" stays ("Série 2 apagada"): 5 s, as in the model; in a Debug build
+    /// launched for interface tests, the seconds of `-ui-toast-seconds`, as for the other notices.
+    static func undo(arguments: [String] = ProcessInfo.processInfo.arguments) -> Duration {
+        testSeconds(in: arguments).map { .seconds($0) } ?? .seconds(5)
+    }
+
+    /// The seconds of `-ui-toast-seconds`, only in a Debug build launched for interface tests.
+    private static func testSeconds(in arguments: [String]) -> Double? {
         #if DEBUG
         if arguments.contains("-ui-testing"),
            let index = arguments.firstIndex(of: "-ui-toast-seconds"),
            arguments.indices.contains(index + 1),
            let seconds = Double(arguments[index + 1]),
            seconds.isFinite, seconds > 0 {
-            return .seconds(seconds)
+            return seconds
         }
         #endif
-        return standard(for: text)
+        return nil
     }
 }

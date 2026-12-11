@@ -70,7 +70,8 @@ struct SessionSetColumns: View {
 /// A set done shows its number in light gray and its values in white; the current set (the first not
 /// done of the current exercise) is highlighted. A warm-up, feeder or failure set shows its number in the
 /// colors of its type; a tap on the number opens the set type sheet. In one line, or in two with the
-/// accessibility text sizes.
+/// accessibility text sizes. Each of its parts offers VoiceOver the swipe's actions, "Copiar série" and
+/// "Apagar série".
 struct SessionSetRow: View {
     let number: Int
     let log: SetLog
@@ -82,6 +83,8 @@ struct SessionSetRow: View {
     let focusedField: FocusState<SetField?>.Binding
     let onToggle: @MainActor () -> Void
     let onChooseType: @MainActor () -> Void
+    /// "Copiar série" or "Apagar série", from VoiceOver's actions.
+    let onSwipeAction: @MainActor (SetSwipe.Side) -> Void
 
     @ScaledMetric(relativeTo: .caption) private var numberWidth = SetRowMetrics.numberWidth
     @ScaledMetric(relativeTo: .caption2) private var previousWidth = SetRowMetrics.previousWidth
@@ -181,6 +184,7 @@ struct SessionSetRow: View {
         .padding(.horizontal, -4)
         .accessibilityLabel(Text(verbatim: numberAccessibilityText(type)))
         .accessibilityHint(Text("Escolhe o tipo da série ou a remove."))
+        .modifier(swipeActions)
         .accessibilityIdentifier("session.set.type")
     }
 
@@ -212,6 +216,7 @@ struct SessionSetRow: View {
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .accessibilityLabel(Text(verbatim: LastPerformance.accessibilityText(of: previous)))
+            .modifier(swipeActions)
             .accessibilityIdentifier("session.set.previous")
     }
 
@@ -222,6 +227,7 @@ struct SessionSetRow: View {
             .modifier(fieldStyle { focusedField.wrappedValue = .weight(log.id) })
             .accessibilityLabel(Text("Carga da série \(number)"))
             .modifier(DoneSetLoadValue(isDone: isDone, text: draft.wrappedValue.weight))
+            .modifier(swipeActions)
             .accessibilityIdentifier("session.set.weight")
     }
 
@@ -241,6 +247,7 @@ struct SessionSetRow: View {
             .focused(focusedField, equals: .reps(log.id))
             .modifier(fieldStyle { focusedField.wrappedValue = .reps(log.id) })
             .accessibilityLabel(Text("Repetições da série \(number)"))
+            .modifier(swipeActions)
             .accessibilityIdentifier("session.set.reps")
     }
 
@@ -288,7 +295,23 @@ struct SessionSetRow: View {
         .accessibilityLabel(isDone ? Text("Desmarcar série \(number)") : Text("Concluir série \(number)"))
         .accessibilityAddTraits(isDone ? .isSelected : [])
         .accessibilityRemoveTraits(isDone ? [] : .isSelected)
+        .modifier(swipeActions)
         .accessibilityIdentifier("session.set.check")
+    }
+
+    private var swipeActions: SetSwipeAccessibilityActions {
+        SetSwipeAccessibilityActions(onAction: onSwipeAction)
+    }
+}
+
+/// The swipe's actions for VoiceOver, on each part of a set row: "Copiar série" and "Apagar série".
+private struct SetSwipeAccessibilityActions: ViewModifier {
+    let onAction: @MainActor (SetSwipe.Side) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityAction(named: Text("Copiar série")) { onAction(.copy) }
+            .accessibilityAction(named: Text("Apagar série")) { onAction(.delete) }
     }
 }
 

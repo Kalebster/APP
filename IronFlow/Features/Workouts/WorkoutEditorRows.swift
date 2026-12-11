@@ -28,6 +28,8 @@ struct EditorExerciseHeader: View {
     let onRemove: @MainActor () -> Void
     /// Removes the exercise, once confirmed.
     let onConfirmRemoval: @MainActor () -> Void
+    /// "Ordenar segurando": half a second on the icon and the name lifts the exercise.
+    let hold: EditorHoldGesture
 
     @ScaledMetric(relativeTo: .body) private var menuSide: CGFloat = 30
 
@@ -35,26 +37,31 @@ struct EditorExerciseHeader: View {
         let exercise = item.exercise
         let entry = EditorExerciseInfo.libraryEntry(of: exercise)
         HStack(spacing: 10) {
-            EditorExerciseTile(exercise: exercise)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: EditorExerciseInfo.name(of: exercise))
-                    .scaledFont(14, weight: .heavy)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let exercise {
-                    Text(EditorExerciseInfo.detail(group: exercise.muscleGroup, focus: entry?.focus))
-                        .scaledFont(10)
+            // The top of the card that a touch and hold lifts: everything but the ⋯.
+            HStack(spacing: 10) {
+                EditorExerciseTile(exercise: exercise)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(verbatim: EditorExerciseInfo.name(of: exercise))
+                        .scaledFont(14, weight: .heavy)
                         .fixedSize(horizontal: false, vertical: true)
+                    if let exercise {
+                        Text(EditorExerciseInfo.detail(group: exercise.muscleGroup, focus: entry?.focus))
+                            .scaledFont(10)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if exercise?.isArchived == true {
+                    Text("Arquivado")
+                        .scaledFont(10, weight: .semibold)
+                        .foregroundStyle(Theme.Colors.secondaryText)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(Theme.Colors.unplannedDayBackground, in: Capsule())
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if exercise?.isArchived == true {
-                Text("Arquivado")
-                    .scaledFont(10, weight: .semibold)
-                    .foregroundStyle(Theme.Colors.secondaryText)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 2)
-                    .background(Theme.Colors.unplannedDayBackground, in: Capsule())
-            }
+            .contentShape(Rectangle())
+            .gesture(hold)
             Menu {
                 if exercise != nil {
                     Button("Ver exercício", systemImage: "info.circle", action: onShowExercise)
@@ -420,7 +427,8 @@ struct EditorOrderingRow: View {
         HStack(spacing: 10) {
             HStack(spacing: 10) {
                 EditorExerciseTile(exercise: exercise)
-                VStack(alignment: .leading, spacing: 2) {
+                // 1 between the name and the count, as in the model.
+                VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: name)
                         .scaledFont(14, weight: .heavy)
                         .fixedSize(horizontal: false, vertical: true)

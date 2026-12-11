@@ -13,6 +13,9 @@ struct HomeView: View {
     @Query private var workouts: [Workout]
     /// The weekly plan: at most seven records, so all of them are read.
     @Query private var weeklyPlan: [WeeklyPlanDay]
+    /// "Mover para outro dia": a few records, those of past weeks removed with the next move, so all of them
+    /// are read.
+    @Query private var weekSwaps: [WeekPlanSwap]
     @Query(ProfileService.latestWeightDescriptor) private var latestWeight: [BodyWeightEntry]
     @Query(ProfileService.profileDescriptor) private var profiles: [UserProfile]
     @AppStorage(HomeSummary.metricsPreferenceKey, store: AppPreferences.store) private var storedMetrics: String?
@@ -34,6 +37,10 @@ struct HomeView: View {
     /// Workout chosen in the sheet, started once the sheet is dismissed.
     @State private var chosenWorkout: Workout?
     @State private var isShowingPlan = false
+    /// "Mover Push para…", opened by the ⋯ of "Treino de hoje". What it shows is kept from when it opened,
+    /// so it does not change while it closes.
+    @State private var moveChoice: MoveWorkoutSheet.Choice?
+    @State private var errorMessage: String?
     @ScaledMetric(relativeTo: .headline) private var logoSide: CGFloat = 34
 
     var body: some View {
@@ -45,10 +52,10 @@ struct HomeView: View {
             profile: profiles.first,
             planGoal: WeeklyPlanSummary.plannedDayCount(plan: weeklyPlan, workouts: workouts)
         )
-        let scheduledID = WeeklyPlanSummary.scheduledWorkoutID(
-            plan: weeklyPlan,
-            weekday: TrainingDay.planWeekday(of: now, calendar: calendar)
-        )
+        let today = TrainingDay.planWeekday(of: now, calendar: calendar)
+        let swaps = WeekPlanSwaps.current(weekSwaps, plan: weeklyPlan, now: now, calendar: calendar)
+        let scheduledID = WeekPlanSwaps.scheduledWorkoutID(plan: weeklyPlan, swaps: swaps, weekday: today)
+        let todayMove = TodayMove.resolve(today: today, swaps: swaps, workoutName: workoutName)
 
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
@@ -62,8 +69,10 @@ struct HomeView: View {
                     calendar: calendar,
                     activeSessions: activeSessions,
                     hasWorkouts: !workouts.isEmpty,
+                    move: todayMove,
                     sessionActions: sessionActions,
-                    onChoose: chooseWorkout
+                    onChoose: chooseWorkout,
+                    onMove: performMove
                 )
                 .id("\(TrainingDay.key(for: now, calendar: calendar))/\(scheduledID?.uuidString ?? "-")")
 
@@ -74,7 +83,7 @@ struct HomeView: View {
                         week: week,
                         now: now,
                         calendar: calendar,
-                        plannedWeekdays: WeeklyPlanSummary.plannedWeekdays(plan: weeklyPlan, workouts: workouts),
+                        plannedWeekdays: WeekPlanSwaps.plannedWeekdays(plan: weeklyPlan, swaps: swaps, workouts: workouts),
                         hasWorkouts: !workouts.isEmpty
                     ) {
                         isShowingPlan = true
@@ -135,6 +144,12 @@ struct HomeView: View {
                 chosenWorkout = workout
             }
         }
+        .sheet(item: $moveChoice) { choice in
+            MoveWorkoutSheet(choice: choice) { weekday in
+                moveToday(to: weekday)
+            }
+        }
+        .errorAlert($errorMessage)
         .navigationDestination(isPresented: $isShowingPlan) {
             WeeklyPlanView(backTitle: "Início")
         }
@@ -155,6 +170,69 @@ struct HomeView: View {
         case .calculateBMR: isCalculatingBMR = true
         case .explain(let text): toast = ToastMessage(text)
         }
+    }
+
+    /// The ⋯ of "Treino de hoje": "Mover para outro dia" or "Desfazer a troca de dia".
+    private func performMove(_ action: TodayMoveAction) {
+        switch action {
+        case .move:
+            moveChoice = moveChoiceNow()
+        case .undo(let swapID):
+            do {
+                if try WeekPlanSwapService(context: context).undo(swapID: swapID) {
+                    toast = ToastMessage(String(localized: "Troca de dia desfeita"))
+                }
+            } catch {
+                show(error)
+            }
+        }
+    }
+
+    private func moveToday(to weekday: Int) {
+        do {
+            let swap = try WeekPlanSwapService(context: context).moveToday(to: weekday)
+            let name = swap.fromWorkoutID.flatMap(workoutName) ?? ""
+            toast = ToastMessage(WeekPlanSwaps.movedText(workoutName: name, to: weekday))
+        } catch {
+            show(error)
+        }
+    }
+
+    /// A day already in a swap is said in a notice, as in the model; a failure to save, in an alert.
+    private func show(_ error: any Error) {
+        let message = UserFacingError.message(for: error)
+        if error is WeeklyPlanError {
+            toast = ToastMessage(message)
+        } else {
+            errorMessage = message
+        }
+    }
+
+    /// "Mover Push para…" now: today's workout and the days it can go to, "Sábado, 17" and what each brings
+    /// to today, from the plan (a day in no swap follows it). `nil` when nothing can move.
+    private func moveChoiceNow() -> MoveWorkoutSheet.Choice? {
+        let calendar = TrainingDay.calendar
+        let date = AppClock.now
+        let today = TrainingDay.planWeekday(of: date, calendar: calendar)
+        let swaps = WeekPlanSwaps.current(weekSwaps, plan: weeklyPlan, now: date, calendar: calendar)
+        guard WeekPlanSwaps.swap(of: today, in: swaps) == nil,
+              let name = WeeklyPlanSummary.scheduledWorkoutID(plan: weeklyPlan, weekday: today).flatMap(workoutName)
+        else { return nil }
+        let week = WeekSummary.week(containing: date, calendar: calendar)
+        let options = WeekPlanSwaps.daysToMoveTo(from: today, swaps: swaps).map { weekday in
+            let other = WeeklyPlanSummary.scheduledWorkoutID(plan: weeklyPlan, weekday: weekday).flatMap(workoutName)
+            return MoveWorkoutSheet.Option(
+                weekday: weekday,
+                title: WeekPlanSwaps.optionTitle(weekday: weekday, dayNumber: calendar.component(.day, from: week.days[weekday - 1])),
+                detail: WeekPlanSwaps.optionDetail(otherWorkoutName: other)
+            )
+        }
+        return options.isEmpty ? nil : MoveWorkoutSheet.Choice(workoutName: name, options: options)
+    }
+
+    /// The name of a workout that exists.
+    private func workoutName(_ id: UUID) -> String? {
+        workouts.first { $0.id == id }?.name
     }
 
     private func chooseWorkout() {
@@ -243,8 +321,11 @@ private struct TodayWorkoutSection: View {
     let calendar: Calendar
     let activeSessions: [Session]
     let hasWorkouts: Bool
+    /// What the ⋯ offers ("Mover para outro dia") and what the card says once today's workout moved.
+    let move: TodayMove
     let sessionActions: SessionActions
     let onChoose: @MainActor () -> Void
+    let onMove: @MainActor (TodayMoveAction) -> Void
 
     /// The workout planned for today: none when the day is a rest day or the workout was deleted.
     @Query private var scheduledWorkouts: [Workout]
@@ -260,15 +341,19 @@ private struct TodayWorkoutSection: View {
         calendar: Calendar,
         activeSessions: [Session],
         hasWorkouts: Bool,
+        move: TodayMove,
         sessionActions: SessionActions,
-        onChoose: @escaping @MainActor () -> Void
+        onChoose: @escaping @MainActor () -> Void,
+        onMove: @escaping @MainActor (TodayMoveAction) -> Void
     ) {
         self.now = now
         self.calendar = calendar
         self.activeSessions = activeSessions
         self.hasWorkouts = hasWorkouts
+        self.move = move
         self.sessionActions = sessionActions
         self.onChoose = onChoose
+        self.onMove = onMove
         let workoutID = scheduledID ?? Self.noWorkoutID
         _scheduledWorkouts = Query(filter: #Predicate<Workout> { workout in
             workout.id == workoutID
@@ -293,10 +378,17 @@ private struct TodayWorkoutSection: View {
             state: state,
             summary: scheduled.map { WorkoutListSummary.cardSummary(for: $0) } ?? "",
             muscleGroups: scheduled.map { WorkoutListSummary.muscleGroups(of: $0).map { String(localized: $0.displayName) } } ?? [],
+            movedAwayText: move.movedAwayText,
             now: now,
             calendar: calendar
         )
-        TodayWorkoutCard(state: state, content: content, onAction: perform)
+        TodayWorkoutCard(
+            state: state,
+            content: content,
+            move: move.showsMenu(in: state) ? move : nil,
+            onAction: perform,
+            onMove: onMove
+        )
     }
 
     private func perform(_ action: TodayWorkoutAction) {
@@ -318,7 +410,10 @@ private struct TodayWorkoutSection: View {
 private struct TodayWorkoutCard: View {
     let state: TodayWorkoutState
     let content: TodayWorkoutContent
+    /// The ⋯ beside the badge: `nil` without it (`TodayMove.showsMenu(in:)`).
+    let move: TodayMove?
     let onAction: @MainActor (TodayWorkoutAction) -> Void
+    let onMove: @MainActor (TodayMoveAction) -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -330,11 +425,11 @@ private struct TodayWorkoutCard: View {
                 HStack(alignment: .center, spacing: 8) {
                     sectionLabel
                     Spacer(minLength: 8)
-                    stateBadge
+                    badgeAndMenu
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     sectionLabel
-                    stateBadge
+                    badgeAndMenu
                 }
             }
 
@@ -382,6 +477,55 @@ private struct TodayWorkoutCard: View {
             .textCase(.uppercase)
             .foregroundStyle(Theme.Colors.highlightLabel)
             .accessibilityAddTraits(.isHeader)
+    }
+
+    /// The badge and, 7 points after it, the ⋯.
+    private var badgeAndMenu: some View {
+        HStack(alignment: .center, spacing: 7) {
+            stateBadge
+            if let move {
+                moveMenu(move)
+            }
+        }
+    }
+
+    /// "Opções do treino de hoje": "Desfazer a troca de dia" when today is in a swap; otherwise "Mover para
+    /// outro dia", unavailable, with why, when no later day of the week is free. 16 points of dots on 32,
+    /// in a 44-point touch area, 8 points into the card's margin, as in the model.
+    private func moveMenu(_ move: TodayMove) -> some View {
+        Menu {
+            if let swapID = move.swapID {
+                Button("Desfazer a troca de dia", systemImage: "arrow.counterclockwise") {
+                    onMove(.undo(swapID: swapID))
+                }
+            } else {
+                Button {
+                    onMove(.move)
+                } label: {
+                    Label {
+                        Text("Mover para outro dia")
+                        if !move.canMove {
+                            Text("Não há mais dias nesta semana")
+                        }
+                    } icon: {
+                        Image(systemName: "calendar")
+                    }
+                }
+                .disabled(!move.canMove)
+            }
+        } label: {
+            AppIcon(.more, size: 16)
+                // A fixed gray, so the accent color of the menu does not tint the dots.
+                .foregroundStyle(Theme.Colors.secondaryText)
+                .frame(width: 32, height: 32)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .padding(.leading, -6)
+        .padding(.trailing, -14)
+        .padding(.vertical, -12)
+        .accessibilityLabel(Text("Opções do treino de hoje"))
+        .accessibilityIdentifier("home.today.menu")
     }
 
     @ViewBuilder

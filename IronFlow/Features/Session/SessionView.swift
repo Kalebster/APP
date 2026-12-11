@@ -16,8 +16,9 @@ struct SessionView: View {
     /// The rest between sets and its notice. Kept by the root view, so it goes on while the session is
     /// minimized.
     let rest: RestController
-    /// Once the session is finished and saved, before the screen closes: the app goes to the Início.
-    let onFinish: @MainActor () -> Void
+    /// Once the session is finished and saved, before the screen closes: the app goes to the Início, and
+    /// offers to update the workout with what was done differently (`PlanUpdate`), if anything was.
+    let onFinish: @MainActor (PlanUpdate?) -> Void
     /// Closes the screen (minimized, finished or discarded).
     let onClose: @MainActor () -> Void
 
@@ -27,6 +28,15 @@ struct SessionView: View {
     @Environment(RootFeedback.self) private var rootFeedback: RootFeedback?
     /// The notice of the last change on this screen ("Série removida").
     @State private var toast: ToastMessage?
+    /// "Série 2 apagada" or "Série 2 copiada abaixo", with "Desfazer"; one notice at a time, so another
+    /// notice takes its place.
+    @State private var undoMessage: UndoMessage?
+    /// What "Desfazer" undoes: the last set deleted or copied.
+    @State private var pendingUndo: SetUndo?
+    /// The set row open with its button in view: a touch anywhere else closes it.
+    @State private var openSwipe: OpenSwipe?
+    /// Sets deleted or copied, for the light vibration.
+    @State private var setActions = 0
     /// Typed values not saved yet, by set id; each row watches only its set's.
     @State private var drafts = SetDrafts()
     @FocusState private var focusedField: SetField?
@@ -65,9 +75,10 @@ struct SessionView: View {
     @State private var exerciseRemovalName = ""
     /// The set whose type sheet is open.
     @State private var typeSheet: TypeSheetTarget?
-    /// The set "Remover série" of the type sheet asked to remove, removed once the sheet has closed (a
-    /// set done asks for a confirmation first, which cannot show while the sheet closes).
-    @State private var removalAfterTypeSheet: UUID?
+    /// What "Remover série" or "Copiar série" of the type sheet asked for, done once the sheet has closed
+    /// (a set done asks for a confirmation before it is removed, which cannot show while the sheet closes).
+    /// Kept once, so a second tap while the sheet closes does nothing more.
+    @State private var afterTypeSheet: TypeSheetAction?
     /// The exercise whose screen "Ver exercício" opened over the session.
     @State private var shownExercise: Exercise?
     /// The exercise "Substituir exercício" replaces, while its picker is open.
@@ -84,6 +95,30 @@ struct SessionView: View {
         let id: UUID
         let number: Int
         let type: SetType
+        /// Whether its exercise has another set, so this one can be removed.
+        let canRemove: Bool
+    }
+
+    private enum TypeSheetAction {
+        case remove(UUID)
+        case copy(UUID)
+    }
+
+    /// A set deleted, with the rest its check started when one was running, or the id of a set copied.
+    private enum SetUndo {
+        case deleted(RemovedSet, rest: SavedRest?)
+        case copied(UUID)
+    }
+
+    private struct SavedRest {
+        let timer: RestTimer
+        let nextSet: String?
+    }
+
+    private struct OpenSwipe: Equatable {
+        let setID: UUID
+        /// The open row, in the window's coordinates.
+        let frame: CGRect
     }
 
     private struct SwapTarget: Identifiable {
@@ -158,6 +193,7 @@ struct SessionView: View {
             .scrollDismissesKeyboard(.interactively)
             // Right below the header, which keeps "Concluir" in sight.
             .toast($toast, top: 8)
+            .undoToast($undoMessage, top: 8, onUndo: undoLast)
             // The header and the rest bar stay in place, so, like the system's bars, they stop growing at
             // the first accessibility text size: with the largest ones they would leave the sets no room.
             .safeAreaInset(edge: .top, spacing: 0) {
@@ -194,6 +230,15 @@ struct SessionView: View {
                     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("session.rest")
+                }
+            }
+            // While a set row is open, a touch anywhere else closes it, over the header and the rest bar too.
+            .overlay {
+                if let openSwipe {
+                    SetSwipeDismissLayer(hole: openSwipe.frame) {
+                        self.openSwipe = nil
+                    }
+                    .ignoresSafeArea()
                 }
             }
             .screenBackground()
@@ -246,6 +291,18 @@ struct SessionView: View {
                 readyRest = nil
             }
             .sensoryFeedback(.impact(weight: .light), trigger: restsEnded)
+            .sensoryFeedback(.impact(weight: .light), trigger: setActions)
+            // One notice at a time: another one takes the place of "Desfazer".
+            .onChange(of: toast) { _, message in
+                if message != nil {
+                    undoMessage = nil
+                }
+            }
+            .onChange(of: undoMessage) { _, message in
+                if message == nil {
+                    pendingUndo = nil
+                }
+            }
             // "Ver exercício": the screen opens over the session, which goes on (the clock, the rest and its
             // notice).
             .navigationDestination(item: $shownExercise) { exercise in
@@ -310,13 +367,14 @@ struct SessionView: View {
             } message: {
                 Text("As séries já feitas dele saem deste treino. O treino planejado não muda.")
             }
-            .sheet(item: $typeSheet, onDismiss: removeAfterTypeSheet) { target in
+            .sheet(item: $typeSheet, onDismiss: actAfterTypeSheet) { target in
                 SetTypeSheet(
                     number: target.number,
                     selected: target.type,
-                    removalUnavailableReason: nil,
+                    removalUnavailableReason: target.canRemove ? nil : String(localized: "O exercício precisa ter pelo menos 1 série."),
                     onChoose: { (type: SetType) in setType(type, ofSetWithID: target.id) },
-                    onRemove: { removalAfterTypeSheet = target.id }
+                    onRemove: { afterTypeSheet = .remove(target.id) },
+                    onCopy: { afterTypeSheet = .copy(target.id) }
                 )
             }
             .fullScreenCover(isPresented: $isPickingExercises) {
@@ -356,7 +414,10 @@ struct SessionView: View {
             drafts: drafts,
             onToggle: { (log: SetLog, suggestion: SetSuggestion) in toggle(log, of: performed, suggestion: suggestion) },
             onAddSet: { addSet(to: performed) },
-            onRemoveSet: { (log: SetLog) in requestRemoval(of: log) },
+            openSwipeSetID: openSwipe?.setID,
+            onSwipeBegin: beginSwipe,
+            onSwipeOpenChange: { (log: SetLog, frame: CGRect?) in swipeOpenChanged(log, frame: frame) },
+            onSwipeAction: { (log: SetLog, side: SetSwipe.Side) in swipeAction(side, on: log) },
             onChooseType: { (log: SetLog, number: Int) in openTypeSheet(for: log, number: number) },
             onRemoveExercise: { requestRemoval(of: performed) },
             onShowExercise: { showExercise(of: performed) },
@@ -583,8 +644,14 @@ struct SessionView: View {
     /// Opens the set type sheet of a set; what is typed is saved first.
     private func openTypeSheet(for log: SetLog, number: Int) {
         focusedField = nil
+        openSwipe = nil
         commit(log.id)
-        typeSheet = TypeSheetTarget(id: log.id, number: number, type: log.setType)
+        typeSheet = TypeSheetTarget(
+            id: log.id,
+            number: number,
+            type: log.setType,
+            canRemove: (log.sessionExercise?.setLogs.count ?? 0) > 1
+        )
     }
 
     private func setType(_ type: SetType, ofSetWithID id: UUID) {
@@ -596,13 +663,20 @@ struct SessionView: View {
         }
     }
 
-    /// Removes the set "Remover série" of the type sheet asked for, as a swipe does: a set done is
-    /// removed only after a confirmation.
-    private func removeAfterTypeSheet() {
-        guard let id = removalAfterTypeSheet else { return }
-        removalAfterTypeSheet = nil
-        if let log = setLog(id: id) {
-            requestRemoval(of: log)
+    /// Once the type sheet has closed: "Remover série" removes the set, a set done only after a
+    /// confirmation; "Copiar série" copies it, as the swipe does.
+    private func actAfterTypeSheet() {
+        guard let action = afterTypeSheet else { return }
+        afterTypeSheet = nil
+        switch action {
+        case .remove(let id):
+            if let log = setLog(id: id) {
+                requestRemoval(of: log)
+            }
+        case .copy(let id):
+            if let log = setLog(id: id) {
+                copy(log)
+            }
         }
     }
 
@@ -614,6 +688,115 @@ struct SessionView: View {
             } else {
                 openedFinished.insert(performed.id)
             }
+        }
+    }
+
+    // MARK: - Swiping a set
+
+    /// A set row started moving: the keyboard goes, saving what was typed, and another open row closes.
+    private func beginSwipe() {
+        focusedField = nil
+        openSwipe = nil
+    }
+
+    private func swipeOpenChanged(_ log: SetLog, frame: CGRect?) {
+        if let frame {
+            openSwipe = OpenSwipe(setID: log.id, frame: frame)
+        } else if openSwipe?.setID == log.id {
+            openSwipe = nil
+        }
+    }
+
+    /// "Apagar" or "Copiar" on a set: from its swipe or from VoiceOver.
+    private func swipeAction(_ side: SetSwipe.Side, on log: SetLog) {
+        openSwipe = nil
+        switch side {
+        case .delete:
+            delete(log)
+        case .copy:
+            copy(log)
+        }
+    }
+
+    /// Deletes a set at once, done or not, with "Desfazer" for 5 s; the exercise keeps at least 1 set. The
+    /// rest the set's check started ends, and comes back with it. What was typed is saved first, so
+    /// "Desfazer" brings it back too.
+    private func delete(_ log: SetLog) {
+        guard let performed = log.sessionExercise else { return }
+        let ordered = performed.orderedSetLogs
+        guard ordered.count > 1 else {
+            toast = ToastMessage(String(localized: "O exercício precisa ter pelo menos 1 série."))
+            return
+        }
+        guard commit(log.id) else { return }
+        if focusedField?.logID == log.id {
+            focusedField = nil
+        }
+        let number = (ordered.firstIndex { $0.id == log.id } ?? 0) + 1
+        let startedRest = rest.timer.isRunning(for: session.id) && rest.timer.setID == log.id
+        let savedRest = startedRest ? SavedRest(timer: rest.timer, nextSet: rest.nextSet) : nil
+        do {
+            let removed = try service.removeSet(log)
+            rest.stop(startedBy: log.id)
+            if readyRest?.setID == log.id {
+                readyRest = nil
+            }
+            showUndo(.deleted(removed, rest: savedRest), text: String(localized: "Série \(number) apagada"))
+        } catch {
+            errorMessage = UserFacingError.message(for: error)
+        }
+    }
+
+    /// Copies a set right below it, with "Desfazer" for 5 s. What was typed in it is saved first, so the
+    /// copy has it.
+    private func copy(_ log: SetLog) {
+        guard commit(log.id), let performed = log.sessionExercise else { return }
+        let number = (performed.orderedSetLogs.firstIndex { $0.id == log.id } ?? 0) + 1
+        do {
+            let copy = try service.copySet(log)
+            showUndo(.copied(copy.id), text: String(localized: "Série \(number) copiada abaixo"))
+        } catch {
+            errorMessage = UserFacingError.message(for: error)
+        }
+    }
+
+    private func showUndo(_ undo: SetUndo, text: String) {
+        toast = nil
+        pendingUndo = undo
+        undoMessage = UndoMessage(text)
+        setActions += 1
+    }
+
+    /// "Desfazer": the set deleted comes back where it was, with the rest it had started if that rest has
+    /// not reached zero; the copy goes away. Once that cannot be done (its exercise was removed, or the
+    /// exercise has only the copy left), "Não dá mais para desfazer".
+    private func undoLast() {
+        guard let undo = pendingUndo else { return }
+        pendingUndo = nil
+        openSwipe = nil
+        do {
+            switch undo {
+            case .deleted(let removed, let savedRest):
+                try service.restoreSet(removed)
+                if let savedRest {
+                    rest.restore(savedRest.timer, nextSet: savedRest.nextSet)
+                }
+            case .copied(let id):
+                guard let copy = setLog(id: id) else { throw SessionError.setNotRestorable }
+                drafts[id] = nil
+                if focusedField?.logID == id {
+                    focusedField = nil
+                }
+                try service.removeSet(copy)
+                rest.stop(startedBy: id)
+                if readyRest?.setID == id {
+                    readyRest = nil
+                }
+            }
+        } catch SessionError.setNotRestorable, SessionError.lastSet, SessionError.sessionNotActive {
+            toast = ToastMessage(UserFacingError.message(for: SessionError.setNotRestorable))
+        } catch {
+            errorMessage = UserFacingError.message(for: error)
         }
     }
 
@@ -738,12 +921,13 @@ struct SessionView: View {
             doneSets: sets.filter(\.isCompleted).count,
             volumeKg: SessionProgress.volumeKg(of: sets)
         )
+        let planUpdate = PlanUpdate.offer(for: session)
         do {
             try service.finishSession(session, endingAt: end)
             isClosed = true
             rest.stop()
             rootFeedback?.show(saved)
-            onFinish()
+            onFinish(planUpdate)
             onClose()
         } catch {
             errorMessage = UserFacingError.message(for: error)

@@ -5,8 +5,8 @@ import SwiftData
 ///
 /// A weekday holds at most one record. The rule is kept here, by looking before inserting, and not
 /// by a uniqueness constraint in the store, which would replace a record silently. The same workout
-/// can be planned on several days. Every change also writes the goal of the current week (`WeekGoals`),
-/// in the same save.
+/// can be planned on several days. Every change also writes the goal of the current week (`WeekGoals`)
+/// and undoes the swaps of this week with the day changed (`WeekPlanSwapService`), in the same save.
 @MainActor
 struct WeeklyPlanService {
     let context: ModelContext
@@ -31,6 +31,7 @@ struct WeeklyPlanService {
             record.createdAt = timestamp
             record.updatedAt = timestamp
             context.insert(record)
+            try undoSwapsOrRollBack(of: weekday, now: timestamp)
             try WeekGoals.recordCurrentWeekOrRollBack(in: context, now: timestamp, calendar: TrainingDay.calendar)
             try context.saveOrRollback()
             return record
@@ -40,6 +41,7 @@ struct WeeklyPlanService {
         if kept.workoutID != workout.id {
             kept.workoutID = workout.id
             kept.updatedAt = now()
+            try undoSwapsOrRollBack(of: weekday, now: now())
         }
         for extra in found.dropFirst() {
             context.delete(extra)
@@ -58,11 +60,23 @@ struct WeeklyPlanService {
         for record in found {
             context.delete(record)
         }
+        try undoSwapsOrRollBack(of: weekday, now: now())
         try WeekGoals.recordCurrentWeekOrRollBack(in: context, now: now(), calendar: TrainingDay.calendar)
         try context.saveOrRollback()
     }
 
     // MARK: - Private
+
+    /// The plan of `weekday` changed: this week's swaps with that day are undone. If that fails, the change
+    /// of the plan is undone too.
+    private func undoSwapsOrRollBack(of weekday: Int, now: Date) throws {
+        do {
+            try WeekPlanSwapService.undoSwaps(of: weekday, in: context, now: now, calendar: TrainingDay.calendar)
+        } catch {
+            context.rollback()
+            throw error
+        }
+    }
 
     /// The records of `weekday`, the oldest first.
     private func records(of weekday: Int) throws -> [WeeklyPlanDay] {

@@ -1,6 +1,12 @@
 {
   "sourceLanguage" : "pt-BR",
   "strings" : {
+    "%@ atualizado · %lld mudanças" : {
+
+    },
+    "%@ atualizado · 1 mudança" : {
+
+    },
     "%@ concluído hoje" : {
 
     },
@@ -8,6 +14,9 @@
 
     },
     "%@ entrou nas séries que faltam" : {
+
+    },
+    "%@ foi para %@" : {
 
     },
     "%@ kcal" : {
@@ -31,6 +40,12 @@
     "%@ treinando esta semana" : {
 
     },
+    "%@ vai de %@ para %@, e %@ vem para %@." : {
+
+    },
+    "%@ vai de %@ para %@." : {
+
+    },
     "%@ · o último registro" : {
 
     },
@@ -38,6 +53,21 @@
 
     },
     "%@. Abrir" : {
+
+    },
+    "%@. Hoje: %@." : {
+
+    },
+    "%@. Nada programado para hoje." : {
+
+    },
+    "%@: +%lld séries" : {
+
+    },
+    "%@: +1 série" : {
+
+    },
+    "%@: carga nova" : {
 
     },
     "%lld de %lld séries" : {
@@ -160,6 +190,9 @@
         }
       }
     },
+    "%lld reps" : {
+
+    },
     "%lld sem." : {
 
     },
@@ -218,6 +251,9 @@
     "1 semana seguida batendo a meta" : {
 
     },
+    "1 série" : {
+
+    },
     "1 treino em %@" : {
 
     },
@@ -258,6 +294,9 @@
 
     },
     "Abdômen" : {
+
+    },
+    "aberta" : {
 
     },
     "Abre as opções de treino deste dia." : {
@@ -311,6 +350,12 @@
     "Antebraços" : {
 
     },
+    "Apagar" : {
+
+    },
+    "Apagar série" : {
+
+    },
     "Aquecimento" : {
 
     },
@@ -350,6 +395,15 @@
     "atual" : {
 
     },
+    "Atualizar o treino" : {
+
+    },
+    "Atualizar o treino %@?" : {
+
+    },
+    "Atualizar o treino (%lld)" : {
+
+    },
     "Até não conseguir mais repetições. Conta nos kg levantados." : {
 
     },
@@ -357,6 +411,9 @@
 
     },
     "Barra" : {
+
+    },
+    "Braços" : {
 
     },
     "Buscar exercício" : {
@@ -434,10 +491,19 @@
     "Continuar treino atual" : {
 
     },
+    "Copiar" : {
+
+    },
+    "Copiar série" : {
+
+    },
     "Corpo" : {
 
     },
     "Corpo inteiro" : {
+
+    },
+    "Costas" : {
 
     },
     "Costas superiores" : {
@@ -464,6 +530,9 @@
     "Descanso hoje" : {
 
     },
+    "Descanso: hoje fica sem treino" : {
+
+    },
     "Descartar treino" : {
 
     },
@@ -471,6 +540,15 @@
 
     },
     "Descer %@" : {
+
+    },
+    "Desfazer" : {
+
+    },
+    "Desfazer a troca de dia" : {
+
+    },
+    "Desfaça a troca de dia antes" : {
 
     },
     "Desmarcar" : {
@@ -632,6 +710,9 @@
     "Faltam %lld para fechar a semana" : {
 
     },
+    "fechada" : {
+
+    },
     "Fechar" : {
 
     },
@@ -666,6 +747,9 @@
 
     },
     "HOJE" : {
+
+    },
+    "Hoje você fez diferente do planejado. Marque o que deve valer das próximas vezes." : {
 
     },
     "Há mais de um treino em andamento. Conclua ou descarte o atual." : {
@@ -843,6 +927,12 @@
     "Mostra as séries." : {
 
     },
+    "Mover %@ para…" : {
+
+    },
+    "Mover para outro dia" : {
+
+    },
     "Muito intenso" : {
 
     },
@@ -864,7 +954,16 @@
     "Mínimo de repetições da série %lld" : {
 
     },
+    "Músculos de %@" : {
+
+    },
     "Na meta" : {
+
+    },
+    "Nada marcado" : {
+
+    },
+    "Nada programado para hoje." : {
 
     },
     "Nada programado para hoje. Quer treinar mesmo assim?" : {
@@ -912,6 +1011,9 @@
     "Nenhuma série marcada" : {
 
     },
+    "Nesta semana" : {
+
+    },
     "NO TREINO" : {
 
     },
@@ -927,10 +1029,16 @@
     "Nome salvo" : {
 
     },
+    "Novo no treino: %@" : {
+
+    },
     "Novo treino" : {
 
     },
     "Não concluída" : {
+
+    },
+    "Não dá mais para desfazer" : {
 
     },
     "Não foi possível abrir seus dados" : {
@@ -943,6 +1051,9 @@
 
     },
     "Não foi possível salvar. Nenhuma alteração foi feita." : {
+
+    },
+    "Não há mais dias nesta semana" : {
 
     },
     "Não informada" : {
@@ -999,6 +1110,9 @@
     "Opções do treino" : {
 
     },
+    "Opções do treino de hoje" : {
+
+    },
     "Ordenar exercícios" : {
 
     },
@@ -1015,6 +1129,9 @@
 
     },
     "Perder" : {
+
+    },
+    "Pernas" : {
 
     },
     "Personalizar" : {
@@ -1039,6 +1156,9 @@
 
     },
     "Polia" : {
+
+    },
+    "por %@, com as cargas de hoje" : {
 
     },
     "Posteriores de coxa" : {
@@ -1221,7 +1341,16 @@
     "Sábado" : {
 
     },
+    "Série %@" : {
+
+    },
     "Série %lld" : {
+
+    },
+    "Série %lld apagada" : {
+
+    },
+    "Série %lld copiada abaixo" : {
 
     },
     "Série removida" : {
@@ -1230,7 +1359,19 @@
     "séries" : {
 
     },
+    "Séries %@ e %@" : {
+
+    },
+    "Só desta vez" : {
+
+    },
+    "Só nesta semana. A Programação semanal não muda." : {
+
+    },
     "Só séries válidas e de falha" : {
+
+    },
+    "Tem %@: ele vem para hoje" : {
 
     },
     "Tempo dos treinos concluídos nesta semana" : {
@@ -1273,6 +1414,9 @@
 
     },
     "Toque em Adicionar exercício para escolher na lista." : {
+
+    },
+    "Toque para mostrar todos" : {
 
     },
     "Trapézio" : {
@@ -1336,6 +1480,15 @@
 
     },
     "Treinou fora do app? Toque no dia para marcar." : {
+
+    },
+    "Troca de dia desfeita" : {
+
+    },
+    "Trocar %@" : {
+
+    },
+    "Tronco" : {
 
     },
     "Tríceps" : {

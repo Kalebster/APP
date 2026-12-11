@@ -18,12 +18,26 @@ struct WorkoutEditorView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    /// With VoiceOver, exercises are reordered with the arrows of "Ordenar exercícios", not by holding them.
+    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
     /// Shows the notices ("Nome salvo"), and a failure once this screen has closed.
     @Environment(RootFeedback.self) private var rootFeedback: RootFeedback?
     /// Typed values not saved yet, by field.
     @State private var drafts: [PlannedSetField: String] = [:]
     @FocusState private var focusedField: PlannedSetField?
     @State private var isOrdering = false
+    /// The exercise held with "Ordenar segurando", the finger's height and the list's scroll.
+    @State private var lift: EditorLift?
+    /// The cards of the list shown while an exercise is held, by position, in that list's coordinates.
+    @State private var liftFrames: [Int: CGRect] = [:]
+    /// The height of that list, all its cards included.
+    @State private var liftContentHeight: CGFloat = 0
+    /// The part of the screen that list shows, in the window.
+    @State private var liftViewport: CGRect = .zero
+    /// A light vibration when an exercise is lifted and when it is released.
+    @State private var liftFeedback = 0
+    /// The exercise to bring to the middle of the screen once released.
+    @State private var scrollTarget: UUID?
     @State private var isPickingExercises = false
     @State private var isRenaming = false
     @State private var isConfirmingDelete = false
@@ -89,13 +103,36 @@ struct WorkoutEditorView: View {
         let items = workout.orderedExercises
         let setsByItem = items.map(\.orderedPlannedSets)
 
-        return List {
+        return ScrollViewReader { proxy in
+            editorList(items: items, setsByItem: setsByItem)
+                .onChange(of: scrollTarget) { _, target in
+                    guard let target else { return }
+                    scrollTarget = nil
+                    // Once the list has the new order.
+                    Task { @MainActor in
+                        proxy.scrollTo(EditorScrollID(itemID: target), anchor: .center)
+                    }
+                }
+        }
+    }
+
+    private func editorList(items: [WorkoutExercise], setsByItem: [[PlannedSet]]) -> some View {
+        List {
             listContent(items: items, setsByItem: setsByItem)
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .environment(\.defaultMinListRowHeight, 0)
         .scrollDismissesKeyboard(.interactively)
+        // While an exercise is held, the list of "Ordenar exercícios" over the cards, with it under the
+        // finger; the screen below does not scroll.
+        .overlay(alignment: .top) {
+            if let lift {
+                liftOverlay(items: items, setsByItem: setsByItem, lift: lift)
+            }
+        }
+        .scrollDisabled(lift != nil)
+        .sensoryFeedback(.impact(weight: .light), trigger: liftFeedback)
         .safeAreaInset(edge: .top, spacing: 0) {
             topBar(canReorder: items.count > 1)
         }
@@ -232,7 +269,7 @@ struct WorkoutEditorView: View {
             TextBackButton(title: "Treinos", action: goBack)
                 .accessibilityIdentifier("workout.back")
             Spacer(minLength: 8)
-            if isOrdering {
+            if isOrdering || lift != nil {
                 Button {
                     withAnimation {
                         isOrdering = false
@@ -294,6 +331,13 @@ struct WorkoutEditorView: View {
 
     /// The workout's name and "4 exercícios · 15 séries", or "Nenhum exercício ainda".
     private func titleRow(items: [WorkoutExercise], setCount: Int) -> some View {
+        titleContent(items: items, setCount: setCount)
+            // 8 below the top row and 14 above the next block, as in the model; while reordering, the rows
+            // keep 6 of their own above each card.
+            .editorRow(top: 4, bottom: isOrdering ? 8 : 14)
+    }
+
+    private func titleContent(items: [WorkoutExercise], setCount: Int) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(workout.name)
                 .scaledFont(29, weight: .heavy, lineHeight: 1.05)
@@ -309,9 +353,6 @@ struct WorkoutEditorView: View {
                 .accessibilityIdentifier("workout.summary")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        // 8 below the top row and 14 above the next block, as in the model; while reordering, the rows
-        // keep 6 of their own above each card.
-        .editorRow(top: 4, bottom: isOrdering ? 8 : 14)
     }
 
     /// The rows of one exercise, drawn as one card: its header, the set columns, the sets and
@@ -328,10 +369,17 @@ struct WorkoutEditorView: View {
                 onSwap: { openSwap(of: item) },
                 onReorder: startOrdering,
                 onRemove: { confirmRemoval(of: item) },
-                onConfirmRemoval: confirmedRemoval
+                onConfirmRemoval: confirmedRemoval,
+                hold: EditorHoldGesture(
+                    isEnabled: canReorder && !isOrdering && !isVoiceOverOn,
+                    onLift: { fingerY in startLift(of: item, at: fingerY) },
+                    onMove: { fingerY in lift?.move(to: fingerY) },
+                    onDrop: endLift
+                )
             )
             // 12 from the card's left edge to the icon, as in the model; the ⋯ keeps its place.
             .cardSegmentRow(.top, gap: editorCardGap, leading: editorCardInset)
+            .id(EditorScrollID(itemID: item.id))
             PlannedSetColumns()
                 .cardSegmentRow(.middle, gap: editorCardGap, leading: editorCardInset, trailing: editorCardInset)
             ForEach(Array(sets.enumerated()), id: \.element.id) { index, plannedSet in
@@ -378,6 +426,101 @@ struct WorkoutEditorView: View {
                 .padding(.horizontal, Theme.Metrics.screenPadding)
                 .padding(.vertical, 6)
         )
+    }
+
+    /// The list of "Ordenar exercícios" while an exercise is held: the title, then the cards, laid out as
+    /// the list's rows of that mode (6 above and below each card), scrolled so the one held starts under the
+    /// finger, where it was; near the top or the bottom of the screen it scrolls by itself. It is hidden
+    /// until laid out, and stops the touches of the screen below; VoiceOver uses the arrows of "Ordenar
+    /// exercícios" instead.
+    private func liftOverlay(items: [WorkoutExercise], setsByItem: [[PlannedSet]], lift: EditorLift) -> some View {
+        let laidOut = items.indices.compactMap { liftFrames[$0] }
+        let finger = lift.fingerInList(viewport: liftViewport)
+        let frames = laidOut.count == items.count && finger != nil ? laidOut : []
+        let scrollsByItself = lift.scrollsByItself(in: liftViewport)
+        return VStack(alignment: .leading, spacing: 0) {
+            titleContent(items: items, setCount: setsByItem.reduce(0) { $0 + $1.count })
+                .padding(.top, 4)
+                .padding(.bottom, 8)
+                .padding(.horizontal, Theme.Metrics.screenPadding)
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                EditorLiftCard(
+                    item: item,
+                    index: index,
+                    count: items.count,
+                    isLifted: index == lift.from,
+                    offset: frames.isEmpty ? 0 : EditorLift.offset(of: index, from: lift.from, fingerY: finger ?? 0, frames: frames)
+                )
+                .onGeometryChange(for: CGRect.self) { proxy in
+                    proxy.frame(in: .named(Self.liftSpace))
+                } action: { frame in
+                    liftFrames[index] = frame
+                    placeLift()
+                }
+                .padding(.horizontal, Theme.Metrics.screenPadding)
+                .padding(.vertical, 6)
+                .zIndex(index == lift.from ? 1 : 0)
+            }
+        }
+        // As tall as its cards, whatever the screen's height; what is out of the screen is cut.
+        .fixedSize(horizontal: false, vertical: true)
+        .coordinateSpace(.named(Self.liftSpace))
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.height
+        } action: { height in
+            liftContentHeight = height
+            placeLift()
+        }
+        .offset(y: -(lift.scroll ?? 0))
+        .opacity(lift.scroll == nil ? 0 : 1)
+        // Exactly as tall as the screen's list, even when the cards are taller (a frame with only a maximum
+        // would grow with them, and its bottom, where the list scrolls by itself, would be off the screen).
+        .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
+        .clipped()
+        .onGeometryChange(for: CGRect.self) { proxy in
+            proxy.frame(in: .global)
+        } action: { frame in
+            liftViewport = frame
+            placeLift()
+        }
+        .background(Theme.Colors.screenBackground)
+        .contentShape(Rectangle())
+        .accessibilityHidden(true)
+        // About 60 steps a second while the finger is near an edge, until the list reaches its end; each
+        // step as far as the time since the last one asks.
+        .task(id: scrollsByItself) {
+            guard scrollsByItself else { return }
+            let clock = ContinuousClock()
+            var last = clock.now
+            while !Task.isCancelled {
+                do {
+                    try await Task.sleep(for: .milliseconds(16))
+                } catch {
+                    return
+                }
+                let now = clock.now
+                let seconds = (now - last) / .seconds(1)
+                last = now
+                guard var current = self.lift, current.autoScroll(in: liftViewport, seconds: seconds) else { return }
+                self.lift = current
+            }
+        }
+    }
+
+    /// The coordinate space of the list shown while an exercise is held: its top, not scrolled.
+    private nonisolated static let liftSpace = "editor.lift"
+
+    /// Once the list shown while an exercise is held is laid out: scrolls it so the card held is under the
+    /// finger; when the list or the screen changes after that (the keyboard closing), its scroll's range
+    /// follows.
+    private func placeLift() {
+        guard var lift, liftViewport.height > 0, liftContentHeight > 0 else { return }
+        let frames = lift.itemIDs.indices.compactMap { liftFrames[$0] }
+        guard frames.count == lift.itemIDs.count else { return }
+        lift.place(frames: frames, contentHeight: liftContentHeight, viewport: liftViewport)
+        if lift != self.lift {
+            self.lift = lift
+        }
     }
 
     /// "Adicionar exercícios", dashed, and "▶ Iniciar <nome>".
@@ -605,6 +748,42 @@ struct WorkoutEditorView: View {
         }
     }
 
+    /// Half a second on the top of `item`: the list of "Ordenar exercícios" shows, with it under the finger.
+    private func startLift(of item: WorkoutExercise, at fingerY: CGFloat) {
+        let items = workout.orderedExercises
+        guard lift == nil, !isOrdering, items.count > 1, let from = items.firstIndex(where: { $0.id == item.id }) else { return }
+        focusedField = nil
+        commitAll()
+        liftFrames = [:]
+        liftContentHeight = 0
+        liftViewport = .zero
+        lift = EditorLift(from: from, fingerY: fingerY, itemIDs: items.map(\.id))
+        liftFeedback += 1
+    }
+
+    /// Released: the exercise goes where the finger left it, the cards come back and the screen brings it
+    /// to the middle. Cancelled by the system, before the list was laid out, or with the workout changed
+    /// meanwhile, nothing moves.
+    private func endLift(released: Bool) {
+        guard let lift else { return }
+        let items = workout.orderedExercises
+        let laidOut = items.indices.compactMap { liftFrames[$0] }
+        let isSameList = items.map(\.id) == lift.itemIDs && laidOut.count == items.count
+        let finger = lift.fingerInList(viewport: liftViewport)
+        let destination = released && isSameList && finger != nil
+            ? EditorLift.destination(from: lift.from, fingerY: finger ?? 0, frames: laidOut)
+            : lift.from
+        self.lift = nil
+        liftFrames = [:]
+        liftFeedback += 1
+        if destination != lift.from {
+            moveExercises(from: IndexSet(integer: lift.from), to: EditorLift.moveOffset(from: lift.from, to: destination))
+        }
+        if lift.itemIDs.indices.contains(lift.from) {
+            scrollTarget = lift.itemIDs[lift.from]
+        }
+    }
+
     /// ↑ or ↓: the exercise at `index` one place up (`offset` −1) or down (+1).
     private func moveExercise(at index: Int, by offset: Int) {
         // As in a drag: the exercise goes before the one at the destination, counted before it moves.
@@ -634,6 +813,11 @@ struct WorkoutEditorView: View {
             errorMessage = UserFacingError.message(for: error)
         }
     }
+}
+
+/// The top of an exercise's card, as the screen scrolls to it.
+private struct EditorScrollID: Hashable {
+    let itemID: UUID
 }
 
 private extension View {

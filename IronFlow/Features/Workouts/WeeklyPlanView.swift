@@ -15,6 +15,8 @@ struct WeeklyPlanView: View {
     @Query(sort: [SortDescriptor(\Workout.createdAt), SortDescriptor(\Workout.name)]) private var workouts: [Workout]
     /// The weekly plan: at most seven records, so all of them are read.
     @Query private var plan: [WeeklyPlanDay]
+    /// The swaps of "Mover para outro dia": a few records, so all of them are read.
+    @Query private var weekSwaps: [WeekPlanSwap]
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -24,6 +26,8 @@ struct WeeklyPlanView: View {
     /// The day just changed, outlined for a moment.
     @State private var changedWeekday: Int?
     @State private var errorMessage: String?
+    /// "Troca de dia desfeita".
+    @State private var toast: ToastMessage?
 
     var body: some View {
         let calendar = TrainingDay.calendar
@@ -35,6 +39,8 @@ struct WeeklyPlanView: View {
         let plannedDays = WeeklyPlanSummary.plannedDayCount(plan: plan, workouts: workouts)
         let week = WeekSummary.week(containing: now, calendar: calendar)
         let byID = Dictionary(workouts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        // The plan itself below; the swaps of this week above it, each with its own "Desfazer".
+        let swaps = WeekPlanSwaps.current(weekSwaps, plan: plan, now: now, calendar: calendar)
 
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
@@ -54,6 +60,27 @@ struct WeeklyPlanView: View {
 
                 goalCard(plannedDays: plannedDays)
                     .padding(.bottom, 6)
+
+                if !swaps.isEmpty {
+                    // 26 points down to the days, as in the model.
+                    VStack(spacing: 8) {
+                        ForEach(swaps) { swap in
+                            if let movedName = swap.fromWorkoutID.flatMap({ byID[$0]?.name }) {
+                                WeekMoveNotice(
+                                    text: WeekPlanSwaps.noticeText(
+                                        movedName: movedName,
+                                        otherName: swap.toWorkoutID.flatMap { byID[$0]?.name },
+                                        from: swap.fromWeekday,
+                                        to: swap.toWeekday
+                                    )
+                                ) {
+                                    undo(swapID: swap.id)
+                                }
+                            }
+                        }
+                    }
+                    .padding(.bottom, 18)
+                }
 
                 ForEach(rows) { row in
                     let workout = row.workoutID.flatMap { byID[$0] }
@@ -123,6 +150,19 @@ struct WeeklyPlanView: View {
         }
         .updatingCurrentDate($now)
         .errorAlert($errorMessage)
+        .toast($toast)
+    }
+
+    /// "Desfazer" of a notice: both days follow the plan again this week. A second tap finds the swap gone
+    /// and does nothing.
+    private func undo(swapID: UUID) {
+        do {
+            if try WeekPlanSwapService(context: context).undo(swapID: swapID) {
+                toast = ToastMessage(String(localized: "Troca de dia desfeita"))
+            }
+        } catch {
+            errorMessage = UserFacingError.message(for: error)
+        }
     }
 
     /// "Meta da semana: 4 treinos" on the highlight, with what it means.
@@ -141,7 +181,8 @@ struct WeeklyPlanView: View {
                     .scaledFont(15, weight: .heavy)
                     .foregroundStyle(Theme.Colors.brightText)
                 Text("É o anel da semana no Início. Cada dia com treino conta 1.")
-                    .scaledFont(11, lineHeight: 1.35)
+                    // The lines in whole points, as the model's WebKit lays them out.
+                    .scaledFont(11, lineHeight: 1.35, webKitLine: true)
                     .foregroundStyle(Theme.Colors.highlightSecondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -165,6 +206,62 @@ struct WeeklyPlanView: View {
         } catch {
             errorMessage = UserFacingError.message(for: error)
         }
+    }
+}
+
+/// A swap of "Mover para outro dia" in the Programação semanal: "NESTA SEMANA" and "Push vai de sexta para
+/// sábado, e Pull vem para sexta.", with a white "Desfazer" 12 points after the text (at the right edge
+/// once the text takes two lines), as in the model. On the card with a blue outline; with the accessibility
+/// text sizes, the button goes below the text.
+private struct WeekMoveNotice: View {
+    let text: String
+    let onUndo: @MainActor () -> Void
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .footnote) private var buttonHeight: CGFloat = 32
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+        layout {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Nesta semana")
+                    .scaledFont(11, weight: .bold, lineHeight: 18.0 / 11)
+                    .tracking(0.6)
+                    .textCase(.uppercase)
+                    .foregroundStyle(Theme.Colors.brightText)
+                Text(verbatim: text)
+                    .scaledFont(13, lineHeight: 18.0 / 13)
+                    .foregroundStyle(Theme.Colors.mediumText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("plan.move")
+            Button(action: onUndo) {
+                Text("Desfazer")
+                    .scaledFont(13, weight: .bold)
+                    .foregroundStyle(Theme.Colors.primaryButtonText)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: buttonHeight)
+                    .background(Theme.Colors.primaryButton, in: Capsule())
+                    // 6 points above and below and 4 at the sides answer too, as in the model.
+                    .padding(.vertical, 6)
+                    .padding(.horizontal, 4)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.vertical, -6)
+            .padding(.horizontal, -4)
+            .accessibilityLabel(Text("Desfazer a troca de dia"))
+            .accessibilityIdentifier("plan.move.undo")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // The model's 12, 14, 12 and 12 inside its border of 1, drawn here inside the padding.
+        .padding(EdgeInsets(top: 13, leading: 15, bottom: 13, trailing: 13))
+        .background(Theme.Colors.cardBackground, in: shape)
+        .overlay(shape.strokeBorder(Theme.Colors.accent, lineWidth: 1))
     }
 }
 
@@ -203,9 +300,8 @@ private struct WeeklyPlanDayRow: View {
                         .accessibilityHidden(true)
                     }
                 }
-                Text(detail)
-                    .scaledFont(11)
-                    .lineLimit(lineLimit)
+                // One line, with "+N" for the groups that do not fit, like the model.
+                detail
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             AppIcon(.chevronRight, size: 12)
@@ -222,7 +318,7 @@ private struct WeeklyPlanDayRow: View {
         .contentShape(shape)
     }
 
-    /// Two lines at most, cut at the end; whole with the accessibility text sizes.
+    /// The name: two lines at most, cut at the end; whole with the accessibility text sizes.
     private var lineLimit: Int? {
         dynamicTypeSize.isAccessibilitySize ? nil : 2
     }
@@ -246,11 +342,9 @@ private struct WeeklyPlanDayRow: View {
 
     /// "2 exercícios · 6 séries" and, darker, " · Dorsais · Bíceps"; "Nenhum exercício ainda"; or "Sem
     /// treino neste dia".
-    private var detail: AttributedString {
+    private var detail: WorkoutDetailLine {
         guard let workout else {
-            var text = AttributedString(String(localized: "Sem treino neste dia"))
-            text.foregroundColor = Theme.Colors.secondaryText
-            return text
+            return WorkoutDetailLine(summary: String(localized: "Sem treino neste dia"))
         }
         return WeeklyPlanDaySheet.detail(of: workout)
     }
@@ -275,7 +369,6 @@ struct WeeklyPlanDaySheet: View {
     let onChoose: @MainActor (Workout?) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         FittedSheet {
@@ -288,7 +381,7 @@ struct WeeklyPlanDaySheet: View {
             }
             .sheetContentPadding()
         } bottom: {
-            SheetButton(Text("Cancelar"), kind: .secondary) {
+            SheetButton(Text("Cancelar"), kind: .secondary, usesPrototypeStyle: true) {
                 dismiss()
             }
             .accessibilityIdentifier("plan.sheet.cancel")
@@ -301,7 +394,7 @@ struct WeeklyPlanDaySheet: View {
         VStack(spacing: 0) {
             option(
                 title: String(localized: "Descanso"),
-                detail: AttributedString(String(localized: "Sem treino neste dia")),
+                detail: WorkoutDetailLine(summary: String(localized: "Sem treino neste dia")),
                 spoken: [String(localized: "Descanso"), String(localized: "Sem treino neste dia")],
                 isSelected: row.workoutID == nil,
                 identifier: "plan.option.rest"
@@ -314,7 +407,7 @@ struct WeeklyPlanDaySheet: View {
                     .accessibilityHidden(true)
                 option(
                     title: workout.name,
-                    detail: Self.detail(of: workout),
+                    detail: Self.detail(of: workout, groupsColor: Theme.Colors.secondaryText),
                     spoken: [workout.name] + Self.contentParts(of: workout),
                     isSelected: row.workoutID == workout.id,
                     identifier: "plan.option.\(workout.name)"
@@ -329,7 +422,7 @@ struct WeeklyPlanDaySheet: View {
 
     private func option(
         title: String,
-        detail: AttributedString,
+        detail: WorkoutDetailLine,
         spoken: [String],
         isSelected: Bool,
         identifier: String,
@@ -341,10 +434,8 @@ struct WeeklyPlanDaySheet: View {
                     Text(verbatim: title)
                         .scaledFont(14, weight: .bold)
                         .foregroundStyle(Theme.Colors.brightText)
-                    Text(detail)
-                        .scaledFont(11)
-                        .foregroundStyle(Theme.Colors.secondaryText)
-                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+                    // One line, with "+N" for the groups that do not fit, like the model.
+                    detail
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 AppIcon(.check, size: 13)
@@ -371,23 +462,17 @@ struct WeeklyPlanDaySheet: View {
         }
     }
 
-    /// "4 exercícios · 15 séries" and, darker, " · Peito · Ombros · Tríceps"; "Nenhum exercício ainda" for a
-    /// workout without exercises.
-    static func detail(of workout: Workout) -> AttributedString {
+    /// "4 exercícios · 15 séries" and, in `groupsColor` (darker unless given), " · Peito · Ombros ·
+    /// Tríceps"; "Nenhum exercício ainda" for a workout without exercises.
+    static func detail(of workout: Workout, groupsColor: Color = Theme.Colors.dimText) -> WorkoutDetailLine {
         guard !workout.exercises.isEmpty else {
-            var text = AttributedString(String(localized: "Nenhum exercício ainda"))
-            text.foregroundColor = Theme.Colors.secondaryText
-            return text
+            return WorkoutDetailLine(summary: String(localized: "Nenhum exercício ainda"))
         }
-        var text = AttributedString(WorkoutListSummary.cardSummary(for: workout))
-        text.foregroundColor = Theme.Colors.secondaryText
-        let groups = WorkoutListSummary.muscleGroupsText(WorkoutListSummary.muscleGroups(of: workout))
-        if !groups.isEmpty {
-            var groupsText = AttributedString(" · \(groups)")
-            groupsText.foregroundColor = Theme.Colors.dimText
-            text += groupsText
-        }
-        return text
+        return WorkoutDetailLine(
+            summary: WorkoutListSummary.cardSummary(for: workout),
+            groups: WorkoutListSummary.muscleGroups(of: workout),
+            groupsColor: groupsColor
+        )
     }
 
     /// What VoiceOver reads after a workout's name: "4 exercícios · 15 séries", "Peito · Ombros ·

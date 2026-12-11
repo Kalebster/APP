@@ -16,6 +16,8 @@ struct WorkoutListView: View {
     @Query(sort: [SortDescriptor(\Workout.createdAt), SortDescriptor(\Workout.name)]) private var workouts: [Workout]
     /// The weekly plan: at most seven records, so all of them are read.
     @Query private var weeklyPlan: [WeeklyPlanDay]
+    /// The swaps of "Mover para outro dia": a few records, so all of them are read.
+    @Query private var weekSwaps: [WeekPlanSwap]
     /// The latest finished sessions: the query itself is limited to `SessionService.recentSessionsLimit`.
     @Query(SessionService.recentSessionsDescriptor) private var recentSessions: [Session]
     @Environment(\.modelContext) private var context
@@ -41,9 +43,12 @@ struct WorkoutListView: View {
     }
 
     var body: some View {
-        let todayID = WeeklyPlanSummary.scheduledWorkoutID(
+        // Today's workout this week: a swap of "Mover para outro dia" moves its "HOJE".
+        let calendar = TrainingDay.calendar
+        let todayID = WeekPlanSwaps.scheduledWorkoutID(
             plan: weeklyPlan,
-            weekday: TrainingDay.planWeekday(of: now, calendar: TrainingDay.calendar)
+            swaps: WeekPlanSwaps.current(weekSwaps, plan: weeklyPlan, now: now, calendar: calendar),
+            weekday: TrainingDay.planWeekday(of: now, calendar: calendar)
         )
 
         ScrollView {

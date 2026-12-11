@@ -232,18 +232,23 @@ jobs:
           UI_OUTCOME: ${{ steps.ui_tests.outcome }}
         run: python3 ci/ci_diagnostics.py
 
-  # The muscles in view (MusclesUITests) on the narrowest and the widest screens of the app, each on its
-  # own machine while the other jobs run: the iPhone 13 mini (375 points) and the iPhone 16 Plus (430). Those
-  # tests also run on the iPhone 17 in their part of ui-tests; here their screenshots carry the width in the
-  # name ("143-exercises-muscles-375"), and they go to ci-screenshots with the others. The machine may not
-  # have these simulators: the one of the job is then created, on the same iOS as the other jobs. Its tests
-  # are not counted by ui-tests-complete, which checks the parts.
+  # The screens that depend most on the width, on the narrowest and the widest screens of the app, each on
+  # its own machine: the iPhone 13 mini (375 points) and the iPhone 16 Plus (430). They are the muscles in
+  # view (MusclesUITests), the swipe of a set (SetSwipeUITests), moving the workout of the day
+  # (MoveWorkoutUITests), "Atualizar o treino" (PlanUpdateUITests) and ordering by holding in the editor
+  # (EditorHoldUITests). Those tests also run on the iPhone 17 in their part of ui-tests; here their
+  # screenshots carry the width in the name ("143-exercises-muscles-375"), and they go to ci-screenshots
+  # with the others. The machine may not have these simulators: the one of the job is then created, on the
+  # same iOS as the other jobs. Its tests are not counted by ui-tests-complete, which checks the parts.
+  # GitHub's free plan runs at most 5 macOS jobs at once: these two start once unit-and-release has ended
+  # (whatever its result), so the 3 parts, the longest jobs, start first.
   ui-widths:
     name: ${{ inputs.testes && format('UI tests {0} pt (não roda na rodada curta)', matrix.width) || format('UI tests {0} pt (Xcode 26.6, {1}, iOS 26.5)', matrix.width, matrix.device) }}
-    if: ${{ !inputs.testes }}
+    needs: unit-and-release
+    if: ${{ !cancelled() && !inputs.testes }}
     runs-on: macos-26
-    # Build, simulator and two tests: about 15 minutes; 45 leave room for a slow machine.
-    timeout-minutes: 45
+    # Build, simulator and about 16 minutes of tests: some 35 minutes; 75 leave room for a slow machine.
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -327,6 +332,10 @@ jobs:
             -derivedDataPath "$DERIVED_DATA_PATH" \
             -resultBundlePath "$RESULT_BUNDLE_PATH" \
             -only-testing:IronFlowUITests/MusclesUITests \
+            -only-testing:IronFlowUITests/SetSwipeUITests \
+            -only-testing:IronFlowUITests/MoveWorkoutUITests \
+            -only-testing:IronFlowUITests/PlanUpdateUITests \
+            -only-testing:IronFlowUITests/EditorHoldUITests \
             CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee build/ui-test.log
 

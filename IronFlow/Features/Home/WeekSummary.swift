@@ -193,8 +193,8 @@ enum WeekSummary {
     /// The days of `week` at `now`. A finished session counts on its day (`Session.dayKey`: the day it
     /// started, in the time zone it started in); the session in progress does not count. A day counts as
     /// marked once, however many markings it has, so a duplicate never counts twice. `plannedWeekdays` are
-    /// the weekdays of the weekly plan with a workout, 1 = Monday to 7 = Sunday
-    /// (`WeeklyPlanSummary.plannedWeekdays(plan:workouts:)`).
+    /// the weekdays with a workout this week, 1 = Monday to 7 = Sunday: the weekly plan with the swaps of
+    /// "Mover para outro dia" (`WeekPlanSwaps.plannedWeekdays(plan:swaps:workouts:)`).
     static func days(
         of week: Week,
         now: Date,

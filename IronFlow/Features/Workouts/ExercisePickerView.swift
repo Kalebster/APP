@@ -137,7 +137,8 @@ struct ExercisePickerView: View {
                     searchText: $searchText,
                     chosenGroup: $chosenGroup,
                     chosenEquipment: $chosenEquipment,
-                    identifierPrefix: "picker"
+                    identifierPrefix: "picker",
+                    regionChevronSpacing: 7
                 )
                 cards(shown, group: group, equipment: equipment)
                     .padding(.horizontal, Theme.Metrics.screenPadding)
@@ -350,7 +351,9 @@ struct ExercisePickerView: View {
                 .accessibilityHidden(true)
         }
         .padding(.horizontal, Theme.Metrics.screenPadding)
-        .frame(minHeight: 44)
+        // A row of 36, 8 below the top, as in the model (and as the exercise form's).
+        .frame(minHeight: 36)
+        .padding(.top, 8)
         .background(Theme.Colors.screenBackground)
     }
 
@@ -366,6 +369,8 @@ struct ExercisePickerView: View {
         }
         .buttonStyle(.plain)
         .fixedSize()
+        // The 44 points of touch take no more room than the 36-point row.
+        .padding(.vertical, -4)
         .accessibilityIdentifier("picker.cancel")
     }
 

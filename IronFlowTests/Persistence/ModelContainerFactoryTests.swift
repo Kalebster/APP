@@ -5,7 +5,7 @@ import Testing
 
 @MainActor
 struct ModelContainerFactoryTests {
-    @Test("Store uses schema V9: the seven main models with the set type, the rest between sets and the session's day and totals, the body data with the calculator's choices, the days trained outside the app, the weekly plan and the goal of each week")
+    @Test("Store uses schema V9: the seven main models with the set type, the rest between sets and the session's day and totals, the body data with the calculator's choices, the days trained outside the app, the weekly plan, the goal of each week and the swaps of its days")
     func schemaV9() throws {
         let container = try ModelContainerFactory.makeInMemory()
 
@@ -15,7 +15,7 @@ struct ModelContainerFactoryTests {
             "Session", "SessionExercise", "SetLog",
             "BodyWeightEntry", "UserProfile",
             "ExternalWorkoutDay",
-            "WeeklyPlanDay", "WeekGoal",
+            "WeeklyPlanDay", "WeekGoal", "WeekPlanSwap",
         ])
         let setEntities = container.schema.entities.filter { ["PlannedSet", "SetLog"].contains($0.name) }
         #expect(setEntities.count == 2)
@@ -64,11 +64,12 @@ struct ModelContainerFactoryTests {
         #expect(v7.intersection(v8) == Set(reusedBy7.map { ObjectIdentifier($0) }))
         #expect(SchemaV8.models.count == 11)
         // Version 9 redeclares the seven main models, the body weights and the days marked (for their
-        // indexes), adds the goal of each week, and reuses the profile and the weekly plan of version 8.
+        // indexes), adds the goal of each week and the swaps of days, and reuses the profile and the weekly
+        // plan of version 8.
         let v9 = Set(SchemaV9.models.map { ObjectIdentifier($0) })
         let reusedBy9: [any PersistentModel.Type] = [SchemaV6.UserProfile.self, SchemaV4.WeeklyPlanDay.self]
         #expect(v8.intersection(v9) == Set(reusedBy9.map { ObjectIdentifier($0) }))
-        #expect(SchemaV9.models.count == 12)
+        #expect(SchemaV9.models.count == 13)
         // The app's models are the version 9 ones.
         #expect(ObjectIdentifier(Exercise.self) == ObjectIdentifier(SchemaV9.Exercise.self))
         #expect(ObjectIdentifier(PlannedSet.self) == ObjectIdentifier(SchemaV9.PlannedSet.self))
@@ -80,6 +81,7 @@ struct ModelContainerFactoryTests {
         #expect(ObjectIdentifier(BodyWeightEntry.self) == ObjectIdentifier(SchemaV9.BodyWeightEntry.self))
         #expect(ObjectIdentifier(ExternalWorkoutDay.self) == ObjectIdentifier(SchemaV9.ExternalWorkoutDay.self))
         #expect(ObjectIdentifier(WeekGoal.self) == ObjectIdentifier(SchemaV9.WeekGoal.self))
+        #expect(ObjectIdentifier(WeekPlanSwap.self) == ObjectIdentifier(SchemaV9.WeekPlanSwap.self))
 
         #expect(SchemaV1.versionIdentifier == Schema.Version(1, 0, 0))
         #expect(SchemaV2.versionIdentifier == Schema.Version(2, 0, 0))

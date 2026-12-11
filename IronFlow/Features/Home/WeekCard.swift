@@ -153,13 +153,15 @@ struct WeekCard: View {
                     Text("Programar semana")
                         .scaledFont(14, weight: .semibold)
                         .foregroundStyle(Theme.Colors.lightAccent)
+                        .padding(.vertical, 14)
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                // The touch area stays 44 points tall while the link takes less room, 5 points below
-                // the text above it.
-                .padding(.vertical, -8)
+                // The link takes the room of its line only, as in the model, 5 points below the text
+                // above it; 14 more points above and below respond to touches, never less than 44 in all
+                // (with the smallest text sizes the line then takes 1 or 2 points more).
+                .padding(.vertical, -14)
                 .padding(.top, 5)
                 .accessibilityIdentifier("home.week.plan")
             } else {
@@ -217,7 +219,7 @@ private struct WeekGoalRing: View {
                 Circle()
                     .inset(by: inset)
                     .trim(from: 0, to: goal.progress)
-                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                    .stroke(Theme.Colors.accent, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
             VStack(spacing: 0) {
@@ -298,7 +300,7 @@ private struct WeekDayCell: View {
 
             // Decorative: the day's label already says it is planned.
             Circle()
-                .fill(Color.accentColor)
+                .fill(Theme.Colors.accent)
                 .frame(width: 4, height: 4)
                 .opacity(day.showsPlanDot ? 1 : 0)
                 .accessibilityHidden(true)

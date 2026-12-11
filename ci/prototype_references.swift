@@ -65,6 +65,15 @@ if (s.click) {
   const e = one(s.scrollIn[0]);
   if (!e) return 'not found: ' + s.scrollIn[0];
   e.scrollTop = s.scrollIn[1] === 'bottom' ? e.scrollHeight : s.scrollIn[1];
+} else if (s.swipe) {
+  // A finger pressed on the middle of the element, moved sideways by the distance in 12 steps and lifted.
+  const e = one(s.swipe[0], s.index);
+  if (!e) return 'not found: ' + s.swipe[0] + (s.index ? ' [' + s.index + ']' : '');
+  const r = e.getBoundingClientRect(), x0 = r.left + r.width / 2, y = r.top + r.height / 2, dx = s.swipe[1];
+  const mouse = (target, type, x) => target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y, button: 0 }));
+  mouse(e, 'mousedown', x0);
+  for (let i = 1; i <= 12; i++) mouse(window, 'mousemove', x0 + dx * i / 12);
+  mouse(window, 'mouseup', x0 + dx);
 } else if (s.wait === undefined) {
   return 'unknown step: ' + JSON.stringify(s);
 }

@@ -129,6 +129,16 @@ final class RestController {
         stop()
     }
 
+    /// "Desfazer" put back the set removed while its rest ran: that rest goes on where it was, with its
+    /// notice, when it has not reached zero yet and no other rest started since.
+    func restore(_ saved: RestTimer, nextSet: String?) {
+        guard timer.endsAt == nil, let endsAt = saved.endsAt, endsAt > now() else { return }
+        timer = saved
+        self.nextSet = nextSet
+        lastEnd = nil
+        changed()
+    }
+
     /// The session changed during the rest (a set or an exercise added or removed): the notice is
     /// written again with the next set.
     /// Also after the rest ended ("Pronto"), so a "+15" then has the right next set.

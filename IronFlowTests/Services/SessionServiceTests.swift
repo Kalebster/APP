@@ -893,19 +893,180 @@ struct SessionServiceTests {
         #expect(workout.orderedExercises[0].orderedPlannedSets.count == 2)
     }
 
-    @Test("A set already done can be removed, and so can the last set of an exercise, which stays without sets")
+    @Test("A set already done can be removed, but an exercise keeps at least 1 set")
     func removeDoneAndLastSet() throws {
         let session = try harness.sessions.startSession(from: workout)
+        let benchSets = session.orderedExercises[0].orderedSetLogs
+        try harness.sessions.completeSet(benchSets[0], weightKg: 20, reps: 10)
+
+        try harness.sessions.removeSet(benchSets[0])
+        #expect(session.orderedExercises[0].orderedSetLogs.map(\.id) == [benchSets[1].id])
+
+        // The last set of each exercise stays, and nothing changes.
         let curlSet = session.orderedExercises[1].orderedSetLogs[0]
         try harness.sessions.completeSet(curlSet, weightKg: nil, reps: 12)
+        harness.clock.advance(by: 30)
+        let updated = session.updatedAt
+        #expect(throws: SessionError.lastSet) { try harness.sessions.removeSet(curlSet) }
+        #expect(throws: SessionError.lastSet) { try harness.sessions.removeSet(benchSets[1]) }
+        #expect(session.orderedExercises.map(\.setLogs.count) == [1, 1])
+        #expect(session.updatedAt == updated)
+        #expect(harness.context.hasChanges == false)
+    }
 
-        try harness.sessions.removeSet(curlSet)
+    @Test("Removing a set returns what puts it back as it was: its id, place and values")
+    func removedSetSnapshot() throws {
+        let session = try harness.sessions.startSession(from: workout)
+        let performed = session.orderedExercises[0]
+        let log = performed.orderedSetLogs[1]
+        try harness.sessions.setType(.failure, of: log)
+        try harness.sessions.completeSet(log, weightKg: 22.5, reps: 7)
+        let completedAt = try #require(log.completedAt)
+        let createdAt = log.createdAt
 
-        #expect(session.orderedExercises.count == 2)
-        #expect(session.orderedExercises[1].setLogs.isEmpty)
-        // A set can be added to it again.
-        try harness.sessions.addSetCopyingLast(to: session.orderedExercises[1])
-        #expect(session.orderedExercises[1].setLogs.count == 1)
+        let removed = try harness.sessions.removeSet(log)
+
+        #expect(removed == RemovedSet(
+            id: log.id,
+            sessionExerciseID: performed.id,
+            index: 1,
+            createdAt: createdAt,
+            weightKg: 22.5,
+            reps: 7,
+            isCompleted: true,
+            completedAt: completedAt,
+            targetWeightKg: 22.25,
+            targetRepsMin: 6,
+            targetRepsMax: 8,
+            setTypeRaw: SetType.failure.rawValue,
+            plannedSetID: workout.orderedExercises[0].orderedPlannedSets[1].id
+        ))
+    }
+
+    // MARK: - Copying and putting back sets
+
+    @Test("Copying a set puts the copy right below, with the same type, values and targets, not done")
+    func copySet() throws {
+        let session = try harness.sessions.startSession(from: workout)
+        let performed = session.orderedExercises[0]
+        let logs = performed.orderedSetLogs
+        try harness.sessions.setType(.warmup, of: logs[0])
+        try harness.sessions.completeSet(logs[0], weightKg: 20, reps: 10)
+        let plan = try planCounts()
+        harness.clock.advance(by: 30)
+
+        let copy = try harness.sessions.copySet(logs[0])
+
+        let ordered = performed.orderedSetLogs
+        #expect(ordered.map(\.id) == [logs[0].id, copy.id, logs[1].id])
+        #expect(ordered.map(\.sortIndex) == [0, 1, 2])
+        #expect(copy.setType == .warmup)
+        #expect(copy.weightKg == 20)
+        #expect(copy.reps == 10)
+        #expect(copy.targetWeightKg == 20)
+        #expect(copy.targetRepsMin == 8)
+        #expect(copy.targetRepsMax == 10)
+        #expect(copy.isCompleted == false)
+        #expect(copy.completedAt == nil)
+        // A set more than the plan: no planned set.
+        #expect(logs[0].plannedSetID != nil)
+        #expect(copy.plannedSetID == nil)
+        #expect(copy.createdAt == harness.clock.current)
+        #expect(session.updatedAt == harness.clock.current)
+        #expect(try planCounts() == plan)
+        #expect(workout.orderedExercises[0].orderedPlannedSets.count == 2)
+        #expect(harness.context.hasChanges == false)
+
+        // The last set copied goes at the end.
+        let last = try harness.sessions.copySet(logs[1])
+        let expected: [UUID] = [logs[0].id, copy.id, logs[1].id, last.id]
+        #expect(performed.orderedSetLogs.map(\.id) == expected)
+    }
+
+    @Test("A set put back takes its place again, with its id and values, done or not")
+    func restoreSet() throws {
+        let session = try harness.sessions.startSession(from: workout)
+        let performed = session.orderedExercises[0]
+        try harness.sessions.addSetCopyingLast(to: performed)
+        let logs = performed.orderedSetLogs
+        try harness.sessions.setType(.feeder, of: logs[1])
+        try harness.sessions.completeSet(logs[1], weightKg: 22.5, reps: 7)
+        let id = logs[1].id
+        let completedAt = logs[1].completedAt
+        let removed = try harness.sessions.removeSet(logs[1])
+        harness.clock.advance(by: 30)
+
+        let restored = try harness.sessions.restoreSet(removed)
+
+        let ordered = performed.orderedSetLogs
+        #expect(ordered.map(\.id) == [logs[0].id, id, logs[2].id])
+        #expect(ordered.map(\.sortIndex) == [0, 1, 2])
+        #expect(restored.id == id)
+        #expect(restored.setType == .feeder)
+        #expect(restored.weightKg == 22.5)
+        #expect(restored.reps == 7)
+        #expect(restored.isCompleted)
+        #expect(restored.completedAt == completedAt)
+        #expect(restored.targetRepsMin == 6)
+        #expect(restored.plannedSetID == workout.orderedExercises[0].orderedPlannedSets[1].id)
+        // The set added during the session has no planned set.
+        #expect(logs[2].plannedSetID == nil)
+        #expect(session.updatedAt == harness.clock.current)
+        #expect(try count(SetLog.self, in: harness.context) == 4)
+        #expect(harness.context.hasChanges == false)
+    }
+
+    @Test("A set put back where its exercise has fewer sets now goes at the end")
+    func restoreSetAtTheEnd() throws {
+        let session = try harness.sessions.startSession(from: workout)
+        let performed = session.orderedExercises[0]
+        try harness.sessions.addSetCopyingLast(to: performed)
+        let logs = performed.orderedSetLogs
+        let removed = try harness.sessions.removeSet(logs[2])
+        try harness.sessions.removeSet(logs[1])
+
+        try harness.sessions.restoreSet(removed)
+
+        #expect(performed.orderedSetLogs.map(\.id) == [logs[0].id, logs[2].id])
+        #expect(performed.orderedSetLogs.map(\.sortIndex) == [0, 1])
+    }
+
+    @Test("A set cannot be put back twice, nor once its exercise or its session is gone")
+    func restoreSetNotPossible() throws {
+        let session = try harness.sessions.startSession(from: workout)
+        let performed = session.orderedExercises[0]
+        let removed = try harness.sessions.removeSet(performed.orderedSetLogs[0])
+
+        try harness.sessions.restoreSet(removed)
+        #expect(throws: SessionError.setNotRestorable) { try harness.sessions.restoreSet(removed) }
+        #expect(performed.setLogs.count == 2)
+
+        // Its exercise removed from the session.
+        let benchRemoved = try harness.sessions.removeSet(performed.orderedSetLogs[1])
+        try harness.sessions.removeExercise(performed)
+        #expect(throws: SessionError.setNotRestorable) { try harness.sessions.restoreSet(benchRemoved) }
+
+        // Its session finished.
+        let other = session.orderedExercises[0]
+        try harness.sessions.addSetCopyingLast(to: other)
+        let otherRemoved = try harness.sessions.removeSet(other.orderedSetLogs[1])
+        try harness.sessions.completeSet(other.orderedSetLogs[0], weightKg: nil, reps: 10)
+        try harness.sessions.finishSession(session)
+        #expect(throws: SessionError.setNotRestorable) { try harness.sessions.restoreSet(otherRemoved) }
+        #expect(other.setLogs.count == 1)
+        #expect(harness.context.hasChanges == false)
+    }
+
+    @Test("A set of a finished session cannot be copied")
+    func copyNeedsAnActiveSession() throws {
+        let session = try harness.sessions.startSession(from: workout)
+        let log = firstLog(of: session)
+        try harness.sessions.completeSet(log, weightKg: 20, reps: 10)
+        try harness.sessions.finishSession(session)
+
+        #expect(throws: SessionError.sessionNotActive) { try harness.sessions.copySet(log) }
+        #expect(log.sessionExercise?.setLogs.count == 1)
+        #expect(harness.context.hasChanges == false)
     }
 
     @Test("Removing an exercise removes its sets, done or not, moves the next exercises up and changes only the session")

@@ -1,10 +1,14 @@
 import SwiftUI
 
 /// The search and the filters of the exercise lists (the Exercícios tab and the exercise picker): the
-/// search field, the group chips ("Todos", "Meus" and the groups with exercises), in lines with every
-/// group in view, and the equipment of the chosen group in one row that scrolls sideways, 14 points apart
-/// and 8 between the chips of the groups and those of the equipment. A tap on an equipment chooses it,
-/// a second tap unchooses it; choosing a group keeps the equipment only if the group has it.
+/// search field, the group chips in two layers and the equipment of the chosen group in one row that
+/// scrolls sideways, 14 points apart and 8 between the chips of the groups and those of the equipment.
+///
+/// The first line has "Todos", "Meus", the regions ("Tronco ⌄"...) and the groups in no region ("Corpo
+/// inteiro"). A tap on a region filters the whole region and opens, 12 points below, the box of its
+/// muscles; a tap on a muscle filters only it, and its region gets a white outline; a tap on the region
+/// chosen goes back to "Todos". A tap on an equipment chooses it, a second tap unchooses it; choosing a
+/// group keeps the equipment only if the group has it.
 struct ExerciseFilterBar: View {
     let items: [ExerciseCatalog.Item]
     /// The group shown (`ExerciseCatalog.groupFilter`), which may differ from the one chosen.
@@ -19,17 +23,29 @@ struct ExerciseFilterBar: View {
     let identifierPrefix: String
     /// In the Exercícios tab, "Meus" is also offered for an archived exercise of the user's own.
     var hasArchivedCustom = false
+    /// Between a region's name and its chevron: 6 points in the Exercícios tab, 7 in the picker, as in the
+    /// model.
+    var regionChevronSpacing: CGFloat = 6
 
     @ScaledMetric(relativeTo: .footnote) private var groupChipHeight: CGFloat = 32
     @ScaledMetric(relativeTo: .caption) private var equipmentChipHeight: CGFloat = 30
     @ScaledMetric(relativeTo: .caption) private var chipIconSide: CGFloat = 14
 
     var body: some View {
+        let layout = ExerciseCatalog.groupChips(in: items, hasArchivedCustom: hasArchivedCustom, shown: group)
         VStack(alignment: .leading, spacing: 0) {
             ExerciseSearchField(text: $searchText, identifierPrefix: identifierPrefix)
                 .padding(.horizontal, Theme.Metrics.screenPadding)
-            groupChips
-                .padding(.top, 14)
+            FilterChipFlow(chipHeight: groupChipHeight) {
+                ForEach(layout.top, id: \.self) { (filter: ExerciseCatalog.GroupFilter) in
+                    chip(filter, openRegion: layout.openRegion)
+                }
+            }
+            .padding(.top, 14)
+            if let region = layout.openRegion, !layout.muscles.isEmpty {
+                muscleBox(region, muscles: layout.muscles)
+                    .padding(.top, 12)
+            }
             // "Meus" has no equipment to choose.
             if !equipmentChoices.isEmpty {
                 equipmentChips
@@ -38,21 +54,51 @@ struct ExerciseFilterBar: View {
         }
     }
 
-    /// "Todos", "Meus" when there is an exercise of the user's own, and the groups with exercises, in
-    /// lines, so every muscle is in view without scrolling sideways.
-    private var groupChips: some View {
-        FilterChipFlow(chipHeight: groupChipHeight) {
-            ForEach(ExerciseCatalog.groupFilters(in: items, hasArchivedCustom: hasArchivedCustom), id: \.self) { (filter: ExerciseCatalog.GroupFilter) in
-                GroupFilterChip(
-                    title: title(of: filter),
-                    isSelected: filter == group,
-                    height: groupChipHeight,
-                    identifier: identifier(of: filter)
-                ) {
-                    choose(filter)
-                }
+    /// A chip of the group filters: a region, with its chevron, or "Todos", "Meus" or a group.
+    @ViewBuilder
+    private func chip(_ filter: ExerciseCatalog.GroupFilter, openRegion: MuscleRegion?) -> some View {
+        if case .region(let region) = filter {
+            RegionFilterChip(
+                title: region.displayName,
+                isSelected: filter == group,
+                isOpen: region == openRegion,
+                height: groupChipHeight,
+                chevronSpacing: regionChevronSpacing,
+                identifier: identifier(of: filter)
+            ) {
+                choose(ExerciseCatalog.filter(tapping: filter, shown: group))
+            }
+        } else {
+            GroupFilterChip(
+                title: title(of: filter),
+                isSelected: filter == group,
+                height: groupChipHeight,
+                identifier: identifier(of: filter)
+            ) {
+                choose(filter)
             }
         }
+    }
+
+    /// The muscles of the open region with exercises, in lines inside a rounded box, 9 points from its
+    /// edge; VoiceOver reads it as the group "Músculos de Costas".
+    private func muscleBox(_ region: MuscleRegion, muscles: [ExerciseCatalog.GroupFilter]) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let touchExtra = ChipMetrics.touchExtra(for: groupChipHeight)
+        return FlowLayout(spacing: 6, lineSpacing: max(0, 12 - 2 * touchExtra)) {
+            ForEach(muscles, id: \.self) { (filter: ExerciseCatalog.GroupFilter) in
+                chip(filter, openRegion: region)
+            }
+        }
+        .padding(.vertical, -touchExtra)
+        .padding(9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.Colors.muscleBoxBackground, in: shape)
+        .overlay(shape.strokeBorder(Theme.Colors.cardBorder, lineWidth: 1))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("Músculos de \(String(localized: region.displayName))"))
+        .accessibilityIdentifier("\(identifierPrefix).muscles")
+        .padding(.horizontal, Theme.Metrics.screenPadding)
     }
 
     /// The equipment of the chosen group: a tap chooses one, a second tap unchooses it.
@@ -82,6 +128,7 @@ struct ExerciseFilterBar: View {
         switch filter {
         case .all: "Todos"
         case .mine: "Meus"
+        case .region(let region): region.displayName
         case .group(let group): group.displayName
         }
     }
@@ -90,6 +137,7 @@ struct ExerciseFilterBar: View {
         switch filter {
         case .all: "\(identifierPrefix).filter.all"
         case .mine: "\(identifierPrefix).filter.mine"
+        case .region(let region): "\(identifierPrefix).filter.region.\(region.rawValue)"
         case .group(let group): "\(identifierPrefix).filter.\(group.rawValue)"
         }
     }

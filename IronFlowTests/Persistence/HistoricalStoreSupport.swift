@@ -21,8 +21,8 @@ import Testing
 /// `UserProfile`, which gets a new hash, and keeps the version 5 hashes of every other entity; version
 /// 7 adds the rest between sets to `WorkoutExercise` and `SessionExercise`, which get new hashes, and
 /// keeps the version 6 hashes of every other entity; version 8 adds the equipment and muscles to
-/// `Exercise`; version 9 adds the day, time zone and totals to `Session`, whether it was assisted to
-/// `SessionExercise`, and the `WeekGoal` entity.
+/// `Exercise`; version 9 adds the day, time zone and totals to `Session`, whether it was assisted and the
+/// exercise of the plan it came from to `SessionExercise`, and the `WeekGoal` and `WeekPlanSwap` entities.
 enum FrozenSchemaFingerprints {
     static let v1: [String: String] = [
         "Exercise": "1BkqgcXluhyBYJH33K97S2SIFYStucTz7S5w5iun+Jo=",
@@ -119,13 +119,18 @@ enum FrozenSchemaFingerprints {
     /// keeps its version 7 fingerprint.
     static let v8: [String: String] = v7.merging(["Exercise": "Ufpr2vzbSPJlXeKwUyFMOieD5lO7p7Uuy8snx05FU8E="]) { _, new in new }
 
-    /// Version 9 adds the day, the time zone and the totals to `Session`, whether it was assisted to
-    /// `SessionExercise`, and the goal of each week (`WeekGoal`). The indexes it adds are not part of the
-    /// hashes, so every other entity keeps its version 8 fingerprint.
+    /// Version 9 adds the day, the time zone and the totals to `Session`, whether it was assisted, the
+    /// exercise of the plan it came from and the exercise the plan had there at the start to
+    /// `SessionExercise`, the planned set it came from to `SetLog`, the goal of each week (`WeekGoal`) and
+    /// the swaps of the days of a week (`WeekPlanSwap`). The plan links and the swaps were added before
+    /// version 9 was released, so its fingerprint was recorded again then. The indexes it adds are not part
+    /// of the hashes, so every other entity keeps its version 8 fingerprint.
     static let v9: [String: String] = v8.merging([
         "Session": "4So/50o8HM6/FZZRSWI0EvFoDf16KJ8deqwKqrsuZiE=",
-        "SessionExercise": "98EF2HYunZmgGi6148sLfEvPCEG90UiB0nO8YuqSkks=",
+        "SessionExercise": "QAWlI9vhdDc0BFycyp8U4rVzXLGh/y8wI/W6WzzR4xg=",
+        "SetLog": "7LwmF8gQU3mEVW1Xr2b/PnDwfBNWZ3YOg4zrbvzMoUQ=",
         "WeekGoal": "s5WityHhdGFKB3HaUBYoYXV/WrLqAO+BM5Wm6ZugWcg=",
+        "WeekPlanSwap": "9uBhCtGXcFmtC+wUjmRcDnNLoXFCiq7rSOaiDBUN5cs=",
     ]) { _, new in new }
 
     /// One fingerprint per version of `IronFlowMigrationPlan.schemas`, in the same order.
@@ -165,9 +170,10 @@ func storeIndexedColumns(at url: URL) throws -> Set<String> {
     return columns
 }
 
-/// The indexes version 9 adds, so the Histórico, the week and the weights look up by day or date.
+/// The indexes version 9 adds, so the Histórico, the week, the weights and the swaps look up by day, date or week.
 let version9IndexedColumns: Set<String> = [
     "ZSESSION.ZDAYKEY", "ZSESSION.ZSTARTEDAT", "ZWEEKGOAL.ZWEEKSTARTKEY", "ZBODYWEIGHTENTRY.ZMEASUREDAT", "ZEXTERNALWORKOUTDAY.ZDAY",
+    "ZWEEKPLANSWAP.ZWEEKSTARTKEY",
 ]
 
 /// A fingerprint as a sorted Swift dictionary literal, so a failure shows the values to compare.
@@ -599,13 +605,16 @@ func frozenV7SetTypeKeys(_ context: ModelContext) throws -> [String] {
 /// A version 8 store as that version wrote it, with the frozen version 8 classes: a built-in exercise and
 /// an exercise of the user's own done on a Graviton (assisted: its load is not lifted), the "Push" plan
 /// with both, a finished session with sets of every type, done and not done, a finished session without a
-/// set done, and a session still in progress with a set done.
+/// set done, and a session still in progress with a set done, a set not done and a set added during it.
 @MainActor
 struct FrozenV8Graph {
     let workout: SchemaV8.Workout
     let finished: SchemaV8.Session
     let withoutSets: SchemaV8.Session
     let active: SchemaV8.Session
+    /// The planned set of "Supino Reto (Barra)" in "Push".
+    let benchPlannedSet: SchemaV8.PlannedSet
+    let bench: SchemaV8.Exercise
 
     /// The totals the migration records for `finished`: four sets done without the warm-up (a working set
     /// on the Graviton among them), their repetitions, two exercises, and 60 × 10 + 70 × 8 + 72.5 × 6 kg
@@ -624,6 +633,7 @@ struct FrozenV8Graph {
 
         let workout = SchemaV8.Workout(name: "Push")
         context.insert(workout)
+        var plannedSets: [SchemaV8.PlannedSet] = []
         for (index, exercise) in [bench, assisted].enumerated() {
             let item = SchemaV8.WorkoutExercise(sortIndex: index)
             context.insert(item)
@@ -633,6 +643,7 @@ struct FrozenV8Graph {
             let planned = SchemaV8.PlannedSet(sortIndex: 0, weightKg: index == 0 ? 60 : 30, repsMin: 8, repsMax: 10)
             context.insert(planned)
             planned.workoutExercise = item
+            plannedSets.append(planned)
         }
 
         let finished = insertSession(of: workout, startedAt: SampleGraph.sessionStart, into: context)
@@ -648,9 +659,14 @@ struct FrozenV8Graph {
         insertPerformed(bench, at: 0, in: withoutSets, sets: [(60, 10, .working, false)], into: context)
 
         let active = insertSession(of: workout, startedAt: SampleGraph.sessionEnd.addingTimeInterval(86_400), into: context)
-        insertPerformed(bench, at: 0, in: active, sets: [(60, 10, .working, true), (60, nil, .working, false)], into: context)
+        let activeBench = insertPerformed(bench, at: 0, in: active, sets: [(60, 10, .working, true), (60, nil, .working, false)], into: context)
+        // "+ série" 10 minutes in: created after the session, it is a set more than the plan.
+        let added = SchemaV8.SetLog(sortIndex: 2, weightKg: 60, reps: nil, targetWeightKg: 60, targetRepsMin: 8, targetRepsMax: 10, setType: .working)
+        context.insert(added)
+        added.createdAt = active.startedAt.addingTimeInterval(600)
+        added.sessionExercise = activeBench
 
-        return FrozenV8Graph(workout: workout, finished: finished, withoutSets: withoutSets, active: active)
+        return FrozenV8Graph(workout: workout, finished: finished, withoutSets: withoutSets, active: active, benchPlannedSet: plannedSets[0], bench: bench)
     }
 
     private static func insertSession(of workout: SchemaV8.Workout, startedAt: Date, into context: ModelContext) -> SchemaV8.Session {
@@ -660,14 +676,16 @@ struct FrozenV8Graph {
         return session
     }
 
-    /// A performed exercise with `sets` (load, repetitions, type, done), each done set done 5 minutes in.
+    /// A performed exercise with `sets` (load, repetitions, type, done), created with the session as version
+    /// 8 did, each done set done 5 minutes in.
+    @discardableResult
     private static func insertPerformed(
         _ exercise: SchemaV8.Exercise,
         at index: Int,
         in session: SchemaV8.Session,
         sets: [(Double, Int?, SetType, Bool)],
         into context: ModelContext
-    ) {
+    ) -> SchemaV8.SessionExercise {
         let performed = SchemaV8.SessionExercise(sortIndex: index, exerciseNameSnapshot: exercise.name, muscleGroupSnapshot: MuscleGroup(storageKey: exercise.muscleGroupRaw))
         context.insert(performed)
         performed.session = session
@@ -678,7 +696,9 @@ struct FrozenV8Graph {
             log.sessionExercise = performed
             log.isCompleted = values.3
             log.completedAt = values.3 ? session.startedAt.addingTimeInterval(300) : nil
+            log.createdAt = session.startedAt
         }
+        return performed
     }
 }
 

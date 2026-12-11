@@ -1,9 +1,9 @@
 import XCTest
 
 /// The Exercícios tab in the approved model: one alphabetical list of the 103 base exercises (and the user's
-/// own), with "Montar treino", a search, the group filters ("Todos", "Meus" and the groups), the common
-/// equipment of the chosen group and "Limpar filtros". Runs on an in-memory store where the library is
-/// installed at launch.
+/// own), with "Montar treino", a search, the group filters ("Todos", "Meus", the regions with their muscles
+/// and "Corpo inteiro"), the common equipment of the chosen group and "Limpar filtros". Runs on an in-memory
+/// store where the library is installed at launch.
 final class ExerciseListUITests: IronFlowUITestCase {
     @MainActor
     private func groupChip(_ key: String, in app: XCUIApplication) -> XCUIElement {
@@ -73,6 +73,7 @@ final class ExerciseListUITests: IronFlowUITestCase {
         XCTAssertTrue(all.isSelected, "Todos is not selected at first")
         XCTAssertFalse(groupChip("mine", in: app).exists, "Meus shown without a custom exercise")
         XCTAssertFalse(groupChip("other", in: app).exists, "A group without exercises is offered")
+        XCTAssertFalse(groupChip("chest", in: app).exists, "A muscle shown with its region closed")
         XCTAssertTrue(equipmentChip("plate", in: app).exists, "Not every equipment is offered for Todos")
         XCTAssertFalse(element("exercises.count", in: app).exists, "Count row shown without a filter")
         // Alphabetical, as in the model; each card is read as one item, with the base's common equipment.
@@ -80,11 +81,14 @@ final class ExerciseListUITests: IronFlowUITestCase {
         XCTAssertEqual(cards(in: app).element(boundBy: 1).label, "Abdominal Bicicleta, Abdômen, mais comum com Peso do corpo")
         attachScreenshot(named: "70-exercises-all", of: app)
 
-        let chest = groupChip("chest", in: app)
-        tapFilter(chest, changing: count(in: app))
+        let chest = chooseMuscle("chest", prefix: "exercises", in: app)
         XCTAssertTrue(waitForLabel(of: element("exercises.count", in: app), toBe: "9 exercícios"), "Chest count not shown")
         XCTAssertTrue(chest.isSelected, "Peito is not selected")
         XCTAssertFalse(all.isSelected, "Todos is still selected")
+        // Its region stays open and not chosen.
+        let trunk = groupChip("region.trunk", in: app)
+        XCTAssertFalse(trunk.isSelected, "Tronco chosen with Peito")
+        XCTAssertEqual(trunk.value as? String, "aberta", "Tronco is not open")
         XCTAssertEqual(cards(in: app).element(boundBy: 0).label, "Crucifixo, Peito, mais comum com Halteres, Máquina, Polia, Elástico")
     }
 
@@ -92,9 +96,8 @@ final class ExerciseListUITests: IronFlowUITestCase {
     func testEquipmentFollowsTheGroup() throws {
         continueAfterFailure = false
         let app = launchOnTab("Exercícios")
-        let chest = groupChip("chest", in: app)
-        XCTAssertTrue(chest.waitForExistence(timeout: 10), "Peito not shown")
-        tapFilter(chest, changing: count(in: app))
+        chooseMuscle("chest", prefix: "exercises", in: app)
+        XCTAssertTrue(waitForLabel(of: element("exercises.count", in: app), toBe: "9 exercícios"), "Chest count not shown")
 
         // Only the common equipment of the chest bases: every one but Kettlebell, which they show in gray.
         for key in ["barbell", "dumbbell", "machine", "cable", "smith", "bodyweight", "band", "plate"] {
@@ -117,15 +120,15 @@ final class ExerciseListUITests: IronFlowUITestCase {
 
         // Kettlebell is common in Glúteos (Agachamento Sumô) and not in Peito; choosing Peito unselects it, and it
         // stays unselected.
-        tapChip(groupChip("glutes", in: app), in: app)
+        chooseMuscle("glutes", prefix: "exercises", in: app)
         let kettlebell = equipmentChip("kettlebell", in: app)
         XCTAssertTrue(kettlebell.waitForExistence(timeout: 10), "No Kettlebell for Glúteos")
         tapChip(kettlebell, in: app)
         XCTAssertTrue(waitForLabel(of: element("exercises.count", in: app), toBe: "1 exercício"), "Glúteos + Kettlebell count")
-        tapChip(groupChip("chest", in: app), in: app)
+        chooseMuscle("chest", prefix: "exercises", in: app)
         XCTAssertTrue(kettlebell.waitForNonExistence(timeout: 10), "Kettlebell offered for Peito")
         XCTAssertTrue(waitForLabel(of: element("exercises.count", in: app), toBe: "9 exercícios"), "The equipment kept filtering Peito")
-        tapChip(groupChip("glutes", in: app), in: app)
+        chooseMuscle("glutes", prefix: "exercises", in: app)
         XCTAssertTrue(kettlebell.waitForExistence(timeout: 10), "No Kettlebell for Glúteos")
         XCTAssertFalse(kettlebell.isSelected, "Kettlebell selected again")
         XCTAssertTrue(waitForLabel(of: element("exercises.count", in: app), toBe: "6 exercícios"), "Glúteos count")
@@ -136,7 +139,7 @@ final class ExerciseListUITests: IronFlowUITestCase {
         continueAfterFailure = false
         let app = launchOnTab("Exercícios")
         search("supino", in: app)
-        tapFilter(groupChip("chest", in: app), changing: count(in: app))
+        chooseMuscle("chest", prefix: "exercises", in: app)
         tapFilter(equipmentChip("barbell", in: app), changing: count(in: app))
         XCTAssertTrue(waitForLabel(of: element("exercises.count", in: app), toBe: "3 exercícios"), "Peito + Barra + supino count")
 
@@ -144,6 +147,7 @@ final class ExerciseListUITests: IronFlowUITestCase {
 
         XCTAssertTrue(element("exercises.count", in: app).waitForNonExistence(timeout: 10), "Count row still shown")
         XCTAssertTrue(groupChip("all", in: app).isSelected, "Todos not selected again")
+        XCTAssertFalse(groupChip("chest", in: app).exists, "The muscles of Tronco are still open")
         XCTAssertFalse(equipmentChip("barbell", in: app).isSelected, "Barra still selected")
         XCTAssertEqual(searchField(in: app).value as? String, "supino", "Limpar filtros cleared the search")
         // Every "supino" of every group again: the first is Supino Declinado.
@@ -183,7 +187,7 @@ final class ExerciseListUITests: IronFlowUITestCase {
             searchField(in: app).typeText("\n")
             XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Keyboard still shown")
         }
-        tapFilter(groupChip("chest", in: app), changing: count(in: app))
+        chooseMuscle("chest", prefix: "exercises", in: app)
         XCTAssertTrue(waitForLabel(of: element("exercises.count", in: app), toBe: "0 exercícios"), "Count without results: \(element("exercises.count", in: app).label)")
     }
 
@@ -214,7 +218,7 @@ final class ExerciseListUITests: IronFlowUITestCase {
         }
 
         // The words and a group together: Peito leaves out Supino Fechado (Barra), of Tríceps.
-        tapFilter(groupChip("chest", in: app), changing: count(in: app))
+        chooseMuscle("chest", prefix: "exercises", in: app)
         XCTAssertTrue(waitForLabel(of: element("exercises.count", in: app), toBe: "3 exercícios"), "Peito with the search")
         XCTAssertEqual(cards(in: app).element(boundBy: 0).label, benchWithBarbell[0])
         XCTAssertEqual(cards(in: app).element(boundBy: 1).label, benchWithBarbell[2])
@@ -226,9 +230,9 @@ final class ExerciseListUITests: IronFlowUITestCase {
             XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Keyboard still shown")
         }
 
-        // Costas superiores, after Dorsais (in the same line or the next), and Adutores, near the end.
-        let upperBack = groupChip("upperBack", in: app)
-        tapChip(upperBack, in: app)
+        // Costas superiores, after Dorsais (in the same line or the next) in the box of Costas, and Adutores,
+        // in that of Pernas.
+        let upperBack = chooseMuscle("upperBack", prefix: "exercises", in: app)
         XCTAssertTrue(waitForLabel(of: element("exercises.count", in: app), toBe: "8 exercícios"), "Costas superiores count")
         XCTAssertTrue(upperBack.isSelected, "Costas superiores is not selected")
         let back = groupChip("back", in: app).frame
@@ -239,8 +243,8 @@ final class ExerciseListUITests: IronFlowUITestCase {
         )
         XCTAssertEqual(cards(in: app).element(boundBy: 0).label, "Remada, Costas superiores, mais comum com Halteres, Máquina, Máquina iso-lateral")
 
-        let adductors = groupChip("adductors", in: app)
-        tapChip(adductors, in: app)
+        let adductors = chooseMuscle("adductors", prefix: "exercises", in: app)
+        XCTAssertFalse(groupChip("upperBack", in: app).exists, "The muscles of Costas are still open")
         XCTAssertTrue(waitForLabel(of: element("exercises.count", in: app), toBe: "2 exercícios"), "Adutores count")
         XCTAssertTrue(adductors.isSelected, "Adutores is not selected")
         XCTAssertEqual(cards(in: app).count, 2)
@@ -277,7 +281,7 @@ final class ExerciseListUITests: IronFlowUITestCase {
         attachScreenshot(named: "73-exercises-mine", of: app)
 
         // With Halteres chosen in Dorsais, the exercise on a machine is not shown; with Máquina it is.
-        tapFilter(groupChip("back", in: app), changing: count(in: app))
+        chooseMuscle("back", prefix: "exercises", in: app)
         let backCount = count(in: app).label
         tapChip(equipmentChip("machine", in: app), in: app)
         XCTAssertNotEqual(count(in: app).label, backCount)
