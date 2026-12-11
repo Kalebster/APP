@@ -470,6 +470,53 @@ extension XCTestCase {
         return false
     }
 
+    /// Taps `element` and waits up to 10 s for what the tap does (`done`), as a person who taps again when
+    /// nothing happened. Each tap waits first until the element can be tapped and stays in place
+    /// (`waitUntilSettled`, up to 30 s, as long as a reading of the screen took on a simulator that had just
+    /// booted): a tap on a sheet or menu still moving in is the usual lost tap. Only when `done` does not
+    /// come and the screen did not react (the element still there, within reach) is it tapped again, up to
+    /// 3 taps, and each repeat is in the test log as "Toque repetido", so a tap the app needs twice shows in
+    /// every run. Seen in CI (main at 3b63b5e, run 48827084212, 375 pt): taps with no effect at all while
+    /// the app answered every reading of the screen in about 1 s.
+    @MainActor
+    @discardableResult
+    func tap(
+        _ element: XCUIElement,
+        until done: () -> Bool,
+        _ failure: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) -> Bool {
+        for attempt in 1...3 {
+            guard waitUntilSettled(element, timeout: 30) else {
+                // Gone or out of reach after a tap: what it does may have come meanwhile.
+                if attempt > 1, done() {
+                    return true
+                }
+                XCTFail("\(failure): \(element.description) not within reach and in place", file: file, line: line)
+                return false
+            }
+            if attempt == 1 {
+                element.tap()
+            } else {
+                XCTContext.runActivity(named: "Toque repetido (\(attempt)º): \(failure)") { _ in element.tap() }
+            }
+            let deadline = Date().addingTimeInterval(10)
+            repeat {
+                if done() {
+                    return true
+                }
+                RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            } while Date() < deadline
+            // The screen reacted (the element left or is covered) without what was expected: no new tap.
+            guard element.exists, element.isHittable else {
+                break
+            }
+        }
+        XCTFail(failure, file: file, line: line)
+        return false
+    }
+
     /// Goes back from a pushed screen with the swipe from the left edge, as a person does. `back` is the
     /// screen's own "‹" button, which moves in with the screen and leaves with it. The swipe starts only
     /// once the screen has finished coming in (`back` can be tapped and stays in place): a swipe right
@@ -659,8 +706,8 @@ extension XCTestCase {
     func startWorkout(named name: String, in app: XCUIApplication) {
         let start = app.buttons["Iniciar \(name)"]
         XCTAssertTrue(start.waitForExistence(timeout: 10), "No ▶ for '\(name)'")
-        start.tap()
-        XCTAssertTrue(element("session.name", in: app).waitForExistence(timeout: 10), "Session screen not shown")
+        let session = element("session.name", in: app)
+        tap(start, until: { session.exists }, "Session screen not shown")
     }
 
     /// In the session on screen: completes the first set and finishes it with "Concluir e salvar"; the
