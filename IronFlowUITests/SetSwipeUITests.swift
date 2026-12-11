@@ -33,10 +33,15 @@ final class SetSwipeUITests: IronFlowUITestCase {
         " de \(total) séries"
     }
 
-    /// Waits until the session has `total` sets in all.
+    /// Waits until the session has `total` sets in all, up to 20 s: on the CI's slow simulators one look at
+    /// the screen took 9 s, leaving no second look within 10 s.
     @MainActor
     private func waitForSets(_ total: Int, in app: XCUIApplication) -> Bool {
-        waitForLabel(of: element("session.progress", in: app), containing: setsText(total))
+        let expectation = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label CONTAINS %@", setsText(total)),
+            object: element("session.progress", in: app)
+        )
+        return XCTWaiter().wait(for: [expectation], timeout: 20) == .completed
     }
 
     /// Whether the session has `total` sets in all now.

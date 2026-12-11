@@ -16,6 +16,10 @@ final class EditorHoldUITests: IronFlowUITestCase {
         "Crucifixo (Polia)", "Crucifixo Inclinado (Halter)",
     ].joined(separator: "|")]
 
+    /// How long the screen may take to stop moving: each look at the editor (whether the card is there,
+    /// within reach, and where) took up to 25 s on the CI's slow simulators, and it takes three in a row.
+    private let settleTimeout: TimeInterval = 30
+
     @MainActor
     private func headers(in app: XCUIApplication) -> XCUIElementQuery {
         app.descendants(matching: .any).matching(identifier: "workout.exercise")
@@ -53,7 +57,7 @@ final class EditorHoldUITests: IronFlowUITestCase {
             app.swipeUp()
         }
         XCTAssertTrue(start.waitForExistence(timeout: 10), "No header for \(name)")
-        XCTAssertTrue(waitUntilSettled(start), "\(name) still moving")
+        XCTAssertTrue(waitUntilSettled(start, timeout: settleTimeout), "\(name) still moving")
         start.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).press(
             forDuration: 0.8,
             thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)),
@@ -73,7 +77,7 @@ final class EditorHoldUITests: IronFlowUITestCase {
         XCTAssertTrue(app.buttons["workout.menu"].waitForExistence(timeout: 10), "The cards did not come back")
         let moved = header("Supino Reto (Barra)", in: app)
         XCTAssertTrue(moved.waitForExistence(timeout: 10), "The exercise moved is not on the screen")
-        XCTAssertTrue(waitUntilSettled(moved), "Screen still moving")
+        XCTAssertTrue(waitUntilSettled(moved, timeout: settleTimeout), "Screen still moving")
         XCTAssertTrue(app.windows.firstMatch.frame.contains(moved.frame), "The exercise moved is out of view: \(moved.frame)")
         attachScreenshot(named: "175-editor-hold-dropped", of: app)
         XCTAssertEqual(order(in: app), ["Supino Inclinado (Halter)", "Desenvolvimento (Halter)", "Supino Reto (Barra)"])
@@ -96,7 +100,7 @@ final class EditorHoldUITests: IronFlowUITestCase {
         openWorkout(named: "Push", in: app)
         let first = header("Supino Reto (Barra)", in: app)
         XCTAssertTrue(first.waitForExistence(timeout: 10), "Exercises not shown")
-        XCTAssertTrue(waitUntilSettled(first), "Screen still moving")
+        XCTAssertTrue(waitUntilSettled(first, timeout: settleTimeout), "Screen still moving")
         let top = first.frame.minY
 
         // A drag at once, from the top of an exercise: the screen scrolls, nothing is lifted.
@@ -108,7 +112,7 @@ final class EditorHoldUITests: IronFlowUITestCase {
         )
         XCTAssertTrue(app.buttons["workout.menu"].waitForExistence(timeout: 10), "Reorder shown after a drag")
         XCTAssertFalse(app.buttons["workout.ordering.done"].exists, "Concluir shown after a drag")
-        XCTAssertTrue(waitUntilSettled(app.buttons["workout.back"]), "Screen still moving")
+        XCTAssertTrue(waitUntilSettled(app.buttons["workout.back"], timeout: settleTimeout), "Screen still moving")
         XCTAssertTrue(!first.exists || first.frame.minY < top - 20, "The screen did not scroll: \(top) → \(first.frame.minY)")
         XCTAssertEqual(order(in: app), ["Supino Reto (Barra)", "Supino Inclinado (Halter)", "Desenvolvimento (Halter)"])
 
@@ -117,7 +121,7 @@ final class EditorHoldUITests: IronFlowUITestCase {
         scrollToTop(in: app)
         let held = header("Supino Inclinado (Halter)", in: app)
         XCTAssertTrue(held.waitForExistence(timeout: 10), "No second exercise")
-        XCTAssertTrue(waitUntilSettled(held), "Screen still moving")
+        XCTAssertTrue(waitUntilSettled(held, timeout: settleTimeout), "Screen still moving")
         held.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).press(forDuration: 1.2)
         XCTAssertTrue(app.buttons["workout.menu"].waitForExistence(timeout: 10), "The cards did not come back")
         XCTAssertEqual(order(in: app), ["Supino Reto (Barra)", "Supino Inclinado (Halter)", "Desenvolvimento (Halter)"])
@@ -144,7 +148,7 @@ final class EditorHoldUITests: IronFlowUITestCase {
         XCTAssertTrue(app.buttons["workout.menu"].waitForExistence(timeout: 10), "The cards did not come back")
         let moved = header("Supino Reto (Barra)", in: app)
         XCTAssertTrue(moved.waitForExistence(timeout: 10), "The exercise moved is not on the screen")
-        XCTAssertTrue(waitUntilSettled(moved), "Screen still moving")
+        XCTAssertTrue(waitUntilSettled(moved, timeout: settleTimeout), "Screen still moving")
         attachScreenshot(named: "176-editor-hold-accessibility", of: app)
         // With the largest text the list of "Ordenar exercícios" may be taller than the screen: dropped at
         // its bottom, the list scrolls to its end and the exercise becomes the last, with none below it.
@@ -166,7 +170,7 @@ final class EditorHoldUITests: IronFlowUITestCase {
         XCTAssertTrue(app.buttons["workout.menu"].waitForExistence(timeout: 10), "The cards did not come back")
         let moved = header("Supino Reto (Barra)", in: app)
         XCTAssertTrue(moved.waitForExistence(timeout: 10), "The exercise moved is not on the screen")
-        XCTAssertTrue(waitUntilSettled(moved), "Screen still moving")
+        XCTAssertTrue(waitUntilSettled(moved, timeout: settleTimeout), "Screen still moving")
         let below = headers(in: app).allElementsBoundByIndex.filter { $0.frame.minY > moved.frame.minY }
         XCTAssertTrue(below.isEmpty, "Not the last: \(below.map(\.label))")
 
