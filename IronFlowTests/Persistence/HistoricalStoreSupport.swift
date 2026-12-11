@@ -119,14 +119,16 @@ enum FrozenSchemaFingerprints {
     /// keeps its version 7 fingerprint.
     static let v8: [String: String] = v7.merging(["Exercise": "Ufpr2vzbSPJlXeKwUyFMOieD5lO7p7Uuy8snx05FU8E="]) { _, new in new }
 
-    /// Version 9 adds the day, the time zone and the totals to `Session`, whether it was assisted and the
-    /// exercise of the plan it came from to `SessionExercise`, the goal of each week (`WeekGoal`) and the
-    /// swaps of the days of a week (`WeekPlanSwap`). The plan link and the swaps were added before version 9
-    /// was released, so its fingerprint was recorded again then. The indexes it adds are not part of the
-    /// hashes, so every other entity keeps its version 8 fingerprint.
+    /// Version 9 adds the day, the time zone and the totals to `Session`, whether it was assisted, the
+    /// exercise of the plan it came from and the exercise the plan had there at the start to
+    /// `SessionExercise`, the planned set it came from to `SetLog`, the goal of each week (`WeekGoal`) and
+    /// the swaps of the days of a week (`WeekPlanSwap`). The plan links and the swaps were added before
+    /// version 9 was released, so its fingerprint was recorded again then. The indexes it adds are not part
+    /// of the hashes, so every other entity keeps its version 8 fingerprint.
     static let v9: [String: String] = v8.merging([
         "Session": "4So/50o8HM6/FZZRSWI0EvFoDf16KJ8deqwKqrsuZiE=",
-        "SessionExercise": "1a3x9OD+/gS5+uGw2Je8DPM9DqgeVdT7/S4YKM8bEJ4=",
+        "SessionExercise": "QAWlI9vhdDc0BFycyp8U4rVzXLGh/y8wI/W6WzzR4xg=",
+        "SetLog": "7LwmF8gQU3mEVW1Xr2b/PnDwfBNWZ3YOg4zrbvzMoUQ=",
         "WeekGoal": "s5WityHhdGFKB3HaUBYoYXV/WrLqAO+BM5Wm6ZugWcg=",
         "WeekPlanSwap": "9uBhCtGXcFmtC+wUjmRcDnNLoXFCiq7rSOaiDBUN5cs=",
     ]) { _, new in new }
