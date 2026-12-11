@@ -248,7 +248,7 @@ Detalhes pequenos achados no caminho ficam aqui e não viram etapa sozinhos: cad
   - `HomeWeekUITests.testWorkoutFinishedInTheAppCountsAndTodayCannotBeMarked`: o toque em "Adicionar exercício", logo que a tela do treino livre apareceu, não abriu o seletor (run 48706414702); passou nos 2 runs seguintes.
 
   Todos parecem ser do simulador sob carga; se voltarem, investigar.
-- A medida "Rolagem do Início" do job "Desempenho com 3 anos" varia muito entre runs da mesma máquina: com 3 anos, de 0 a 66,2 ms atrasados por segundo; sem dados, de 0 a 144 ms/s. Na rodada 2 da parte 2 do "Ajustar o treino na hora", ela passou do limite (2× 5 ms/s) em 2 runs seguidos (+56,7 e +11,3 ms/s), sem mudança no Início entre eles e o run anterior (+6,8 com 3 anos, dentro do limite), e o job foi rodado de novo, sem mudança no código. Medir mais rolagens ou repetir a medida ficaria para uma etapa que mexa no CI, com a aprovação do dono.
+- A medida "Rolagem do Início" do job "Desempenho com 3 anos" varia muito entre runs da mesma máquina: com 3 anos, de 0 a 66,2 ms atrasados por segundo; sem dados, de 0 a 144 ms/s. Na rodada 2 da parte 2 do "Ajustar o treino na hora", ela passou do limite (2× 5 ms/s) em 2 runs seguidos (+56,7 e +11,3 ms/s), sem mudança no Início entre eles e o run anterior (+6,8 com 3 anos, dentro do limite), e passou ao rodar o job de novo, sem mudança no código (32,9 ms/s com 3 anos e 97,4 sem dados; run 48721591791). Medir mais rolagens ou repetir a medida ficaria para uma etapa que mexa no CI, com a aprovação do dono.
 - Aquecimento do simulador no CI: custa de 25 a 87 s por parte e não mostrou ganho claro em 2 runs. Comparar o tempo do primeiro teste de cada parte nos próximos runs e decidir na próxima etapa que mexer no CI.
 
 ## Decisões
