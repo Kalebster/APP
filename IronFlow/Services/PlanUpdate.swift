@@ -4,15 +4,21 @@ import Foundation
 /// change per row, for the plan to follow from now on. Pure logic: values in, changes out; the workout is
 /// changed only by `WorkoutService.applyPlanUpdate(_:to:)`, and the history never.
 ///
-/// Only the sets done count. For each exercise of the plan, in its order, the last exercise of the session
-/// that came from it (`SessionExercise.plannedExerciseID`) with a set done:
-/// - another exercise in its place ("Substituir exercício") is a swap, with the loads done;
-/// - otherwise each set done with another load than the planned set in its position is a new load, and the
-///   sets done past the planned ones are extra sets.
+/// Only the sets done count, each by the planned set it came from (`SetLog.plannedSetID`), and the session
+/// is compared with the plan as it was when it started, so what was changed in the plan meanwhile never comes
+/// back as a change. For each exercise of the plan, in its order, the last exercise of the session that came
+/// from it (`SessionExercise.plannedExerciseID`) with a set done, unless the plan has another exercise
+/// there now than when the session started (`startExerciseID`):
+/// - another exercise than that one is a swap ("Substituir exercício"): the planned sets done with it take
+///   the loads done;
+/// - otherwise each set done with another load than its planned set had at the start, and than it has now,
+///   is a new load, and the sets done that came from no planned set (copied, or added with "+ série") are
+///   extra sets.
 /// Then each exercise added during the session with a set done is a new exercise, with the sets done. Sets
-/// skipped or removed, and exercises taken out, never change the plan. A swap to an exercise the workout
-/// already has, or to an archived one, and a new exercise the workout already has or archived, are not
-/// offered: the workout holds an exercise at most once and never an archived one.
+/// skipped or removed, planned sets the plan no longer has and exercises taken out never change the plan. A
+/// swap to an exercise the workout already has, or to an archived one, and a new exercise the workout
+/// already has or archived, are not offered: the workout holds an exercise at most once and never an
+/// archived one.
 struct PlanUpdate: Identifiable, Equatable {
     /// A set done, as the plan takes it.
     struct DoneSet: Equatable, Sendable {
@@ -21,21 +27,30 @@ struct PlanUpdate: Identifiable, Equatable {
         let reps: Int
     }
 
-    /// A planned set's load and the one done in its position.
+    /// A planned set's load at the start and the one done for it.
     struct Load: Equatable, Sendable {
-        /// The position of the planned set, from 0.
+        /// The planned set (`PlannedSet.id`).
+        let plannedSetID: UUID
+        /// Its position in the plan, from 0: "Série 1".
         let index: Int
         let from: Double?
         let to: Double?
     }
 
+    /// The load done for a planned set, in a swap.
+    struct SetLoad: Equatable, Sendable {
+        /// The planned set (`PlannedSet.id`).
+        let plannedSetID: UUID
+        let weightKg: Double?
+    }
+
     enum Kind: Equatable, Sendable {
-        /// The planned sets at these positions take the loads done.
+        /// The planned sets take the loads done.
         case loads(itemID: UUID, loads: [Load])
         /// Sets at the end, with the type and load done and the repetitions of the last planned set.
         case extraSets(itemID: UUID, sets: [DoneSet])
-        /// The exercise takes the item's place, its planned sets the loads done, in order.
-        case swap(itemID: UUID, exerciseID: UUID, sets: [DoneSet])
+        /// The exercise takes the item's place, and the planned sets done with it the loads done.
+        case swap(itemID: UUID, exerciseID: UUID, loads: [SetLoad])
         /// The exercise at the end, with the rest it had and the sets done (the repetitions done as the
         /// planned range).
         case newExercise(exerciseID: UUID, restSeconds: Int, sets: [DoneSet])
@@ -51,10 +66,17 @@ struct PlanUpdate: Identifiable, Equatable {
 
     /// An exercise of the plan, as the comparison reads it.
     struct PlannedItem: Equatable, Sendable {
+        /// A planned set and its load now.
+        struct PlannedLoad: Equatable, Sendable {
+            let id: UUID
+            let weightKg: Double?
+        }
+
         let id: UUID
         let exerciseID: UUID?
         let name: String
-        let sets: [PlannedSetValues]
+        /// Its planned sets, in order.
+        let sets: [PlannedLoad]
     }
 
     /// An exercise of the session, as the comparison reads it.
@@ -64,9 +86,15 @@ struct PlanUpdate: Identifiable, Equatable {
             let setType: SetType
             let weightKg: Double?
             let reps: Int?
+            /// The planned set it came from; `nil` for a set more than the plan.
+            var plannedSetID: UUID?
+            /// The load its planned set had when the session started (the set's target).
+            var plannedWeightKg: Double?
         }
 
         let plannedItemID: UUID?
+        /// The library exercise the plan had in its place when the session started.
+        var startExerciseID: UUID?
         let exerciseID: UUID?
         let name: String
         /// Whether its library exercise is archived: it cannot enter the plan.
@@ -76,10 +104,17 @@ struct PlanUpdate: Identifiable, Equatable {
         var restSeconds: Int = RestDuration.defaultSeconds
 
         var doneSets: [DoneSet] {
-            sets.compactMap { set in
-                guard set.isCompleted, let reps = set.reps else { return nil }
-                return DoneSet(setType: set.setType, weightKg: set.weightKg, reps: reps)
-            }
+            sets.compactMap(Self.doneSet)
+        }
+
+        /// The sets done that came from no planned set.
+        var extraSets: [DoneSet] {
+            sets.filter { $0.plannedSetID == nil }.compactMap(Self.doneSet)
+        }
+
+        private static func doneSet(_ set: LoggedSet) -> DoneSet? {
+            guard set.isCompleted, let reps = set.reps else { return nil }
+            return DoneSet(setType: set.setType, weightKg: set.weightKg, reps: reps)
         }
     }
 
@@ -100,17 +135,25 @@ struct PlanUpdate: Identifiable, Equatable {
                 id: item.id,
                 exerciseID: item.exercise?.id,
                 name: item.exercise?.name ?? "",
-                sets: item.orderedPlannedSets.map(PlannedSetValues.init)
+                sets: item.orderedPlannedSets.map { PlannedItem.PlannedLoad(id: $0.id, weightKg: $0.weightKg) }
             )
         }
         let performed = session.orderedExercises.map { performed in
             PerformedItem(
                 plannedItemID: performed.plannedExerciseID,
+                startExerciseID: performed.startExerciseID,
                 exerciseID: performed.exercise?.id,
                 name: performed.exercise?.name ?? performed.exerciseNameSnapshot,
                 isArchived: performed.exercise?.isArchived ?? false,
                 sets: performed.orderedSetLogs.map { log in
-                    PerformedItem.LoggedSet(isCompleted: log.isCompleted, setType: log.setType, weightKg: log.weightKg, reps: log.reps)
+                    PerformedItem.LoggedSet(
+                        isCompleted: log.isCompleted,
+                        setType: log.setType,
+                        weightKg: log.weightKg,
+                        reps: log.reps,
+                        plannedSetID: log.plannedSetID,
+                        plannedWeightKg: log.targetWeightKg
+                    )
                 },
                 restSeconds: performed.restSeconds
             )
@@ -129,12 +172,26 @@ struct PlanUpdate: Identifiable, Equatable {
 
         for item in plan {
             guard let entry = performed.last(where: { $0.plannedItemID == item.id && !$0.doneSets.isEmpty }) else { continue }
-            if entry.exerciseID != item.exerciseID {
-                guard let exerciseID = entry.exerciseID, !entry.isArchived, !planExercises.contains(exerciseID),
-                      swappedIn.insert(exerciseID).inserted
+            // Where each planned set is now; a planned set the plan no longer has counts for nothing.
+            var positions: [UUID: Int] = [:]
+            for (index, plannedSet) in item.sets.enumerated() where positions[plannedSet.id] == nil {
+                positions[plannedSet.id] = index
+            }
+            let startExerciseID = entry.startExerciseID ?? item.exerciseID
+            // The plan has another exercise there since the session started: what was done was for another one.
+            guard item.exerciseID == startExerciseID else { continue }
+
+            if entry.exerciseID != startExerciseID {
+                // Swapped in the session, to an exercise the plan does not have already.
+                guard let exerciseID = entry.exerciseID, !entry.isArchived,
+                      !planExercises.contains(exerciseID), swappedIn.insert(exerciseID).inserted
                 else { continue }
+                let loads = entry.sets.compactMap { set -> SetLoad? in
+                    guard set.isCompleted, let id = set.plannedSetID, positions[id] != nil else { return nil }
+                    return SetLoad(plannedSetID: id, weightKg: set.weightKg)
+                }
                 kinds.append((
-                    .swap(itemID: item.id, exerciseID: exerciseID, sets: entry.doneSets),
+                    .swap(itemID: item.id, exerciseID: exerciseID, loads: loads),
                     String(localized: "Trocar \(item.name)"),
                     String(localized: "por \(entry.name), com as cargas de hoje")
                 ))
@@ -142,12 +199,14 @@ struct PlanUpdate: Identifiable, Equatable {
             }
 
             var loads: [Load] = []
-            for (index, set) in entry.sets.enumerated() where set.isCompleted && index < item.sets.count {
-                let planned = item.sets[index].weightKg
-                if !sameLoad(set.weightKg, planned) {
-                    loads.append(Load(index: index, from: planned, to: set.weightKg))
-                }
+            var seen = Set<UUID>()
+            for set in entry.sets where set.isCompleted {
+                guard let id = set.plannedSetID, let index = positions[id], seen.insert(id).inserted else { continue }
+                // Done as planned at the start, or as the plan has it now: nothing to change.
+                guard !sameLoad(set.weightKg, set.plannedWeightKg), !sameLoad(set.weightKg, item.sets[index].weightKg) else { continue }
+                loads.append(Load(plannedSetID: id, index: index, from: set.plannedWeightKg, to: set.weightKg))
             }
+            loads.sort { $0.index < $1.index }
             if !loads.isEmpty {
                 kinds.append((
                     .loads(itemID: item.id, loads: loads),
@@ -156,10 +215,7 @@ struct PlanUpdate: Identifiable, Equatable {
                 ))
             }
 
-            let extra = entry.sets.dropFirst(item.sets.count).compactMap { set -> DoneSet? in
-                guard set.isCompleted, let reps = set.reps else { return nil }
-                return DoneSet(setType: set.setType, weightKg: set.weightKg, reps: reps)
-            }
+            let extra = entry.extraSets
             if !extra.isEmpty {
                 kinds.append((
                     .extraSets(itemID: item.id, sets: extra),
@@ -207,7 +263,7 @@ struct PlanUpdate: Identifiable, Equatable {
     }
 
     /// "Série 1 · 40 → 42,5 kg"; "Séries 1, 2 e 3 · 40 → 42,5 kg" when they all go from and to the same
-    /// load; "Séries 1 e 2 · 42,5, 45 kg" otherwise.
+    /// load; "Séries 1 e 2 · 42,5, 45 kg" otherwise. No load is "—": "Série 2 · — → 20 kg".
     static func loadsDetail(_ loads: [Load]) -> String {
         let numbers = loads.map { "\($0.index + 1)" }
         let sets = numbers.count == 1
@@ -216,20 +272,21 @@ struct PlanUpdate: Identifiable, Equatable {
         let first = loads[0]
         let same = loads.allSatisfy { sameLoad($0.from, first.from) && sameLoad($0.to, first.to) }
         let values = same
-            ? "\(kgText(first.from)) → \(kgText(first.to)) kg"
-            : loads.map { kgText($0.to) }.joined(separator: ", ") + " kg"
+            ? "\(loadText(first.from)) → \(loadText(first.to)) kg"
+            : loads.map { loadText($0.to) }.joined(separator: ", ") + " kg"
         return "\(sets) · \(values)"
     }
 
     /// A set done: "45 kg × 6" (with `unit`) or "10 × 10"; without a load, "12 reps", as in the history.
     static func setText(_ set: DoneSet, unit: Bool) -> String {
         guard let weightKg = set.weightKg, !sameLoad(weightKg, 0) else { return String(localized: "\(set.reps) reps") }
-        return unit ? "\(kgText(weightKg)) kg × \(set.reps)" : "\(kgText(weightKg)) × \(set.reps)"
+        return unit ? "\(loadText(weightKg)) kg × \(set.reps)" : "\(loadText(weightKg)) × \(set.reps)"
     }
 
-    /// "42,5"; no load is 0, as the prototype reads an empty field.
-    static func kgText(_ weightKg: Double?) -> String {
-        PlannedSetFormatting.weightFieldText(weightKg ?? 0)
+    /// "42,5"; no load (empty or 0) is "—", as in the "ÚLTIMA" column.
+    static func loadText(_ weightKg: Double?) -> String {
+        guard let weightKg, !sameLoad(weightKg, 0) else { return "—" }
+        return PlannedSetFormatting.weightFieldText(weightKg)
     }
 
     /// The same load to the hundredth of a kilogram, the precision of the fields; no load is 0.

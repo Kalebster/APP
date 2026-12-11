@@ -305,10 +305,7 @@ struct WorkoutService {
         switch kind {
         case .loads(let itemID, let loads):
             guard let item = findItem(itemID) else { return nil }
-            let sets = item.orderedPlannedSets
-            let changed = try loads.filter { $0.index < sets.count }.map { load in
-                try Self.checked(sets[load.index], weightKg: load.to)
-            }
+            let changed = try Self.planned(loads.map { (plannedSetID: $0.plannedSetID, weightKg: $0.to) }, in: item)
             return changed.isEmpty ? nil : .loads(changed)
 
         case .extraSets(let itemID, let doneSets):
@@ -320,13 +317,11 @@ struct WorkoutService {
             }
             return .extraSets(item, sets)
 
-        case .swap(let itemID, let exerciseID, let doneSets):
+        case .swap(let itemID, let exerciseID, let setLoads):
             guard let item = findItem(itemID), let exercise = try libraryExercise(exerciseID),
                   !exercise.isArchived, !usedIDs.contains(exercise.id)
             else { return nil }
-            let loads = try zip(item.orderedPlannedSets, doneSets).map { plannedSet, done in
-                try Self.checked(plannedSet, weightKg: done.weightKg)
-            }
+            let loads = try Self.planned(setLoads.map { (plannedSetID: $0.plannedSetID, weightKg: $0.weightKg) }, in: item)
             if let old = item.exercise?.id {
                 usedIDs.remove(old)
             }
@@ -345,6 +340,17 @@ struct WorkoutService {
             }
             usedIDs.insert(exercise.id)
             return .newExercise(exercise, restSeconds: restSeconds, sets)
+        }
+    }
+
+    /// The planned sets of `item` the loads name, each with its new load once valid. A set the item no
+    /// longer has is left out.
+    private static func planned(_ loads: [(plannedSetID: UUID, weightKg: Double?)], in item: WorkoutExercise) throws
+        -> [(PlannedSet, Double?)] {
+        let sets = Dictionary(item.plannedSets.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return try loads.compactMap { load in
+            guard let plannedSet = sets[load.plannedSetID] else { return nil }
+            return try checked(plannedSet, weightKg: load.weightKg)
         }
     }
 

@@ -38,7 +38,7 @@ final class PlanUpdateUITests: IronFlowUITestCase {
         XCTAssertTrue(app.staticTexts["Atualizar o treino Push?"].exists, "Sheet title")
         let row = app.buttons["planUpdate.change.0"]
         XCTAssertTrue(row.exists, "No change row")
-        XCTAssertEqual(row.label, "Supino Reto (Barra): carga nova, Série 1 · 0 → 20 kg")
+        XCTAssertEqual(row.label, "Supino Reto (Barra): carga nova, Série 1 · — → 20 kg")
         XCTAssertTrue(row.isSelected, "The change should start checked")
         XCTAssertFalse(app.buttons["planUpdate.change.1"].exists, "Only the load was different")
         XCTAssertEqual(apply.label, "Atualizar o treino")
