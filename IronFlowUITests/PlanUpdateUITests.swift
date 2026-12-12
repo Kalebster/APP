@@ -82,8 +82,7 @@ final class PlanUpdateUITests: IronFlowUITestCase {
 
         let skip = app.buttons["planUpdate.skip"]
         XCTAssertTrue(skip.waitForExistence(timeout: 10), "Atualizar o treino Push? not shown")
-        skip.tap()
-        XCTAssertTrue(skip.waitForNonExistence(timeout: 10), "Sheet not closed")
+        tap(skip, in: app, until: { !skip.exists }, "Sheet not closed")
         XCTAssertFalse(app.staticTexts["Push atualizado · 1 mudança"].exists, "Updated with Só desta vez")
 
         openTab("Treinos", in: app)
@@ -113,8 +112,7 @@ final class PlanUpdateUITests: IronFlowUITestCase {
         XCTAssertTrue(app.frame.contains(app.buttons["planUpdate.skip"].frame), "Só desta vez cut")
         attachScreenshot(named: "174-plan-update-accessibility", of: app)
 
-        apply.tap()
-        XCTAssertTrue(apply.waitForNonExistence(timeout: 10), "Sheet not closed")
+        tap(apply, in: app, until: { !apply.exists }, "Sheet not closed")
         openTab("Treinos", in: app)
         openWorkout(named: "Push", in: app)
         XCTAssertTrue(
