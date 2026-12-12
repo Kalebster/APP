@@ -433,6 +433,16 @@ jobs:
       - name: Select and verify pinned Xcode
         run: ci/select-xcode.sh
 
+      # As in the other jobs, the simulators are listed before the build. Without it, attempts 2 and 3 of
+      # run 48905401239 built at once and xcodebuild found no simulator at all ("Unable to find a device").
+      - name: Show environment
+        run: |
+          set -euo pipefail
+          sw_vers
+          xcodebuild -showsdks
+          xcrun simctl list runtimes
+          xcrun simctl list devices available
+
       # The code optimized as in the Release build (-O, whole module), with the Debug test hooks the test
       # needs (-ui-perf, the seeds): the numbers are those of the code a person runs, not of the Debug
       # build without optimization.
