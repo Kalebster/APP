@@ -344,6 +344,9 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             > build/ui-warmup.log 2>&1 || status=$?
           grep -E "Aquecimento|Test Case '" build/ui-warmup.log || true
+          # A failure before any test (375 pt in run 48896209273, exit 65 after 5 minutes) is explained only at
+          # the end of the log.
+          if [ "$status" -ne 0 ]; then tail -n 30 build/ui-warmup.log; fi
           exit "$status"
 
       - name: Run UI tests
