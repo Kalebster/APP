@@ -63,7 +63,8 @@ private struct HistoryScreen: View {
     @State private var openMonths: Set<String>
     @State private var isCustomizing = false
     @State private var isShowingCalendar = false
-    @State private var isFiltering = false
+    /// "Filtrar treinos", open with its names.
+    @State private var filterChoice: HistoryFilterChoice?
     /// "Desde o começo"; `nil` without any finished session.
     @State private var allTime: HistoryAllTime?
     /// What a day tapped in the calendar opens, once the calendar has closed.
@@ -169,8 +170,8 @@ private struct HistoryScreen: View {
         .sheet(isPresented: $isCustomizing) {
             HistoryCustomizeSheet(storedMetrics: $storedMetrics)
         }
-        .sheet(isPresented: $isFiltering) {
-            HistoryFilterSheet(chosen: filter) { names in
+        .sheet(item: $filterChoice) { choice in
+            HistoryFilterSheet(chosen: filter, choice: choice) { names in
                 guard names != filter else { return }
                 PerformanceTrace.begin(.historyFilter)
                 filter = names
@@ -231,7 +232,9 @@ private struct HistoryScreen: View {
             // 27 between the two icons: each answers 44 points to the touch.
             HStack(spacing: 0) {
                 HistoryFilterButton(isOn: !filter.isEmpty) {
-                    isFiltering = true
+                    // One sheet, even with a double tap.
+                    guard filterChoice == nil else { return }
+                    filterChoice = .read(in: context)
                 }
                 HistoryCalendarButton {
                     isShowingCalendar = true

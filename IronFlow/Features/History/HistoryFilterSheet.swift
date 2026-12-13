@@ -1,29 +1,52 @@
 import SwiftData
 import SwiftUI
 
+/// The names of the filter and their counts, read once, when "Filtrar treinos" is tapped: the sheet opens
+/// with them, at its height, instead of growing once they arrive.
+struct HistoryFilterChoice: Identifiable {
+    let id = UUID()
+    let options: [HistoryFilter.Option]
+    /// Why the names could not be read, shown in the sheet.
+    let errorMessage: String?
+
+    /// Reads the recorded names of the finished sessions, the most recent first; only their recorded names.
+    @MainActor
+    static func read(in context: ModelContext) -> HistoryFilterChoice {
+        var descriptor = FetchDescriptor<Session>(
+            predicate: #Predicate { $0.endedAt != nil },
+            sortBy: [SortDescriptor(\Session.startedAt, order: .reverse), SortDescriptor(\Session.createdAt, order: .reverse)]
+        )
+        descriptor.propertiesToFetch = [\.workoutNameSnapshot]
+        do {
+            let snapshots = try context.fetch(descriptor).map(\.workoutNameSnapshot)
+            return HistoryFilterChoice(options: HistoryFilter.options(snapshots: snapshots), errorMessage: nil)
+        } catch {
+            return HistoryFilterChoice(options: [], errorMessage: UserFacingError.message(for: error))
+        }
+    }
+}
+
 /// "Filtrar treinos": each name the list shows the finished sessions with (`HistoryFilter`), in the order of
 /// its most recent session, with how many there are and a round mark, blue when chosen. "Mostrar 25
 /// treinos" (or "Mostrar todos" with none chosen) applies the choice; "Cancelar" leaves the filter as it was,
-/// and with a filter on it is "Tirar o filtro". The names and their counts are read when the sheet opens,
-/// only their recorded names.
+/// and with a filter on it is "Tirar o filtro". The names and their counts come read (`HistoryFilterChoice`).
 struct HistoryFilterSheet: View {
     /// The names of the filter when the sheet opened.
     let chosen: [String]
+    let choice: HistoryFilterChoice
     /// Called with the names chosen, once the sheet starts closing; empty takes the filter off.
     let onApply: @MainActor ([String]) -> Void
 
-    @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
-    @State private var options: [HistoryFilter.Option] = []
     @State private var draft: [String]
     @State private var hasActed = false
-    @State private var errorMessage: String?
 
     @ScaledMetric(relativeTo: .subheadline) private var checkSide: CGFloat = 22
     @ScaledMetric(relativeTo: .subheadline) private var rowHeight: CGFloat = 56
 
-    init(chosen: [String], onApply: @escaping @MainActor ([String]) -> Void) {
+    init(chosen: [String], choice: HistoryFilterChoice, onApply: @escaping @MainActor ([String]) -> Void) {
         self.chosen = chosen
+        self.choice = choice
         self.onApply = onApply
         _draft = State(initialValue: chosen)
     }
@@ -38,7 +61,7 @@ struct HistoryFilterSheet: View {
                 if !options.isEmpty {
                     rows
                 }
-                if let errorMessage {
+                if let errorMessage = choice.errorMessage {
                     Text(verbatim: errorMessage)
                         .scaledFont(13)
                         .foregroundStyle(Theme.Colors.failureSet)
@@ -66,9 +89,10 @@ struct HistoryFilterSheet: View {
             }
             .sheetButtonBar()
         }
-        .task {
-            load()
-        }
+    }
+
+    private var options: [HistoryFilter.Option] {
+        choice.options
     }
 
     /// The names in one block, a line between them.
@@ -140,19 +164,5 @@ struct HistoryFilterSheet: View {
         hasActed = true
         dismiss()
         onApply(names)
-    }
-
-    /// Reads the recorded names of the finished sessions, the most recent first.
-    private func load() {
-        var descriptor = FetchDescriptor<Session>(
-            predicate: #Predicate { $0.endedAt != nil },
-            sortBy: [SortDescriptor(\Session.startedAt, order: .reverse), SortDescriptor(\Session.createdAt, order: .reverse)]
-        )
-        descriptor.propertiesToFetch = [\.workoutNameSnapshot]
-        do {
-            options = HistoryFilter.options(snapshots: try context.fetch(descriptor).map(\.workoutNameSnapshot))
-        } catch {
-            errorMessage = UserFacingError.message(for: error)
-        }
     }
 }
