@@ -61,8 +61,8 @@ struct HistorySessionScreen: View {
 
     @ViewBuilder
     private var content: some View {
-        if let correction = Binding($correction), let detail {
-            SessionCorrectionForm(correction: correction, name: detail.name, calendar: detail.calendar)
+        if let current = correction, let detail {
+            SessionCorrectionForm(correction: correctionBinding(current), name: detail.name, calendar: detail.calendar)
         } else if let detail {
             HistorySessionDetailView(detail: detail)
         } else {
@@ -116,6 +116,19 @@ struct HistorySessionScreen: View {
                 .accessibilityIdentifier("history.detail.menu")
             }
         }
+    }
+
+    /// The correction in progress, for the form. As the form goes away ("Cancelar", "Salvar"), a view of it
+    /// (the date picker, a field) may still read or write it once: it reads the last value and writes
+    /// nothing, where `Binding($correction)` would stop the app on a correction no longer there.
+    private func correctionBinding(_ current: SessionCorrection) -> Binding<SessionCorrection> {
+        Binding(
+            get: { correction ?? current },
+            set: { value in
+                guard correction != nil else { return }
+                correction = value
+            }
+        )
     }
 
     // MARK: - Actions
