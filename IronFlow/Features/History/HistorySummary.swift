@@ -368,6 +368,20 @@ enum HistorySummary {
         return months.sorted(by: >).prefix(listedMonthCount).last
     }
 
+    /// The finished sessions that "Mostrar meses anteriores" looks for, of the names chosen in the filter
+    /// (`snapshots`; `nil` for every session): those older than the listed days (`listedKeys`).
+    static func olderSessionsPredicate(listedKeys: [String], snapshots: [String]?) -> Predicate<Session> {
+        if let snapshots {
+            return #Predicate<Session> { session in
+                session.endedAt != nil && session.dayKey != "" && !listedKeys.contains(session.dayKey)
+                    && snapshots.contains(session.workoutNameSnapshot)
+            }
+        }
+        return #Predicate<Session> { session in
+            session.endedAt != nil && session.dayKey != "" && !listedKeys.contains(session.dayKey)
+        }
+    }
+
     /// The key of the month of a day ("2026-10" of "2026-10-15").
     static func monthKey(ofDay dayKey: String) -> String {
         String(dayKey.prefix(7))

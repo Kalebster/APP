@@ -263,6 +263,41 @@ struct HistorySummaryTests {
         #expect(more.map(\.title) == ["Outubro", "Março"])
     }
 
+    @Test("\"Mostrar meses anteriores\" in the store: the sessions before the first day listed, of the filter; never one of a later day")
+    func olderSessionsInTheStore() throws {
+        let harness = try ServiceTestHarness()
+        let bench = try harness.insertSystemExercise(name: "Supino Reto (Barra)", muscleGroup: .chest, libraryKey: "bench-press")
+        let push = try harness.makeWorkout(name: "Push", items: [(bench, [.reps(8, 10, kg: 100)])])
+        let pull = try harness.makeWorkout(name: "Pull", items: [(bench, [.reps(8, 10, kg: 100)])])
+        func finished(_ workout: Workout, on dayKey: String) throws {
+            harness.clock.advance(by: 86_400)
+            let session = try harness.sessions.startSession(from: workout)
+            try harness.sessions.completeSet(session.orderedExercises[0].orderedSetLogs[0], weightKg: 100, reps: 8)
+            harness.clock.advance(by: 45 * 60)
+            try harness.sessions.finishSession(session)
+            // The day it counts for, as if it had been done then.
+            session.dayKey = dayKey
+            try harness.context.save()
+        }
+        try finished(push, on: "2026-06-30")
+        try finished(pull, on: "2026-05-04")
+        try finished(push, on: "2026-10-15")
+        // Done in a time zone ahead of the phone's: its day comes after those listed, not before them.
+        try finished(push, on: "2026-11-01")
+
+        let listed = HistorySummary.listedKeys(today: today, calendar: calendar)
+        #expect(listed.first == "2026-07-01")
+        func older(_ snapshots: [String]?) throws -> [String] {
+            try harness.context.fetch(FetchDescriptor(
+                predicate: HistorySummary.olderSessionsPredicate(listedKeys: listed, snapshots: snapshots),
+                sortBy: [SortDescriptor(\Session.dayKey, order: .reverse)]
+            )).map(\.dayKey)
+        }
+        #expect(try older(nil) == ["2026-06-30", "2026-05-04"])
+        #expect(try older(["Push"]) == ["2026-06-30"])
+        #expect(try older(["Pull"]) == ["2026-05-04"])
+    }
+
     // MARK: - Rows
 
     @Test("A row: the day as \"qui, 15\", read in full, and \"55 min · 8,1 t\"")

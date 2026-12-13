@@ -391,6 +391,26 @@ final class HistoryUITests: IronFlowUITestCase, CountsByPeriod {
         XCTAssertTrue(detail.waitForExistence(timeout: 10), "Session detail not opened again")
     }
 
+    /// A phone set to another calendar (the Buddhist one, a year 543 ahead) still shows the app's dates:
+    /// a session of another year, in "Treinos recentes" and in the detail it opens, is of 2026.
+    @MainActor
+    func testDatesKeepTheAppCalendarOnAPhoneWithAnother() throws {
+        continueAfterFailure = false
+        let app = launchOnTab(
+            "Treinos",
+            seed: prototypeSeed,
+            extraArguments: ["-ui-now", "2027-01-08T12:00", "-AppleLocale", "pt_BR@calendar=buddhist"]
+        )
+        let recent = app.buttons["workouts.recent"].firstMatch
+        XCTAssertTrue(recent.waitForExistence(timeout: 10), "No recent session")
+        XCTAssertTrue(recent.label.hasPrefix("Pernas, 15 de outubro de 2026, "), "Recent session: \(recent.label)")
+        scrollToBottom(in: app)
+        recent.tap()
+        let date = element("history.detail.date", in: app)
+        XCTAssertTrue(date.waitForExistence(timeout: 10), "Session detail not opened")
+        XCTAssertTrue(date.label.hasPrefix("15 de outubro de 2026, "), "Detail: \(date.label)")
+    }
+
     // MARK: - Largest text
 
     @MainActor

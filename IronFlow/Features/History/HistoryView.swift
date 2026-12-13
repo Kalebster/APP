@@ -93,7 +93,6 @@ private struct HistoryScreen: View {
         _filter = filter
         _oldestMonth = oldestMonth
         let sort = [SortDescriptor(\Session.startedAt, order: .reverse), SortDescriptor(\Session.createdAt, order: .reverse)]
-        var olderDescriptor: FetchDescriptor<Session>
         if let snapshots {
             _sessions = Query(
                 filter: #Predicate<Session> { session in
@@ -101,10 +100,6 @@ private struct HistoryScreen: View {
                 },
                 sort: sort
             )
-            olderDescriptor = FetchDescriptor(predicate: #Predicate<Session> { session in
-                session.endedAt != nil && session.dayKey != "" && !listedKeys.contains(session.dayKey)
-                    && snapshots.contains(session.workoutNameSnapshot)
-            })
         } else {
             _sessions = Query(
                 filter: #Predicate<Session> { session in
@@ -112,10 +107,10 @@ private struct HistoryScreen: View {
                 },
                 sort: sort
             )
-            olderDescriptor = FetchDescriptor(predicate: #Predicate<Session> { session in
-                session.endedAt != nil && session.dayKey != "" && !listedKeys.contains(session.dayKey)
-            })
         }
+        var olderDescriptor = FetchDescriptor(
+            predicate: HistorySummary.olderSessionsPredicate(listedKeys: listedKeys, snapshots: snapshots)
+        )
         olderDescriptor.fetchLimit = 1
         olderDescriptor.propertiesToFetch = [\.dayKey]
         _older = Query(olderDescriptor)
@@ -400,18 +395,9 @@ private struct HistoryScreen: View {
     /// The next 4 months with a session (of the filter) before those listed, the empty ones skipped.
     private func showOlderMonths() {
         guard let firstKey = listedKeys.first else { return }
-        let keys = listedKeys
-        var descriptor: FetchDescriptor<Session>
-        if let snapshots {
-            descriptor = FetchDescriptor(predicate: #Predicate<Session> { session in
-                session.endedAt != nil && session.dayKey != "" && !keys.contains(session.dayKey)
-                    && snapshots.contains(session.workoutNameSnapshot)
-            })
-        } else {
-            descriptor = FetchDescriptor(predicate: #Predicate<Session> { session in
-                session.endedAt != nil && session.dayKey != "" && !keys.contains(session.dayKey)
-            })
-        }
+        var descriptor = FetchDescriptor(
+            predicate: HistorySummary.olderSessionsPredicate(listedKeys: listedKeys, snapshots: snapshots)
+        )
         descriptor.propertiesToFetch = [\.dayKey]
         do {
             let dayKeys = try context.fetch(descriptor).map(\.dayKey)

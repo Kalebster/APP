@@ -53,9 +53,9 @@
       "MoveWorkoutUITests/testTheWorkoutOfTheOtherDayComesToTodayAndThePlanShowsTheSwap": 70.0,
       "PlanUpdateUITests/testTheLoadOfTodayUpdatesTheWorkoutOnce": 80.0,
       "EditorHoldUITests/testMovingBeforeHalfASecondScrollsAndAHoldInPlaceChangesNothing": 60.0,
-      "HistoryEditUITests/testCorrectChangesTheSetsAndTheTotals": 60.0,
-      "HistoryEditUITests/testFilterByWorkout": 60.0,
-      "HistoryEditUITests/testCalendarYearAndTheDaysTrained": 45.0
+      "HistoryEditUITests/testOlderMonthsAndSinceTheStart": 53.2,
+      "HistoryEditUITests/testCalendarYearAndTheDaysTrained": 39.1,
+      "HistoryUITests/testDatesKeepTheAppCalendarOnAPhoneWithAnother": 25.0
     },
     "2": {
       "BMRCalculatorUITests/testChoicesUpToUsingTheGoal": 53.5,
@@ -108,8 +108,9 @@
       "EditorHoldUITests/testHoldAndDragAnExerciseToTheEndAndToTheTop": 70.0,
       "HomeScreenUITests/testPlanWeekLinkKeepsItsTouchAreaWithTheSmallestText": 12.0,
       "EditorHoldUITests/testTheListScrollsByItselfNearTheEdgesOfALongWorkout": 70.0,
-      "HistoryEditUITests/testLargestTextKeepsTheNewScreensReadable": 60.0,
-      "HistoryEditUITests/testTwoSessionsOnADayOpenAChoice": 40.0
+      "HistoryEditUITests/testCorrectChangesTheSetsAndTheTotals": 66.5,
+      "HistoryEditUITests/testDeleteTakesTheSessionOutOfTheHistory": 49.6,
+      "ExerciseDetailUITests/testDeleteASessionOpenedHere": 35.0
     },
     "3": {
       "BMRCalculatorUITests/testCalculatorWithSavedChoices": 29.6,
@@ -157,9 +158,10 @@
       "MoveWorkoutUITests/testMoveWithTheLargestText": 45.0,
       "PlanUpdateUITests/testPlanUpdateWithTheLargestText": 45.0,
       "EditorHoldUITests/testHoldWithTheLargestText": 45.0,
-      "HistoryEditUITests/testInvalidFieldsTurnRedAndCancelAsksToDiscard": 70.0,
-      "HistoryEditUITests/testOlderMonthsAndSinceTheStart": 50.0,
-      "HistoryEditUITests/testDeleteTakesTheSessionOutOfTheHistory": 45.0
+      "HistoryEditUITests/testInvalidFieldsTurnRedAndCancelAsksToDiscard": 70.1,
+      "HistoryEditUITests/testLargestTextKeepsTheNewScreensReadable": 62.1,
+      "HistoryEditUITests/testFilterByWorkout": 46.1,
+      "HistoryEditUITests/testTwoSessionsOnADayOpenAChoice": 30.0
     }
   },
   "separate": {
