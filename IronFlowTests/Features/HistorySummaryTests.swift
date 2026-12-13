@@ -231,6 +231,38 @@ struct HistorySummaryTests {
         #expect(months.map(\.title) == ["Janeiro", "Dezembro 2026", "Outubro 2026"])
     }
 
+    @Test("\"Mostrar meses anteriores\": the next 4 months with a session before those listed, the empty ones skipped")
+    func olderMonths() {
+        let older = ["2026-05-02", "2026-03-10", "2026-03-01", "2025-12-25", "2025-11-01", "2025-09-09", "2025-06-01", ""]
+        #expect(HistorySummary.oldestMonth(adding: older, before: "2026-07-01") == "2025-11")
+        // The next time, from the oldest listed.
+        #expect(HistorySummary.oldestMonth(adding: older, before: "2025-11-01") == "2025-06")
+        // Fewer than 4 left: the oldest of them.
+        #expect(HistorySummary.oldestMonth(adding: ["2026-06-30", "2026-04-01"], before: "2026-07-01") == "2026-04")
+        // Days of the listed months are not older.
+        #expect(HistorySummary.oldestMonth(adding: ["2026-07-03", "2026-10-15", ""], before: "2026-07-01") == nil)
+        #expect(HistorySummary.oldestMonth(adding: [], before: "2026-07-01") == nil)
+
+        let keys = HistorySummary.listedKeys(today: today, oldestMonth: "2025-11", calendar: calendar)
+        #expect(keys.first == "2025-11-01")
+        #expect(keys.last == "2026-10-31")
+        // November and December 2025, and January to October 2026.
+        #expect(keys.count == 30 + 31 + 304)
+        // A month newer than those of the list changes nothing; a key that is not a month neither.
+        #expect(HistorySummary.listedKeys(today: today, oldestMonth: "2026-09", calendar: calendar).first == "2026-07-01")
+        #expect(HistorySummary.listedKeys(today: today, oldestMonth: "x", calendar: calendar).first == "2026-07-01")
+        #expect(HistorySummary.monthStart("2026-03", calendar: calendar) == date(2026, 3, 1))
+
+        let records = october + [
+            record("Push", "2026-03-10", minutes: 60, kg: 3_000),
+            record("Pull", "2026-02-02", minutes: 45, kg: 4_250),
+        ]
+        #expect(HistorySummary.months(records: records, today: today, calendar: calendar).map(\.id) == ["2026-10"])
+        let more = HistorySummary.months(records: records, today: today, oldestMonth: "2026-03", calendar: calendar)
+        #expect(more.map(\.id) == ["2026-10", "2026-03"])
+        #expect(more.map(\.title) == ["Outubro", "Março"])
+    }
+
     // MARK: - Rows
 
     @Test("A row: the day as \"qui, 15\", read in full, and \"55 min · 8,1 t\"")

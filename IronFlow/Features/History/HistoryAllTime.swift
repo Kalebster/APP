@@ -30,7 +30,8 @@ struct HistoryAllTime: Equatable, Sendable {
     /// The large number: "427 t", or "1,2 mil t" from 1.000 t.
     var volumeText: String {
         let tonnes = volumeKg / 1_000
-        if tonnes >= 1_000 {
+        // From what reads as 1.000 t: 999,6 t is "1 mil t", never "1.000 t".
+        if tonnes.rounded() >= 1_000 {
             return String(localized: "\(HistorySummary.decimalText(tonnes / 1_000)) mil t")
         }
         let whole = Int(tonnes.rounded()).formatted(.number.grouping(.automatic).locale(HistorySummary.locale))

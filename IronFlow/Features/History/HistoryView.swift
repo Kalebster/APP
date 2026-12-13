@@ -151,6 +151,7 @@ private struct HistoryScreen: View {
                     .padding(.top, -10)
                 if !filter.isEmpty {
                     HistoryFilterStrip(names: filter) {
+                        PerformanceTrace.begin(.historyFilter)
                         filter = []
                     }
                     // 10 below the periods, as in the prototype.

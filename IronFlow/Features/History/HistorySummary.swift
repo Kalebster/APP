@@ -337,7 +337,7 @@ enum HistorySummary {
     // MARK: - Months
 
     /// The months of the list: the current one and the 3 before it, the most recent first. "Mostrar meses
-    /// anteriores" adds the next 4 with a session each time (`oldestMonth(adding:after:)`).
+    /// anteriores" adds the next 4 with a session each time (`oldestMonth(adding:before:)`).
     static let listedMonthCount = 4
 
     /// The keys of every day of the listed months, from the first day of the oldest to the last day of the

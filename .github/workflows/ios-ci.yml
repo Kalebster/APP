@@ -235,8 +235,9 @@ jobs:
   # The screens that depend most on the width, on the narrowest and the widest screens of the app, each on
   # its own machine: the iPhone 13 mini (375 points) and the iPhone 16 Plus (430). They are the muscles in
   # view (MusclesUITests), the swipe of a set (SetSwipeUITests), moving the workout of the day
-  # (MoveWorkoutUITests), "Atualizar o treino" (PlanUpdateUITests) and ordering by holding in the editor
-  # (EditorHoldUITests). Those tests also run on the iPhone 17 in their part of ui-tests; here their
+  # (MoveWorkoutUITests), "Atualizar o treino" (PlanUpdateUITests), ordering by holding in the editor
+  # (EditorHoldUITests) and the Histórico's Corrigir, filter and year (HistoryEditUITests). Those tests
+  # also run on the iPhone 17 in their part of ui-tests; here their
   # screenshots carry the width in the name ("143-exercises-muscles-375"), and they go to ci-screenshots
   # with the others. The machine may not have these simulators: the one of the job is then created, on the
   # same iOS as the other jobs. Its tests are not counted by ui-tests-complete, which checks the parts.
@@ -247,7 +248,7 @@ jobs:
     needs: unit-and-release
     if: ${{ !cancelled() && !inputs.testes }}
     runs-on: macos-26
-    # Build, simulator, 3 to 10 minutes of warm-up and about 16 minutes of tests: some 40 minutes; 75
+    # Build, simulator, 3 to 10 minutes of warm-up and about 24 minutes of tests: some 50 minutes; 75
     # leave room for a slow machine.
     timeout-minutes: 75
     strategy:
@@ -365,6 +366,7 @@ jobs:
             -only-testing:IronFlowUITests/MoveWorkoutUITests \
             -only-testing:IronFlowUITests/PlanUpdateUITests \
             -only-testing:IronFlowUITests/EditorHoldUITests \
+            -only-testing:IronFlowUITests/HistoryEditUITests \
             CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee build/ui-test.log
 

@@ -39,17 +39,11 @@ Uma linha por etapa (nome e PR); o detalhe de cada uma está em `ROTEIRO-conclui
 - Ajustar o treino na hora, parte 1 — Substituir exercício e músculos à mostra (PR #43).
 - S5 — Histórico completo, parte 1 (PR #44).
 - Ajustar o treino na hora — parte 2: mover o treino de hoje para outro dia, atualizar o treino planejado ao concluir, deslizar a série, ordenar segurando, regiões dos músculos e "+N" dos grupos (PR #45).
+- S5 — Histórico completo, parte 2: corrigir e apagar um treino concluído, filtro por treino, calendário com Mês e Ano, dia com treino que abre o treino, meses anteriores e "Desde o começo" (PR #47).
 
 ## Próximas etapas
 
 Ordem aprovada pelo dono até o lançamento, nesta sequência. Cada etapa tem protótipo aprovado antes de qualquer tela nova e começa com /clear na mesma conversa do Code. Sem recursos sociais.
-
-### S5 — Histórico completo, parte 2
-- Protótipo aprovado antes.
-- Filtros.
-- Apagar ou corrigir um treino concluído.
-- Mapa do ano com os dias treinados.
-- O total de kg levantados desde o começo.
 
 ### Notas e esforço
 - M3 — Nota fixa por exercício.
@@ -170,7 +164,6 @@ Ideia 3 do dono; desenho no protótipo, aba Treinos › Cardio.
 - Conferir no iPhone de verdade a seleção de texto com toque duplo e a lupa nos campos de série do editor (o CI não testa).
 - Ícone do app.
 - Mensagem amigável na tela de erro ao abrir os dados.
-- Datas do Histórico e dos treinos recentes com o calendário do app (`TrainingDay.calendar`) em vez do calendário do aparelho: hoje o `SessionFormatting` usa o do aparelho por padrão, e num calendário budista ou japonês o ano sai errado.
 - A biblioteca de 1.525 exercícios é lida e conferida a cada abertura, antes da primeira tela; guardar a versão aplicada e pular quando for a mesma, gravando a versão só quando a correção dos nomes terminar sem nenhum nome mantido (`keptNameKeys` vazio).
 - Revisar, com o dono, quais equipamentos são comuns e quais ficam em cinza em cada exercício da lista base: alguns estão trocados (ex.: máquina em cinza onde é comum). O funcionamento fica como está (dono, 26/11).
 - Segurança (plano de 27/11):

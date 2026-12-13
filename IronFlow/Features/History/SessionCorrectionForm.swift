@@ -293,7 +293,7 @@ private struct CorrectionTimingCard: View {
             focus.wrappedValue = .duration
         }
         .accessibilityLabel(Text("Duração em minutos"))
-        .accessibilityValue(Text(verbatim: correction.durationText))
+        .accessibilityValue(Text(verbatim: isValid ? correction.durationText : String(localized: "\(correction.durationText), inválido")))
         .accessibilityIdentifier("history.correct.duration")
     }
 

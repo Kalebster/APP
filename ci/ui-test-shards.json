@@ -52,7 +52,10 @@
       "SetSwipeUITests/testSwipePastHalfDeletesAndCopiesWithUndo": 75.0,
       "MoveWorkoutUITests/testTheWorkoutOfTheOtherDayComesToTodayAndThePlanShowsTheSwap": 70.0,
       "PlanUpdateUITests/testTheLoadOfTodayUpdatesTheWorkoutOnce": 80.0,
-      "EditorHoldUITests/testMovingBeforeHalfASecondScrollsAndAHoldInPlaceChangesNothing": 60.0
+      "EditorHoldUITests/testMovingBeforeHalfASecondScrollsAndAHoldInPlaceChangesNothing": 60.0,
+      "HistoryEditUITests/testCorrectChangesTheSetsAndTheTotals": 60.0,
+      "HistoryEditUITests/testFilterByWorkout": 60.0,
+      "HistoryEditUITests/testCalendarYearAndTheDaysTrained": 45.0
     },
     "2": {
       "BMRCalculatorUITests/testChoicesUpToUsingTheGoal": 53.5,
@@ -104,7 +107,9 @@
       "PlanUpdateUITests/testOnlyThisTimeKeepsTheWorkout": 45.0,
       "EditorHoldUITests/testHoldAndDragAnExerciseToTheEndAndToTheTop": 70.0,
       "HomeScreenUITests/testPlanWeekLinkKeepsItsTouchAreaWithTheSmallestText": 12.0,
-      "EditorHoldUITests/testTheListScrollsByItselfNearTheEdgesOfALongWorkout": 70.0
+      "EditorHoldUITests/testTheListScrollsByItselfNearTheEdgesOfALongWorkout": 70.0,
+      "HistoryEditUITests/testLargestTextKeepsTheNewScreensReadable": 60.0,
+      "HistoryEditUITests/testTwoSessionsOnADayOpenAChoice": 40.0
     },
     "3": {
       "BMRCalculatorUITests/testCalculatorWithSavedChoices": 29.6,
@@ -151,7 +156,10 @@
       "MoveWorkoutUITests/testMoveTodayToARestDayAndUndo": 60.0,
       "MoveWorkoutUITests/testMoveWithTheLargestText": 45.0,
       "PlanUpdateUITests/testPlanUpdateWithTheLargestText": 45.0,
-      "EditorHoldUITests/testHoldWithTheLargestText": 45.0
+      "EditorHoldUITests/testHoldWithTheLargestText": 45.0,
+      "HistoryEditUITests/testInvalidFieldsTurnRedAndCancelAsksToDiscard": 70.0,
+      "HistoryEditUITests/testOlderMonthsAndSinceTheStart": 50.0,
+      "HistoryEditUITests/testDeleteTakesTheSessionOutOfTheHistory": 45.0
     }
   },
   "separate": {

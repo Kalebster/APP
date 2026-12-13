@@ -21,7 +21,8 @@ enum PerformanceTrace {
     enum Moment: CaseIterable {
         case home
         case history
-        /// "Mostrar N treinos" of "Filtrar treinos" to the frame of the Histórico filtered.
+        /// "Mostrar N treinos" of "Filtrar treinos", or the ✕ of its strip, to the frame of the Histórico with
+        /// the filter on or off.
         case historyFilter
         /// "Ano" of the calendar to the frame of the twelve months.
         case year
