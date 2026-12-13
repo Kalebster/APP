@@ -222,7 +222,8 @@ struct SessionCorrectionForm: View {
 }
 
 /// The day and the duration, in a card: "Data" with the system's date picker (never after today) and
-/// "Duração" with its minutes and "min".
+/// "Duração" with its minutes and "min". With the accessibility text sizes each title goes above its value,
+/// so both stay within the screen.
 private struct CorrectionTimingCard: View {
     @Binding var correction: SessionCorrection
     let calendar: Calendar
@@ -231,34 +232,26 @@ private struct CorrectionTimingCard: View {
     @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = 48
     @ScaledMetric(relativeTo: .body) private var durationWidth: CGFloat = 64
     @ScaledMetric(relativeTo: .body) private var durationHeight: CGFloat = 34
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                Text("Data")
-                    .scaledFont(15)
-                    .foregroundStyle(Theme.Colors.brightText)
-                    .accessibilityHidden(true)
-                Spacer(minLength: 0)
+            row(title: "Data") {
                 DatePicker(selection: day, in: ...lastDay, displayedComponents: .date) {
                     Text("Data")
                 }
                 .labelsHidden()
                 .datePickerStyle(.compact)
+                // The system's pill does not shrink: past this size the date would leave the screen.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .environment(\.calendar, calendar)
                 .environment(\.timeZone, calendar.timeZone)
                 .accessibilityIdentifier("history.correct.date")
             }
-            .frame(minHeight: rowHeight)
             Theme.Colors.rowSeparator
                 .frame(height: 1)
                 .accessibilityHidden(true)
-            HStack(spacing: 12) {
-                Text("Duração")
-                    .scaledFont(15)
-                    .foregroundStyle(Theme.Colors.brightText)
-                    .accessibilityHidden(true)
-                Spacer(minLength: 0)
+            row(title: "Duração") {
                 HStack(spacing: 6) {
                     durationField
                     Text("min")
@@ -267,9 +260,32 @@ private struct CorrectionTimingCard: View {
                         .accessibilityHidden(true)
                 }
             }
-            .frame(minHeight: rowHeight)
         }
         .cardStyle(padding: EdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 14), cornerRadius: 17)
+    }
+
+    /// A title and its value: side by side, or the title above with the accessibility text sizes.
+    @ViewBuilder
+    private func row<Value: View>(title: LocalizedStringKey, @ViewBuilder value: () -> Value) -> some View {
+        let label = Text(title)
+            .scaledFont(15)
+            .foregroundStyle(Theme.Colors.brightText)
+            .accessibilityHidden(true)
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 8) {
+                label
+                value()
+            }
+            .frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .leading)
+            .padding(.vertical, 10)
+        } else {
+            HStack(spacing: 12) {
+                label
+                Spacer(minLength: 0)
+                value()
+            }
+            .frame(minHeight: rowHeight)
+        }
     }
 
     private var durationField: some View {
@@ -317,9 +333,11 @@ private struct CorrectionTimingCard: View {
 }
 
 /// The columns of a set and of their titles, as in the prototype: 32 for the number, kg and reps sharing the
-/// rest, 14 for the "×" between them and 32 for the −, 8 apart. They grow with the text.
+/// rest, 14 for the "×" between them and 32 for the −, 8 apart. They grow with the text. With the
+/// accessibility text sizes the five columns do not fit the screen, as in the session's sets: the number
+/// and the − on a first line, kg × reps sharing the second; the titles only "KG" and "REPS", above it.
 private struct CorrectionSetColumns<Number: View, Weight: View, Reps: View, Trailing: View>: View {
-    /// The "×" between kg and reps: in a set, not in the titles.
+    /// A set, with the "×" between kg and reps; the titles have neither the "×" nor a first line.
     let showsTimes: Bool
     @ViewBuilder let number: Number
     @ViewBuilder let weight: Weight
@@ -328,24 +346,50 @@ private struct CorrectionSetColumns<Number: View, Weight: View, Reps: View, Trai
 
     @ScaledMetric(relativeTo: .caption) private var side: CGFloat = 32
     @ScaledMetric(relativeTo: .caption) private var timesWidth: CGFloat = 14
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(spacing: 8) {
-            number
-                .frame(width: side)
-            weight
-                .frame(maxWidth: .infinity)
-            Text(verbatim: "×")
-                .scaledFont(13)
-                .foregroundStyle(Theme.Colors.secondaryText)
-                .frame(width: timesWidth)
-                .opacity(showsTimes ? 1 : 0)
-                .accessibilityHidden(true)
-            reps
-                .frame(maxWidth: .infinity)
-            trailing
-                .frame(width: side)
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(spacing: 6) {
+                if showsTimes {
+                    HStack(spacing: 8) {
+                        number
+                            .frame(width: side)
+                        Spacer(minLength: 0)
+                        trailing
+                            .frame(width: side)
+                    }
+                }
+                HStack(spacing: 8) {
+                    weight
+                        .frame(maxWidth: .infinity)
+                    times
+                    reps
+                        .frame(maxWidth: .infinity)
+                }
+            }
+        } else {
+            HStack(spacing: 8) {
+                number
+                    .frame(width: side)
+                weight
+                    .frame(maxWidth: .infinity)
+                times
+                reps
+                    .frame(maxWidth: .infinity)
+                trailing
+                    .frame(width: side)
+            }
         }
+    }
+
+    private var times: some View {
+        Text(verbatim: "×")
+            .scaledFont(13)
+            .foregroundStyle(Theme.Colors.secondaryText)
+            .frame(width: timesWidth)
+            .opacity(showsTimes ? 1 : 0)
+            .accessibilityHidden(true)
     }
 }
 

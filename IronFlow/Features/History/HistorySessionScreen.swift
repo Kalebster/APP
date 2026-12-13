@@ -75,9 +75,12 @@ struct HistorySessionScreen: View {
         if let correction {
             ToolbarItem(placement: .cancellationAction) {
                 Button(action: cancel) {
+                    // In one line, as wide as the word: the bar would otherwise break it in two.
                     Text("Cancelar")
                         .scaledFont(15)
                         .foregroundStyle(Theme.Colors.lightAccent)
+                        .lineLimit(1)
+                        .fixedSize()
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                 }
