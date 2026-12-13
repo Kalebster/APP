@@ -12,6 +12,15 @@ enum UserFacingError {
             message(for: error)
         case let error as ExerciseError:
             message(for: error)
+        case let error as HistoryEditError:
+            switch error {
+            case .sessionMissing:
+                String(localized: "Esse treino não está mais no histórico.")
+            case .sessionNotFinished:
+                String(localized: "Este treino ainda está em andamento.")
+            case .invalidCorrection(let problem):
+                problem.message
+            }
         case let error as ExternalWorkoutError:
             switch error {
             case .futureDay:

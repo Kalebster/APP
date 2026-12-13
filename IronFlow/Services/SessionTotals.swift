@@ -38,6 +38,25 @@ struct SessionTotals: Equatable, Sendable {
         volumeKg = SessionProgress.volumeKg(of: sets)
     }
 
+    /// The totals of the sets done of a finished session's exercises, each assisted or not as it was
+    /// recorded when the session was finished (`SessionExercise.wasAssisted`), not as the library says now:
+    /// what "Corrigir treino" records again (`SessionHistoryService.correct(_:with:)`). `exercises` holds,
+    /// for each exercise, whether it was assisted and its sets done.
+    init(finished exercises: [(wasAssisted: Bool, done: [SetLog])]) {
+        for exercise in exercises where !exercise.done.isEmpty {
+            exerciseCount += 1
+            for log in exercise.done {
+                if log.setType != .warmup {
+                    doneSetCount += 1
+                    doneRepCount += max(0, log.reps ?? 0)
+                }
+                guard !exercise.wasAssisted, log.setType.countsTowardLiftedLoad,
+                      let weightKg = log.weightKg, let reps = log.reps else { continue }
+                volumeKg += weightKg * Double(reps)
+            }
+        }
+    }
+
     /// The totals `session` recorded.
     init(recordedIn session: Session) {
         self.init(
