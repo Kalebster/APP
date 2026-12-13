@@ -82,7 +82,10 @@ final class HistoryEditUITests: IronFlowUITestCase {
         XCTAssertTrue(save.isEnabled, "Salvar off with nothing wrong")
         // No way back but Cancelar and Salvar.
         XCTAssertFalse(app.navigationBars.buttons["Histórico"].exists, "The back button is still there")
-        XCTAssertTrue(app.buttons["history.correct.cancel"].exists, "No Cancelar")
+        let cancel = app.buttons["history.correct.cancel"]
+        XCTAssertTrue(cancel.exists, "No Cancelar")
+        // "Cancelar" in one line, as wide as the word: not broken in two ("Canc", "elar").
+        XCTAssertGreaterThanOrEqual(cancel.frame.width, 50, "Cancelar broken in two lines: \(cancel.frame)")
         let exercises = app.descendants(matching: .any).matching(identifier: "history.correct.exercise")
         XCTAssertEqual(exercises.count, 5)
         let types = app.buttons.matching(identifier: "history.correct.setType")
@@ -456,11 +459,24 @@ final class HistoryEditUITests: IronFlowUITestCase {
         session.tap()
         XCTAssertTrue(app.navigationBars["Pernas"].waitForExistence(timeout: 10), "Pernas not opened")
         startCorrection(in: app)
+        // Everything within the screen, on both sides: the day, the duration and each part of a set.
+        func expectOnScreen(_ element: XCUIElement, _ name: String) {
+            XCTAssertTrue(element.exists, "No \(name)")
+            XCTAssertGreaterThanOrEqual(element.frame.minX, 0, "\(name) out of the screen on the left: \(element.frame)")
+            XCTAssertLessThanOrEqual(element.frame.maxX, width, "\(name) out of the screen on the right: \(element.frame)")
+        }
+        expectOnScreen(element("history.correct.subtitle", in: app), "Subtitle")
+        expectOnScreen(element("history.correct.date", in: app), "Data")
+        expectOnScreen(element("history.correct.duration", in: app), "Duração")
         let reps = app.textFields.matching(identifier: "history.correct.reps").firstMatch
         XCTAssertTrue(reps.waitForExistence(timeout: 10), "No set")
         swipeUpUntilHittable(reps, in: app)
-        XCTAssertLessThanOrEqual(reps.frame.maxX, width, "A field out of the screen")
-        XCTAssertGreaterThanOrEqual(app.buttons.matching(identifier: "history.correct.removeSet").firstMatch.frame.height, 44, "The − smaller than 44 points")
+        expectOnScreen(app.buttons.matching(identifier: "history.correct.setType").firstMatch, "Set number")
+        expectOnScreen(app.textFields.matching(identifier: "history.correct.weight").firstMatch, "kg")
+        expectOnScreen(reps, "Reps")
+        let removeSet = app.buttons.matching(identifier: "history.correct.removeSet").firstMatch
+        expectOnScreen(removeSet, "−")
+        XCTAssertGreaterThanOrEqual(removeSet.frame.height, 44, "The − smaller than 44 points")
         attachScreenshot(named: "187-history-correct-large-text", of: app)
         app.buttons["history.correct.cancel"].tap()
         XCTAssertTrue(app.buttons["history.detail.menu"].waitForExistence(timeout: 10), "Corrigir not closed")
