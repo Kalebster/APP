@@ -31,6 +31,8 @@ struct RootView: View {
     @State private var restsEndedElsewhere = 0
     /// The notices over every tab, and the root's errors, its own and those of screens that already closed.
     @State private var feedback = RootFeedback()
+    /// The finished sessions corrected or deleted, for the screens that read them once.
+    @State private var historyChanges = HistoryChanges()
     /// Changed to show the Início from its top, with nothing open over it.
     @State private var homeStackID = UUID()
     /// The workout whose editor the Treinos tab opens: one created by "Adicionar a um treino" elsewhere.
@@ -195,6 +197,7 @@ struct RootView: View {
         .toast($feedback.toast)
         .errorAlert($feedback.errorMessage)
         .environment(feedback)
+        .environment(historyChanges)
     }
 
     /// Waits until the rest's end and ends it, shown and felt when the app is on screen. Should the

@@ -26,7 +26,7 @@ struct HistoryView: View {
         .id(monthKey)
         .updatingCurrentDate($now)
         .navigationDestination(for: Session.self) { session in
-            HistorySessionDetailView(detail: HistorySessionDetail(session))
+            HistorySessionScreen(session: session)
         }
     }
 }

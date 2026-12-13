@@ -96,7 +96,7 @@ struct WorkoutListView: View {
             WeeklyPlanView(backTitle: "Treinos")
         }
         .navigationDestination(for: Session.self) { session in
-            HistorySessionDetailView(detail: HistorySessionDetail(session))
+            HistorySessionScreen(session: session)
         }
         .errorAlert($errorMessage)
         .updatingCurrentDate($now)

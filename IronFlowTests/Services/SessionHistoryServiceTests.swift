@@ -64,7 +64,8 @@ struct SessionHistoryServiceTests {
         let other = try finishedPush()
         let plan = planSnapshot()
         let otherTotals = SessionTotals(recordedIn: other)
-        #expect(SessionTotals(recordedIn: session) == SessionTotals(doneSetCount: 4, doneRepCount: 36, exerciseCount: 3, volumeKg: 100 * 8 + 90 * 6 + 60 * 12))
+        let volume: Double = 100 * 8 + 90 * 6 + 60 * 12
+        #expect(SessionTotals(recordedIn: session) == SessionTotals(doneSetCount: 4, doneRepCount: 36, exerciseCount: 3, volumeKg: volume))
 
         var correction = SessionCorrection(session)
         let benchEntry = correction.exercises[0]
@@ -87,7 +88,8 @@ struct SessionHistoryServiceTests {
         #expect(sets.map(\.isCompleted) == [true, true, true])
         #expect(sets.map(\.sortIndex) == [0, 1, 2])
         #expect(sets[2].plannedSetID == nil)
-        #expect(SessionTotals(recordedIn: session) == SessionTotals(doneSetCount: 4, doneRepCount: 31, exerciseCount: 2, volumeKg: 102.5 * 9 + 90 * 6 * 2))
+        let volume: Double = 102.5 * 9 + 90 * 6 * 2
+        #expect(SessionTotals(recordedIn: session) == SessionTotals(doneSetCount: 4, doneRepCount: 31, exerciseCount: 2, volumeKg: volume))
         #expect(session.updatedAt == harness.clock.current)
 
         // Saved, and nothing else changed: the plan, the exercises and the other session.
@@ -111,7 +113,8 @@ struct SessionHistoryServiceTests {
         try history.correct(session, with: correction)
 
         #expect(session.orderedExercises[2].wasAssisted)
-        #expect(session.volumeKg == 100 * 8 + 90 * 6 + 60 * 12)
+        let volume: Double = 100 * 8 + 90 * 6 + 60 * 12
+        #expect(session.volumeKg == volume)
     }
 
     @Test("Taking an exercise out deletes it with its sets, and only it")
