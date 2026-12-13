@@ -264,6 +264,7 @@ final class HistoryEditUITests: IronFlowUITestCase {
         filter.tap()
         let options = app.buttons.matching(identifier: "history.filter.option")
         XCTAssertTrue(options.firstMatch.waitForExistence(timeout: 10), "Filter not opened")
+        expectFilterOpenedAtItsHeight(options.firstMatch)
         let labels = options.allElementsBoundByIndex.map(\.label)
         XCTAssertEqual(labels.map { label in String(label.prefix { $0 != "," }) }, ["Pernas", "Pull", "Push"])
         let apply = app.buttons["history.filter.apply"]
@@ -300,6 +301,8 @@ final class HistoryEditUITests: IronFlowUITestCase {
         filter.tap()
         let remove = app.buttons["history.filter.remove"]
         XCTAssertTrue(remove.waitForExistence(timeout: 10), "No Tirar o filtro")
+        XCTAssertTrue(options.firstMatch.waitForExistence(timeout: 10), "No names")
+        expectFilterOpenedAtItsHeight(options.firstMatch)
         XCTAssertTrue(options.element(boundBy: 2).isSelected, "Push not marked when the sheet opens again")
         remove.tap()
         XCTAssertTrue(strip.waitForNonExistence(timeout: 10), "Filter not taken off")
@@ -308,6 +311,7 @@ final class HistoryEditUITests: IronFlowUITestCase {
         // And the ✕ of the strip.
         filter.tap()
         XCTAssertTrue(options.firstMatch.waitForExistence(timeout: 10), "Filter not opened")
+        expectFilterOpenedAtItsHeight(options.firstMatch)
         options.element(boundBy: 0).tap()
         options.element(boundBy: 1).tap()
         apply.tap()
@@ -488,6 +492,7 @@ final class HistoryEditUITests: IronFlowUITestCase {
         filter.tap()
         let option = app.buttons.matching(identifier: "history.filter.option").firstMatch
         XCTAssertTrue(option.waitForExistence(timeout: 10), "Filter not opened")
+        expectFilterOpenedAtItsHeight(option)
         XCTAssertLessThanOrEqual(option.frame.maxX, width, "A name out of the screen")
         attachScreenshot(named: "188-history-filter-large-text", of: app)
         app.buttons["history.filter.cancel"].tap()
@@ -503,6 +508,23 @@ final class HistoryEditUITests: IronFlowUITestCase {
         XCTAssertEqual(months.count, 12)
         XCTAssertLessThanOrEqual(months.element(boundBy: 2).frame.maxX, width, "A month out of the screen")
         attachScreenshot(named: "189-history-year-large-text", of: app)
+    }
+
+    /// The filter opens at its height: where the first name is when it appears is where it stays. A sheet
+    /// that grows once open moves it up; the screen is read again until it stops moving.
+    @MainActor
+    private func expectFilterOpenedAtItsHeight(_ option: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let first = option.frame.minY
+        var last = first
+        let deadline = Date().addingTimeInterval(10)
+        repeat {
+            let now = option.frame.minY
+            if abs(now - last) < 0.5 {
+                break
+            }
+            last = now
+        } while Date() < deadline
+        XCTAssertEqual(last, first, accuracy: 1, "The filter grew after it opened: the first name from \(first) to \(last)", file: file, line: line)
     }
 
     /// Waits until the query finds `count` elements, reading the screen again each time.
