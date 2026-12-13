@@ -336,18 +336,36 @@ enum HistorySummary {
 
     // MARK: - Months
 
-    /// The months of the list: the current one and the 3 before it, the most recent first. Older months
-    /// are only in the calendar.
+    /// The months of the list: the current one and the 3 before it, the most recent first. "Mostrar meses
+    /// anteriores" adds the next 4 with a session each time (`oldestMonth(adding:after:)`).
     static let listedMonthCount = 4
 
     /// The keys of every day of the listed months, from the first day of the oldest to the last day of the
-    /// current one: what the list looks up in `Session.dayKey`.
-    static func listedKeys(today: Date, calendar: Calendar) -> [String] {
+    /// current one: what the list looks up in `Session.dayKey`. `oldestMonth` ("2026-03"), when it is older
+    /// than the 4 months of the list, is the oldest one listed.
+    static func listedKeys(today: Date, oldestMonth: String? = nil, calendar: Calendar) -> [String] {
         guard let current = calendar.dateInterval(of: .month, for: today),
-              let first = calendar.date(byAdding: .month, value: -(listedMonthCount - 1), to: current.start) else {
+              var first = calendar.date(byAdding: .month, value: -(listedMonthCount - 1), to: current.start) else {
             return TrainingDay.keys(from: today, through: today, calendar: calendar)
         }
+        if let oldestMonth, let oldest = monthStart(oldestMonth, calendar: calendar), oldest < first {
+            first = oldest
+        }
         return TrainingDay.keys(of: DateInterval(start: first, end: current.end), calendar: calendar)
+    }
+
+    /// The first day of the month of `monthKey` ("2026-03"), in `calendar`; `nil` for a key that is not a month.
+    static func monthStart(_ monthKey: String, calendar: Calendar) -> Date? {
+        TrainingDay.date(forKey: "\(monthKey)-01", calendar: calendar).map { calendar.startOfDay(for: $0) }
+    }
+
+    /// "Mostrar meses anteriores": the oldest month to list so that the next `listedMonthCount` months with a
+    /// session before `firstListedKey` (the first day listed) are listed, the empty months skipped.
+    /// `olderDayKeys` are the days of the sessions older than it, in any order. `nil` without any.
+    static func oldestMonth(adding olderDayKeys: [String], before firstListedKey: String) -> String? {
+        let firstMonth = monthKey(ofDay: firstListedKey)
+        let months = Set(olderDayKeys.filter { !$0.isEmpty }.map(monthKey(ofDay:))).filter { $0 < firstMonth }
+        return months.sorted(by: >).prefix(listedMonthCount).last
     }
 
     /// The key of the month of a day ("2026-10" of "2026-10-15").
@@ -362,8 +380,8 @@ enum HistorySummary {
 
     /// The listed months that have a session in `records` (the sessions of the listed months, the most
     /// recent first), the most recent first, each with its sessions in that order.
-    static func months(records: [HistoryRecord], today: Date, calendar: Calendar) -> [HistoryMonth] {
-        let listed = Set(listedKeys(today: today, calendar: calendar).map(monthKey(ofDay:)))
+    static func months(records: [HistoryRecord], today: Date, oldestMonth: String? = nil, calendar: Calendar) -> [HistoryMonth] {
+        let listed = Set(listedKeys(today: today, oldestMonth: oldestMonth, calendar: calendar).map(monthKey(ofDay:)))
         var order: [String] = []
         var byMonth: [String: [HistoryRecord]] = [:]
         for record in records {
@@ -477,10 +495,10 @@ enum HistorySummary {
     }
 
     /// The first letter in uppercase: "Outubro".
-    private static func capitalized(_ text: String) -> String {
+    static func capitalized(_ text: String) -> String {
         text.prefix(1).uppercased(with: locale) + text.dropFirst()
     }
 
     /// The app is in Brazilian Portuguese only.
-    private static let locale = Locale(identifier: "pt_BR")
+    static let locale = Locale(identifier: "pt_BR")
 }

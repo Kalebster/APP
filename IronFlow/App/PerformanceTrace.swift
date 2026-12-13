@@ -5,7 +5,8 @@ import SwiftUI
 
 /// The moments the app must keep fast, as signpost intervals of the category "performance", which
 /// Instruments shows in every build: the Início and the Histórico from the tap on their tab to the frame
-/// that shows them (the Início with its indicators read again), and the ✓ of a set and each keystroke in a
+/// that shows them (the Início with its indicators read again), the Histórico filtered and the calendar's
+/// year from the tap that asks for them to the frame that shows them, and the ✓ of a set and each keystroke in a
 /// set's field to the frame that shows them. An interval ends at the first frame after its work, so it
 /// holds the drawing too. The opening is an event at the first frame of the Início.
 ///
@@ -20,6 +21,10 @@ enum PerformanceTrace {
     enum Moment: CaseIterable {
         case home
         case history
+        /// "Mostrar N treinos" of "Filtrar treinos" to the frame of the Histórico filtered.
+        case historyFilter
+        /// "Ano" of the calendar to the frame of the twelve months.
+        case year
         case check
         case keystroke
 
@@ -28,6 +33,8 @@ enum PerformanceTrace {
             switch self {
             case .home: "Início"
             case .history: "Histórico"
+            case .historyFilter: "Histórico (filtro)"
+            case .year: "Ano"
             case .check: "✓"
             case .keystroke: "Tecla"
             }
@@ -158,6 +165,8 @@ enum PerformanceTrace {
         switch moment {
         case .home: signposter.beginInterval("Início")
         case .history: signposter.beginInterval("Histórico")
+        case .historyFilter: signposter.beginInterval("Histórico (filtro)")
+        case .year: signposter.beginInterval("Ano")
         case .check: signposter.beginInterval("✓")
         case .keystroke: signposter.beginInterval("Tecla")
         }
@@ -167,6 +176,8 @@ enum PerformanceTrace {
         switch moment {
         case .home: signposter.endInterval("Início", state)
         case .history: signposter.endInterval("Histórico", state)
+        case .historyFilter: signposter.endInterval("Histórico (filtro)", state)
+        case .year: signposter.endInterval("Ano", state)
         case .check: signposter.endInterval("✓", state)
         case .keystroke: signposter.endInterval("Tecla", state)
         }
