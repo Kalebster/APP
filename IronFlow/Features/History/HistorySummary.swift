@@ -369,16 +369,19 @@ enum HistorySummary {
     }
 
     /// The finished sessions that "Mostrar meses anteriores" looks for, of the names chosen in the filter
-    /// (`snapshots`; `nil` for every session): those older than the listed days (`listedKeys`).
+    /// (`snapshots`; `nil` for every session): those of a day before the first listed (`listedKeys`). A
+    /// session of a day after them (done in a time zone ahead of the phone's) is not older: it would show the
+    /// button for nothing.
     static func olderSessionsPredicate(listedKeys: [String], snapshots: [String]?) -> Predicate<Session> {
+        let firstKey = listedKeys.first ?? ""
         if let snapshots {
             return #Predicate<Session> { session in
-                session.endedAt != nil && session.dayKey != "" && !listedKeys.contains(session.dayKey)
+                session.endedAt != nil && session.dayKey != "" && session.dayKey < firstKey
                     && snapshots.contains(session.workoutNameSnapshot)
             }
         }
         return #Predicate<Session> { session in
-            session.endedAt != nil && session.dayKey != "" && !listedKeys.contains(session.dayKey)
+            session.endedAt != nil && session.dayKey != "" && session.dayKey < firstKey
         }
     }
 
