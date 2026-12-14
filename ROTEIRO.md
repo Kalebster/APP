@@ -216,6 +216,10 @@ Detalhes pequenos achados no caminho ficam aqui e não viram etapa sozinhos: cad
 - Programação semanal com o maior texto, em 375 pt (171-375): o título quebra no meio da palavra ("Programaçã" / "o semanal"), porque "Programação" não cabe numa linha. Em 402 e 430 pt cabe. Achado nos screenshots das larguras da parte 2 do "Ajustar o treino na hora"; vem de antes da etapa.
 - "Remover série" da folha do tipo, no treino em andamento: ao remover a série que começou o descanso, o descanso continua (o "Apagar" do deslizar já encerra o descanso e limpa o aviso de descanso pronto, como pede o protótipo). Achado do /code-review na parte 2 do "Ajustar o treino na hora"; vem de antes da etapa.
 - Editor do peso no Início, no teste `HomeUITests.testWeightEditorShowsTheLatestRecords`: o toque no "+" se perdeu uma vez (run 48896209273, parte 1) e o peso salvo ficou 80,4 kg em vez de 80,5. Usar no "+" desse teste o toque confirmado (`tap(_:in:until:_:)`: espera o botão parado e toca de novo só se o campo não mudou), na próxima etapa que mexer no Início (resposta 3A do dono na estabilização dos testes de 375 e 430 pt).
+- Testes de interface instáveis, de antes da S5 parte 2, que falharam às vezes no CI sem relação com a etapa. Vão para uma etapa própria de estabilização (resposta 5A do dono ao relatório do PR #47):
+  - `HomeScreenUITests.testNothingPlannedInvitesToPlanTheWeek`: "Início not shown again" (o Início não volta a aparecer depois da Programação);
+  - `MoveWorkoutUITests.testTheWorkoutOfTheOtherDayComesToTodayAndThePlanShowsTheSwap`: "Back button not reachable" (uma área de fechar do popover cobre a tela; já tinha falhado numa etapa anterior);
+  - `HomeWeekUITests.testMarkAndUnmarkToday`: o toque no "Desmarcar" se perdeu (run 49070158184, 1ª tentativa).
 
 ## Pendências da vistoria
 

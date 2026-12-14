@@ -59,10 +59,11 @@ jobs:
   ui-tests:
     name: ${{ matrix.part == 'diagnostico' && 'Diagnóstico — rodada curta (não vale como CI da etapa)' || format('UI tests {0}/3 (Xcode 26.6, iPhone 17, iOS 26.5)', matrix.part) }}
     runs-on: macos-26
-    # A part took 23 to 28 minutes in its first runs. 60 leave room for a slow machine (about 1.5 times
-    # slower has been seen) plus the 5 minutes of the simulator log when a test fails, so the results are
-    # still uploaded. The short run is limited to about 60 minutes of tests by ci/ui_tests.py.
-    timeout-minutes: ${{ matrix.part == 'diagnostico' && 90 || 60 }}
+    # A part took 23 to 28 minutes in its first runs and about 54 minutes green by the end of the Histórico's
+    # part 2, past 60 when a test failed (with the 5 minutes of the simulator log). 75, as the job of the
+    # screen widths, leave room for a slow machine plus the log, so the results are still uploaded. The
+    # short run is limited to about 60 minutes of tests by ci/ui_tests.py.
+    timeout-minutes: ${{ matrix.part == 'diagnostico' && 90 || 75 }}
     strategy:
       # A part that fails does not stop the others, so every test still gets a result.
       fail-fast: false
