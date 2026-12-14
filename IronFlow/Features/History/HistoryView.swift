@@ -67,6 +67,9 @@ private struct HistoryScreen: View {
     @State private var filterChoice: HistoryFilterChoice?
     /// "Desde o começo"; `nil` without any finished session.
     @State private var allTime: HistoryAllTime?
+    /// What `allTime` was read for: the tab opened again does not read every session again, only another
+    /// session finished, or one corrected or deleted, does.
+    @State private var allTimeReadFor: AllTimeTrigger?
     /// What a day tapped in the calendar opens, once the calendar has closed.
     @State private var calendarOutcome: HistoryCalendarOutcome?
     /// The sessions of a day of the calendar with more than one, to choose from.
@@ -203,8 +206,8 @@ private struct HistoryScreen: View {
         .onChange(of: currentMonthKey) { _, month in
             openMonths = [month]
         }
-        .task(id: AllTimeTrigger(lastChangedID: lastChanged.first?.id, lastChangedAt: lastChanged.first?.updatedAt, version: historyChanges?.version)) {
-            loadAllTime()
+        .task(id: allTimeTrigger) {
+            loadAllTime(for: allTimeTrigger)
         }
         .onScrollPhaseChange { old, new in
             PerformanceTrace.scrollPhaseChanged(on: "Histórico", from: old, to: new)
@@ -418,8 +421,14 @@ private struct HistoryScreen: View {
         }
     }
 
-    /// Reads "Desde o começo": the recorded totals of every finished session, without their exercises.
-    private func loadAllTime() {
+    private var allTimeTrigger: AllTimeTrigger {
+        AllTimeTrigger(lastChangedID: lastChanged.first?.id, lastChangedAt: lastChanged.first?.updatedAt, version: historyChanges?.version)
+    }
+
+    /// Reads "Desde o começo": the recorded totals of every finished session, without their exercises. Only
+    /// when `trigger` is not the one already read for; a read that fails is tried again at the next opening.
+    private func loadAllTime(for trigger: AllTimeTrigger) {
+        guard trigger != allTimeReadFor else { return }
         var descriptor = FetchDescriptor<Session>(predicate: #Predicate { $0.endedAt != nil })
         descriptor.propertiesToFetch = [\.volumeKg, \.startedAt, \.endedAt, \.dayKey]
         do {
@@ -428,6 +437,7 @@ private struct HistoryScreen: View {
                     HistoryAllTime.Entry(volumeKg: $0.volumeKg, duration: $0.duration ?? 0, dayKey: $0.dayKey)
                 })
             }
+            allTimeReadFor = trigger
         } catch {
             errorMessage = UserFacingError.message(for: error)
         }

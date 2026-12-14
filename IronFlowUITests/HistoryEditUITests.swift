@@ -220,6 +220,9 @@ final class HistoryEditUITests: IronFlowUITestCase {
         XCTAssertTrue(months.firstMatch.waitForExistence(timeout: 10), "No months")
         XCTAssertEqual(months.element(boundBy: 0).label, "Outubro, 7 treinos · 6 h 26 · 48,7 t")
         XCTAssertEqual(element("history.metric.workouts", in: app).label, "Treinos: 12 treinos")
+        let allTime = element("history.allTime", in: app)
+        XCTAssertTrue(allTime.waitForExistence(timeout: 10), "No Desde o começo")
+        let allTimeCount = try XCTUnwrap(Int(try XCTUnwrap(allTime.label.firstMatch(of: #/, (\d+) treinos, /#)).1), "Desde o começo: \(allTime.label)")
         openPernas(in: app)
 
         // Cancelar keeps it.
@@ -250,6 +253,15 @@ final class HistoryEditUITests: IronFlowUITestCase {
         XCTAssertTrue(waitForLabel(of: summary, toBe: "6 treinos em outubro"), "Calendar: \(summary.label)")
         app.buttons["history.calendar.close"].tap()
         XCTAssertTrue(summary.waitForNonExistence(timeout: 10), "Calendar not closed")
+
+        // "Desde o começo" is read again after the deletion, and kept as it is when the tab opens again.
+        XCTAssertTrue(waitForLabel(of: allTime, containing: ", \(allTimeCount - 1) treinos, "), "Desde o começo: \(allTime.label)")
+        let allTimeAfter = allTime.label
+        openTab("Início", in: app)
+        XCTAssertTrue(element("home.header", in: app).waitForExistence(timeout: 10), "Início not shown")
+        openTab("Histórico", in: app)
+        XCTAssertTrue(allTime.waitForExistence(timeout: 10), "No Desde o começo when the tab opens again")
+        XCTAssertEqual(allTime.label, allTimeAfter)
     }
 
     // MARK: - Filter
