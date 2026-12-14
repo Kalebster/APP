@@ -125,7 +125,12 @@ struct SessionCorrection: Equatable, Sendable {
         return minutes
     }
 
-    var isDurationValid: Bool { durationMinutes != nil }
+    /// Whether the duration field is not the one the correction started with.
+    var isDurationChanged: Bool { durationText != originalDurationText }
+
+    /// Whether the duration can be saved. It is checked only when it is changed: as it was, it keeps the
+    /// exact duration recorded, even one above `durationRange` (a session left open for hours).
+    var isDurationValid: Bool { !isDurationChanged || durationMinutes != nil }
 
     /// The sets of every exercise.
     var setCount: Int {
@@ -192,9 +197,9 @@ struct SessionCorrection: Equatable, Sendable {
     /// at `now`, and the day is the one of that start. With neither the day nor the duration changed,
     /// nothing changes.
     func timing(now: Date) -> Timing? {
-        guard let minutes = durationMinutes else { return nil }
+        guard isDurationValid else { return nil }
         let dayChanged = dayKey != original.dayKey
-        let durationChanged = durationText != originalDurationText
+        let durationChanged = isDurationChanged
         guard dayChanged || durationChanged else { return original }
 
         var calendar = Calendar(identifier: .gregorian)
@@ -203,7 +208,13 @@ struct SessionCorrection: Equatable, Sendable {
         if dayChanged, let moved = Self.moment(onDay: dayKey, atTimeOf: original.startedAt, calendar: calendar) {
             start = moved
         }
-        let duration = durationChanged ? TimeInterval(minutes * 60) : original.endedAt.timeIntervalSince(original.startedAt)
+        // Changed, it is valid here, so it has its minutes.
+        let duration: TimeInterval
+        if durationChanged, let minutes = durationMinutes {
+            duration = TimeInterval(minutes * 60)
+        } else {
+            duration = original.endedAt.timeIntervalSince(original.startedAt)
+        }
         var end = start.addingTimeInterval(duration)
         if end > now {
             end = now
