@@ -263,16 +263,18 @@ private func run(arguments: [String]) async -> Int32 {
         else { throw RenderError(description: "references.json is not as expected") }
         let screen = try Screen(screenJSON)
 
-        // The copy that is loaded: the iPhone 17 safe areas in place of env(), and the style above.
+        // The copy that is loaded: the iPhone 17 safe areas in place of env(), with or without a fallback
+        // value, and the style above.
         var html = try String(contentsOf: prototype, encoding: .utf8)
         let insets = [
-            ("env(safe-area-inset-top, 0px)", "0px"),
-            ("env(safe-area-inset-bottom, 0px)", "\(Int(screen.safeBottom))px"),
-            ("env(safe-area-inset-left, 0px)", "0px"),
-            ("env(safe-area-inset-right, 0px)", "0px"),
+            ("safe-area-inset-top", "0px"),
+            ("safe-area-inset-bottom", "\(Int(screen.safeBottom))px"),
+            ("safe-area-inset-left", "0px"),
+            ("safe-area-inset-right", "0px"),
         ]
         for (inset, value) in insets {
-            html = html.replacingOccurrences(of: inset, with: value)
+            html = html.replacingOccurrences(of: "env(\(inset), 0px)", with: value)
+            html = html.replacingOccurrences(of: "env(\(inset))", with: value)
         }
         if html.contains("env(") {
             throw RenderError(description: "the prototype uses an env() value this renderer does not set")
