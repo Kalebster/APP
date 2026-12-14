@@ -64,6 +64,35 @@ struct SessionCorrectionTests {
         }
     }
 
+    @Test("A duration above 600 recorded (a session left open) is checked only when it is changed")
+    func longRecordedDuration() throws {
+        // 15 October 2026 from 08:00 to 20:30 in São Paulo: 750 minutes.
+        let start = date(2026, 10, 15, 8)
+        var draft = SessionCorrection(
+            original: .init(startedAt: start, endedAt: start.addingTimeInterval(750 * 60), dayKey: "2026-10-15"),
+            timeZone: saoPaulo,
+            exercises: [.init(id: UUID(), name: "Supino Reto (Barra)", sets: [entry(kg: "100", reps: "8")])]
+        )
+        #expect(draft.durationText == "750")
+        #expect(draft.isDurationValid)
+        #expect(draft.problem == nil)
+        #expect(draft.timing(now: date(2026, 10, 20, 12)) == draft.original)
+
+        // Another day keeps the 750 minutes recorded.
+        draft.dayKey = "2026-10-14"
+        let moved = try #require(draft.timing(now: date(2026, 10, 20, 12)))
+        #expect(moved.startedAt == date(2026, 10, 14, 8))
+        #expect(moved.endedAt.timeIntervalSince(moved.startedAt) == 750 * 60)
+
+        // Changed, it follows the limits; back to the 750 shown, it is the one recorded again.
+        for (text, valid) in [("751", false), ("700", false), ("0", false), ("600", true), ("750", true)] {
+            draft.durationText = text
+            #expect(draft.isDurationValid == valid, "\(text)")
+            #expect((draft.problem == .invalidDuration) == !valid, "\(text)")
+            #expect((draft.timing(now: date(2026, 10, 20, 12)) == nil) == !valid, "\(text)")
+        }
+    }
+
     @Test("It starts with the duration the detail shows: whole minutes, at least 1")
     func startingDuration() {
         #expect(correction().durationText == "55")

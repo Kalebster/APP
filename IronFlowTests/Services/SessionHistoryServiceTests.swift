@@ -152,6 +152,28 @@ struct SessionHistoryServiceTests {
         #expect(session.dayKey == TrainingDay.key(for: threeDaysBefore, in: timeZone))
     }
 
+    @Test("A session recorded with more than 600 minutes is corrected keeping its duration, which is checked only when changed")
+    func correctALongSession() throws {
+        let session = try finishedPush()
+        let start = session.startedAt
+        session.endedAt = start.addingTimeInterval(750 * 60)
+        harness.clock.advance(by: 12 * 3_600)
+        try harness.context.save()
+
+        var correction = SessionCorrection(session)
+        #expect(correction.durationText == "750")
+        correction.exercises[0].sets[0].repsText = "9"
+        try history.correct(session, with: correction)
+        #expect(session.startedAt == start)
+        #expect(session.endedAt == start.addingTimeInterval(750 * 60))
+        #expect(session.orderedExercises[0].orderedSetLogs[0].reps == 9)
+
+        var longer = SessionCorrection(session)
+        longer.durationText = "751"
+        #expect(throws: HistoryEditError.invalidCorrection(.invalidDuration)) { try history.correct(session, with: longer) }
+        #expect(session.endedAt == start.addingTimeInterval(750 * 60))
+    }
+
     @Test("A correction that cannot be saved is refused and changes nothing")
     func invalidCorrection() throws {
         let session = try finishedPush()
