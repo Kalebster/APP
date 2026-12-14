@@ -109,13 +109,18 @@ private struct HistoryScreen: View {
                 sort: sort
             )
         }
-        var olderDescriptor = FetchDescriptor(
+        _older = Query(Self.olderDescriptor(listedKeys: listedKeys, snapshots: snapshots))
+        _openMonths = State(initialValue: [currentMonthKey])
+    }
+
+    /// Whether there is a finished session (of the filter) older than the listed months: one is enough.
+    private static func olderDescriptor(listedKeys: [String], snapshots: [String]?) -> FetchDescriptor<Session> {
+        var descriptor = FetchDescriptor(
             predicate: HistorySummary.olderSessionsPredicate(listedKeys: listedKeys, snapshots: snapshots)
         )
-        olderDescriptor.fetchLimit = 1
-        olderDescriptor.propertiesToFetch = [\.dayKey]
-        _older = Query(olderDescriptor)
-        _openMonths = State(initialValue: [currentMonthKey])
+        descriptor.fetchLimit = 1
+        descriptor.propertiesToFetch = [\.dayKey]
+        return descriptor
     }
 
     private static var lastChangedDescriptor: FetchDescriptor<Session> {
@@ -206,6 +211,7 @@ private struct HistoryScreen: View {
         }
         .onAppear {
             PerformanceTrace.endAtNextFrame(.history)
+            measureOpeningQueries()
         }
     }
 
@@ -417,11 +423,24 @@ private struct HistoryScreen: View {
         var descriptor = FetchDescriptor<Session>(predicate: #Predicate { $0.endedAt != nil })
         descriptor.propertiesToFetch = [\.volumeKg, \.startedAt, \.endedAt, \.dayKey]
         do {
-            allTime = HistoryAllTime(try context.fetch(descriptor).map {
-                HistoryAllTime.Entry(volumeKg: $0.volumeKg, duration: $0.duration ?? 0, dayKey: $0.dayKey)
-            })
+            allTime = try PerformanceTrace.part("Histórico · Desde o começo") {
+                HistoryAllTime(try context.fetch(descriptor).map {
+                    HistoryAllTime.Entry(volumeKg: $0.volumeKg, duration: $0.duration ?? 0, dayKey: $0.dayKey)
+                })
+            }
         } catch {
             errorMessage = UserFacingError.message(for: error)
+        }
+    }
+
+    /// In the performance test only: what the queries of the opening that show nothing by themselves cost
+    /// ("Mostrar meses anteriores" and the session changed last, which reads "Desde o começo" again), each
+    /// read again apart once the Histórico is shown, so as not to add to its moment.
+    private func measureOpeningQueries() {
+        let olderDescriptor = Self.olderDescriptor(listedKeys: listedKeys, snapshots: snapshots)
+        PerformanceTrace.atNextFrameWhenReporting { [context] in
+            _ = PerformanceTrace.part("Histórico · meses anteriores") { try? context.fetch(olderDescriptor) }
+            _ = PerformanceTrace.part("Histórico · último treino mudado") { try? context.fetch(Self.lastChangedDescriptor) }
         }
     }
 

@@ -114,6 +114,25 @@ enum PerformanceTrace {
         }
     }
 
+    // MARK: - Parts
+
+    /// Runs `work` and, in an interface test with `-ui-perf`, writes the time it took to the log as
+    /// "Medição|<part>|<milliseconds>", the part named with " · " ("Histórico · Desde o começo"): a read
+    /// that takes part in a moment, shown apart in the CI's table, without a limit.
+    static func part<T>(_ name: String, _ work: () throws -> T) rethrows -> T {
+        guard isReporting else { return try work() }
+        let start = ContinuousClock.now
+        defer { report("Medição|\(name)\(nameSuffix)|\(milliseconds(start.duration(to: .now)))") }
+        return try work()
+    }
+
+    /// Calls `action` at the next frame, only in an interface test with `-ui-perf`: to measure apart, once
+    /// a moment has ended, the reads that take part in it.
+    static func atNextFrameWhenReporting(_ action: @escaping @MainActor () -> Void) {
+        guard isReporting else { return }
+        FrameTicker.once(action)
+    }
+
     // MARK: - Scrolling
 
     /// Watches the frames while a scroll view of `screen` scrolls, from when it starts moving to when it
