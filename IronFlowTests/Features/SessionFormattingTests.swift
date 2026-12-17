@@ -52,6 +52,23 @@ struct SessionFormattingTests {
         #expect(SessionFormatting.dateText(date, now: now, calendar: lisbon) == "11 de março, 02:30")
     }
 
+    @Test("The date follows the calendar it is given, not the device's: the Histórico gives the app's Gregorian one")
+    func dateInTheGivenCalendar() throws {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = try #require(TimeZone(identifier: "America/Sao_Paulo"))
+        var buddhist = Calendar(identifier: .buddhist)
+        buddhist.timeZone = gregorian.timeZone
+        let date = try #require(gregorian.date(from: DateComponents(year: 2025, month: 10, day: 4, hour: 19, minute: 30)))
+        let now = try #require(gregorian.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 12)))
+        #expect(SessionFormatting.dateText(date, now: now, calendar: gregorian) == "4 de outubro de 2025, 19:30")
+        // In the Buddhist calendar the same day is in 2568: the year comes from the calendar given.
+        let inBuddhist = SessionFormatting.dateText(date, now: now, calendar: buddhist)
+        #expect(inBuddhist.contains("2568"))
+        #expect(!inBuddhist.contains("2025"))
+        // The app's days are always Gregorian, so the Histórico never shows another calendar's year.
+        #expect(TrainingDay.calendar.identifier == .gregorian)
+    }
+
     /// A Gregorian calendar in São Paulo, so the day and the time do not depend on where the tests run.
     private func saoPauloCalendar() throws -> Calendar {
         var calendar = Calendar(identifier: .gregorian)

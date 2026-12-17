@@ -231,6 +231,73 @@ struct HistorySummaryTests {
         #expect(months.map(\.title) == ["Janeiro", "Dezembro 2026", "Outubro 2026"])
     }
 
+    @Test("\"Mostrar meses anteriores\": the next 4 months with a session before those listed, the empty ones skipped")
+    func olderMonths() {
+        let older = ["2026-05-02", "2026-03-10", "2026-03-01", "2025-12-25", "2025-11-01", "2025-09-09", "2025-06-01", ""]
+        #expect(HistorySummary.oldestMonth(adding: older, before: "2026-07-01") == "2025-11")
+        // The next time, from the oldest listed.
+        #expect(HistorySummary.oldestMonth(adding: older, before: "2025-11-01") == "2025-06")
+        // Fewer than 4 left: the oldest of them.
+        #expect(HistorySummary.oldestMonth(adding: ["2026-06-30", "2026-04-01"], before: "2026-07-01") == "2026-04")
+        // Days of the listed months are not older.
+        #expect(HistorySummary.oldestMonth(adding: ["2026-07-03", "2026-10-15", ""], before: "2026-07-01") == nil)
+        #expect(HistorySummary.oldestMonth(adding: [], before: "2026-07-01") == nil)
+
+        let keys = HistorySummary.listedKeys(today: today, oldestMonth: "2025-11", calendar: calendar)
+        #expect(keys.first == "2025-11-01")
+        #expect(keys.last == "2026-10-31")
+        // November and December 2025, and January to October 2026.
+        #expect(keys.count == 30 + 31 + 304)
+        // A month newer than those of the list changes nothing; a key that is not a month neither.
+        #expect(HistorySummary.listedKeys(today: today, oldestMonth: "2026-09", calendar: calendar).first == "2026-07-01")
+        #expect(HistorySummary.listedKeys(today: today, oldestMonth: "x", calendar: calendar).first == "2026-07-01")
+        #expect(HistorySummary.monthStart("2026-03", calendar: calendar) == date(2026, 3, 1))
+
+        let records = october + [
+            record("Push", "2026-03-10", minutes: 60, kg: 3_000),
+            record("Pull", "2026-02-02", minutes: 45, kg: 4_250),
+        ]
+        #expect(HistorySummary.months(records: records, today: today, calendar: calendar).map(\.id) == ["2026-10"])
+        let more = HistorySummary.months(records: records, today: today, oldestMonth: "2026-03", calendar: calendar)
+        #expect(more.map(\.id) == ["2026-10", "2026-03"])
+        #expect(more.map(\.title) == ["Outubro", "Março"])
+    }
+
+    @Test("\"Mostrar meses anteriores\" in the store: the sessions before the first day listed, of the filter; never one of a later day")
+    func olderSessionsInTheStore() throws {
+        let harness = try ServiceTestHarness()
+        let bench = try harness.insertSystemExercise(name: "Supino Reto (Barra)", muscleGroup: .chest, libraryKey: "bench-press")
+        let push = try harness.makeWorkout(name: "Push", items: [(bench, [.reps(8, 10, kg: 100)])])
+        let pull = try harness.makeWorkout(name: "Pull", items: [(bench, [.reps(8, 10, kg: 100)])])
+        func finished(_ workout: Workout, on dayKey: String) throws {
+            harness.clock.advance(by: 86_400)
+            let session = try harness.sessions.startSession(from: workout)
+            try harness.sessions.completeSet(session.orderedExercises[0].orderedSetLogs[0], weightKg: 100, reps: 8)
+            harness.clock.advance(by: 45 * 60)
+            try harness.sessions.finishSession(session)
+            // The day it counts for, as if it had been done then.
+            session.dayKey = dayKey
+            try harness.context.save()
+        }
+        try finished(push, on: "2026-06-30")
+        try finished(pull, on: "2026-05-04")
+        try finished(push, on: "2026-10-15")
+        // Done in a time zone ahead of the phone's: its day comes after those listed, not before them.
+        try finished(push, on: "2026-11-01")
+
+        let listed = HistorySummary.listedKeys(today: today, calendar: calendar)
+        #expect(listed.first == "2026-07-01")
+        func older(_ snapshots: [String]?) throws -> [String] {
+            try harness.context.fetch(FetchDescriptor(
+                predicate: HistorySummary.olderSessionsPredicate(listedKeys: listed, snapshots: snapshots),
+                sortBy: [SortDescriptor(\Session.dayKey, order: .reverse)]
+            )).map(\.dayKey)
+        }
+        #expect(try older(nil) == ["2026-06-30", "2026-05-04"])
+        #expect(try older(["Push"]) == ["2026-06-30"])
+        #expect(try older(["Pull"]) == ["2026-05-04"])
+    }
+
     // MARK: - Rows
 
     @Test("A row: the day as \"qui, 15\", read in full, and \"55 min · 8,1 t\"")

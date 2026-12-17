@@ -10,11 +10,15 @@ subsystem com.ironflow.app and the category performance (IronFlow/App/Performanc
   Rolagem|<screen>|<milliseconds late>|<milliseconds>  one scrolling: the time its frames came late and
                                                           the time it lasted.
 
+A moment's name with " · " is a part of a moment ("Histórico · Desde o começo"): a read measured apart,
+shown in its own table, without a limit.
+
 The test measures the same moments on a store without sessions, whose names end in " (sem dados)": what
 the simulator and the build take by themselves, on the same machine (the openings alternate, five of
 each). What the 3 years add is the median with them minus the median without data (for the scrolling,
 the frames late per second with them minus without data; all of it, for a screen too short to scroll
-without data).
+without data). The Histórico filtered has no counterpart without data, which has no workout to filter by:
+it is compared with the Histórico without data, from its tab (BASELINES).
 
 This script reads the simulator's log of the run (log show --style ndjson) and, with --migration-log,
 the log of the unit test that migrates a version 8 store with 3 years (MigrationTests), which prints
@@ -38,8 +42,15 @@ LIMITS = {
     "Abertura": 1500,
     "Início": 300,
     "Histórico": 300,
+    "Histórico (filtro)": 300,
+    "Ano": 300,
     "✓": 50,
     "Tecla": 50,
+}
+# Without sessions there is no workout to filter by: the Histórico filtered is compared with the
+# Histórico without data, from its tab.
+BASELINES = {
+    "Histórico (filtro)": "Histórico",
 }
 # Frames late, in milliseconds per second of scrolling.
 SCROLL_LIMIT = 5
@@ -47,6 +58,8 @@ SCROLL_SCREENS = ["Início", "Histórico"]
 FAIL_FACTOR = 2
 # The end of the names of the moments measured without sessions.
 EMPTY = " (sem dados)"
+# In the name of a part of a moment, measured apart and shown without a limit.
+PART_MARK = " · "
 
 
 def messages(path):
@@ -107,11 +120,11 @@ def report(moments, scrolls, migrations=None):
     problems, rows = [], []
     for moment, limit in LIMITS.items():
         values = moments.get(moment, [])
-        empty = moments.get(moment + EMPTY, [])
+        empty = moments.get(BASELINES.get(moment, moment) + EMPTY, [])
         empty_median = statistics.median(empty) if empty else None
         empty_text = f"{number(empty_median)} ms" if empty else "—"
         if not values or not empty:
-            missing = moment if not values else moment + EMPTY
+            missing = moment if not values else BASELINES.get(moment, moment) + EMPTY
             problems.append(f"{missing}: nenhuma medida no log.")
             median_text = f"{number(statistics.median(values))} ms" if values else "—"
             slowest_text = f"{number(max(values))} ms" if values else "—"
@@ -144,6 +157,15 @@ def report(moments, scrolls, migrations=None):
             f"| {screen} | {len(entries)} | {number(ratio)} ms/s | {empty_ratio} | {signed(added, 'ms/s')} | {SCROLL_LIMIT} ms/s | {state} |"
         )
 
+    part_rows = []
+    for part in sorted(name for name in moments if PART_MARK in name and not name.endswith(EMPTY)):
+        values = moments[part]
+        empty = moments.get(part + EMPTY, [])
+        empty_text = f"{number(statistics.median(empty))} ms" if empty else "—"
+        part_rows.append(
+            f"| {part} | {len(values)} + {len(empty)} | {number(statistics.median(values))} ms | {number(max(values))} ms | {empty_text} |"
+        )
+
     lines = [
         "## Desempenho com 3 anos de treino",
         "",
@@ -157,11 +179,22 @@ def report(moments, scrolls, migrations=None):
         "|---|---|---|---|---|---|---|---|",
         *rows,
         "",
+        *(f"O Sem dados de {moment} é o do {baseline}: sem treino não há o que filtrar." for moment, baseline in BASELINES.items()),
+        "",
         "| Rolagem | Rolagens | Atraso por segundo | Sem dados | Os 3 anos acrescentam | Limite | Situação |",
         "|---|---|---|---|---|---|---|",
         *scroll_rows,
         "",
     ]
+    if part_rows:
+        lines += [
+            "As partes medidas à parte (cada leitura, sem limite: só mostradas):",
+            "",
+            "| Parte | Medidas (com + sem dados) | Mediana | Mais lenta | Sem dados |",
+            "|---|---|---|---|---|",
+            *part_rows,
+            "",
+        ]
     if migrations is not None:
         if migrations:
             for what, values in migrations.items():

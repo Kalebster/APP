@@ -307,6 +307,38 @@ final class ExerciseDetailUITests: IronFlowUITestCase {
         XCTAssertFalse(element("exercise.chart.plot", in: app).exists, "The chart still plots the deleted session")
     }
 
+    /// "Apagar treino" in the ⋯ of a session opened here: back on this exercise, read again, with the
+    /// notice; the exercise's screen does not close with the session's.
+    @MainActor
+    func testDeleteASessionOpenedHere() throws {
+        continueAfterFailure = false
+        let app = launchOnTab(
+            "Exercícios",
+            seed: ["workout:Push:Supino Reto (Barra)", "finished:Push:2"],
+            extraArguments: longToastArguments
+        )
+        openExercise("Supino Reto", search: "supino reto barra", equipment: "barbell", in: app)
+        scrollToBottom(in: app)
+        let count = element("exercise.history.count", in: app)
+        XCTAssertEqual(count.label, "2 treinos")
+        let session = app.buttons.matching(identifier: "exercise.history.session").firstMatch
+        XCTAssertTrue(session.waitForExistence(timeout: 10), "No session card")
+        session.tap()
+
+        let menu = app.buttons["history.detail.menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 10), "Session detail not opened")
+        let delete = app.buttons["history.detail.delete"]
+        tap(menu, in: app, until: { delete.exists }, "The ⋯ did not open")
+        delete.tap()
+        let confirmation = app.alerts.buttons["Apagar"]
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 10), "No Apagar in the question")
+        confirmation.tap()
+        XCTAssertTrue(waitForToast("Treino apagado", in: app), "No notice after deleting")
+        XCTAssertTrue(waitForLabel(of: count, toBe: "1 treino"), "The history was not read again: \(count.label)")
+        waitForExerciseScreen(of: "Supino Reto", in: app)
+        XCTAssertTrue(app.buttons["exercise.back"].isHittable, "Not on the exercise's screen")
+    }
+
     @MainActor
     func testThreeYearsOpenWithoutHanging() throws {
         continueAfterFailure = false

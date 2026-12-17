@@ -39,17 +39,11 @@ Uma linha por etapa (nome e PR); o detalhe de cada uma está em `ROTEIRO-conclui
 - Ajustar o treino na hora, parte 1 — Substituir exercício e músculos à mostra (PR #43).
 - S5 — Histórico completo, parte 1 (PR #44).
 - Ajustar o treino na hora — parte 2: mover o treino de hoje para outro dia, atualizar o treino planejado ao concluir, deslizar a série, ordenar segurando, regiões dos músculos e "+N" dos grupos (PR #45).
+- S5 — Histórico completo, parte 2: corrigir e apagar um treino concluído, filtro por treino, calendário com Mês e Ano, dia com treino que abre o treino, meses anteriores e "Desde o começo" (PR #47).
 
 ## Próximas etapas
 
 Ordem aprovada pelo dono até o lançamento, nesta sequência. Cada etapa tem protótipo aprovado antes de qualquer tela nova e começa com /clear na mesma conversa do Code. Sem recursos sociais.
-
-### S5 — Histórico completo, parte 2
-- Protótipo aprovado antes.
-- Filtros.
-- Apagar ou corrigir um treino concluído.
-- Mapa do ano com os dias treinados.
-- O total de kg levantados desde o começo.
 
 ### Notas e esforço
 - M3 — Nota fixa por exercício.
@@ -170,7 +164,6 @@ Ideia 3 do dono; desenho no protótipo, aba Treinos › Cardio.
 - Conferir no iPhone de verdade a seleção de texto com toque duplo e a lupa nos campos de série do editor (o CI não testa).
 - Ícone do app.
 - Mensagem amigável na tela de erro ao abrir os dados.
-- Datas do Histórico e dos treinos recentes com o calendário do app (`TrainingDay.calendar`) em vez do calendário do aparelho: hoje o `SessionFormatting` usa o do aparelho por padrão, e num calendário budista ou japonês o ano sai errado.
 - A biblioteca de 1.525 exercícios é lida e conferida a cada abertura, antes da primeira tela; guardar a versão aplicada e pular quando for a mesma, gravando a versão só quando a correção dos nomes terminar sem nenhum nome mantido (`keptNameKeys` vazio).
 - Revisar, com o dono, quais equipamentos são comuns e quais ficam em cinza em cada exercício da lista base: alguns estão trocados (ex.: máquina em cinza onde é comum). O funcionamento fica como está (dono, 26/11).
 - Segurança (plano de 27/11):
@@ -223,6 +216,18 @@ Detalhes pequenos achados no caminho ficam aqui e não viram etapa sozinhos: cad
 - Programação semanal com o maior texto, em 375 pt (171-375): o título quebra no meio da palavra ("Programaçã" / "o semanal"), porque "Programação" não cabe numa linha. Em 402 e 430 pt cabe. Achado nos screenshots das larguras da parte 2 do "Ajustar o treino na hora"; vem de antes da etapa.
 - "Remover série" da folha do tipo, no treino em andamento: ao remover a série que começou o descanso, o descanso continua (o "Apagar" do deslizar já encerra o descanso e limpa o aviso de descanso pronto, como pede o protótipo). Achado do /code-review na parte 2 do "Ajustar o treino na hora"; vem de antes da etapa.
 - Editor do peso no Início, no teste `HomeUITests.testWeightEditorShowsTheLatestRecords`: o toque no "+" se perdeu uma vez (run 48896209273, parte 1) e o peso salvo ficou 80,4 kg em vez de 80,5. Usar no "+" desse teste o toque confirmado (`tap(_:in:until:_:)`: espera o botão parado e toca de novo só se o campo não mudou), na próxima etapa que mexer no Início (resposta 3A do dono na estabilização dos testes de 375 e 430 pt).
+- Testes de interface instáveis, de antes da S5 parte 2, que falharam às vezes no CI sem relação com a etapa. Vão para uma etapa própria de estabilização (resposta 5A do dono ao relatório do PR #47):
+  - `HomeScreenUITests.testNothingPlannedInvitesToPlanTheWeek`: "Início not shown again" (o Início não volta a aparecer depois da Programação);
+  - `MoveWorkoutUITests.testTheWorkoutOfTheOtherDayComesToTodayAndThePlanShowsTheSwap`: "Back button not reachable" (já tinha falhado numa etapa anterior). A causa, vista na árvore da tela do run 49308631890 (falhou em 4 de 5 execuções): o 2º toque do toque duplo em "Desfazer" cai na linha de segunda-feira, que sobe para o lugar do aviso que sumiu, e abre a folha "Segunda"; a área de fechar dessa folha cobre o voltar. Uma pessoa que toca duas vezes no "Desfazer" também abre essa folha;
+  - `HomeWeekUITests.testMarkAndUnmarkToday`: o toque no "Desmarcar" se perdeu (run 49070158184, 1ª tentativa);
+  - `ExerciseBaseUITests.testRowsChooseTheCombination`: "Fechada not chosen" (run 49308631890, 3ª tentativa): o toque na pegada Fechada se perdeu; o teste usa o toque simples, sem o toque confirmado (`tap(_:in:until:_:)`).
+- Defeito real no Mover treino (resposta K do dono ao 2º relatório do PR #47; entra na etapa dos testes instáveis): o toque duplo em "Desfazer" abre a folha de "Segunda", porque o 2º toque cai na linha de segunda-feira, que sobe para o lugar do aviso que sumiu. Regra: botões agem uma vez só. É a causa do teste instável do Mover treino acima.
+- Histórico, medidas acima de 1 pt contra o protótipo v84 (resposta B do dono ao 2º relatório do PR #47), para a próxima etapa que mexer no Histórico. Δ = app − protótipo, em 402 pt:
+  - detalhe do treino (156): título −2,7; data −1,7; cartões de exercício +1 pt a cada um (97,3 × 97 de altura e 10,7 × 10 entre eles), de +1,7 no 2º até +4,7 no 5º;
+  - "Desde o começo" (152, 153, 185 e 186): a linha embaixo do número +1,4 e o cartão 1,3 pt mais alto;
+  - as diferenças dos títulos das folhas (Mês, Ano, filtro e tipo da série) vêm das folhas nativas do iOS: o protótipo vai copiar o app.
+- Detalhe do treino (156): o número da série válida não tem círculo; no protótipo tem um círculo cinza (resposta J do dono ao 2º relatório do PR #47).
+- Medida de rolagem do job de desempenho mais estável (resposta L do dono ao 2º relatório do PR #47; muda o CI, aprovado): com o mesmo código, a "Rolagem do Início" variou de 0 a 66 ms/s com 3 anos e de 0 a 54 sem dados, e derrubou 4 rodadas (por exemplo, run 49974012232: +12,6 ms/s na 1ª tentativa e −3,2 na 2ª). Usar mais rolagens ou a mediana de cada rolagem.
 
 ## Pendências da vistoria
 

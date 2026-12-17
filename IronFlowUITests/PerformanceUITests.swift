@@ -2,7 +2,7 @@ import XCTest
 
 /// The app with 3 years of training (`training-years:3`: 624 sessions and 14 560 sets, and a body
 /// weight a week) on a store on disk: its opening, the Início and the Histórico from their tabs, the
-/// scrolling of both, and the ✓ and the typing in a session. The same moments are measured on a store
+/// scrolling of both, the Histórico filtered, the calendar's year, and the ✓ and the typing in a session. The same moments are measured on a store
 /// without sessions (`-ui-perf-empty`), so what the 3 years add is told apart from what the simulator and
 /// the build take by themselves, on the same machine: the openings alternate, five of each, one without
 /// data and one with the 3 years in turn, and the last of each goes on through the other moments. The app
@@ -96,6 +96,7 @@ final class PerformanceUITests: IronFlowUITestCase, CountsByPeriod {
         for _ in 0..<5 {
             app.swipeDown()
         }
+        goThroughTheFilterAndTheYear(of: app, hasSessions: hasSessions)
 
         openTab("Treinos", in: app)
         startWorkout(named: "Push", in: app)
@@ -113,6 +114,40 @@ final class PerformanceUITests: IronFlowUITestCase, CountsByPeriod {
         for done in 1...5 {
             unchecked.firstMatch.tap()
             XCTAssertTrue(waitForLabel(of: element("session.progress", in: app), containing: "\(done) de "), "Progress: \(element("session.progress", in: app).label)")
+        }
+    }
+
+    /// The Histórico filtered by Push and back to all of it, 3 times, and the calendar's year, 3 times. Without
+    /// sessions there is no workout to filter by: only the year.
+    @MainActor
+    private func goThroughTheFilterAndTheYear(of app: XCUIApplication, hasSessions: Bool) {
+        if hasSessions {
+            let strip = element("history.filter.strip", in: app)
+            for _ in 0..<3 {
+                app.buttons["history.filter"].tap()
+                let push = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "history.filter.option", "Push, ")).firstMatch
+                XCTAssertTrue(push.waitForExistence(timeout: 10), "Push not in the filter")
+                push.tap()
+                XCTAssertTrue(waitForLabel(of: app.buttons["history.filter.apply"], containing: "Mostrar "), "Filter not applicable")
+                app.buttons["history.filter.apply"].tap()
+                XCTAssertTrue(waitForLabel(of: strip, toBe: "Só Push"), "Histórico not filtered")
+                app.buttons["history.filter.clear"].tap()
+                XCTAssertTrue(strip.waitForNonExistence(timeout: 10), "Filter not taken off")
+            }
+        }
+        let yearMode = app.buttons["history.calendar.yearMode"]
+        let summary = element("history.calendar.summary", in: app)
+        for _ in 0..<3 {
+            app.buttons["history.calendar"].tap()
+            XCTAssertTrue(yearMode.waitForExistence(timeout: 10), "Calendar not opened")
+            yearMode.tap()
+            XCTAssertTrue(element("history.calendar.year", in: app).waitForExistence(timeout: 10), "Year not shown")
+            XCTAssertTrue(waitForLabel(of: summary, containing: " em 20"), "Year without its count: \(summary.label)")
+            if hasSessions {
+                XCTAssertFalse(summary.label.hasPrefix("0 treinos"), "The year has no session")
+            }
+            app.buttons["history.calendar.close"].tap()
+            XCTAssertTrue(yearMode.waitForNonExistence(timeout: 10), "Calendar not closed")
         }
     }
 

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A finished session, read-only: the day and time it started, its duration and its volume at the top, and
+/// A finished session, read-only (`HistorySessionScreen` gives it its title and its ⋯): the day and time it started, its duration and its volume at the top, and
 /// each exercise in the card of an exercise's history (`ExerciseSetRow`): the sets done in two columns, each
 /// with its number in the color of its type and "kg × reps". It receives plain values only, so it never
 /// reads or changes the store, the planned workout or the exercise library.
@@ -35,7 +35,6 @@ struct HistorySessionDetailView: View {
         .screenBackground()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("history.detail")
-        .navigationTitle(detail.name)
     }
 
     /// "15 de outubro, 18:04", then the duration and the volume side by side; one below the other with the

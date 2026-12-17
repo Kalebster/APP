@@ -60,15 +60,18 @@ enum SessionFormatting {
         return String(localized: "\(hours) h \(String(format: "%02ld", rest))")
     }
 
-    /// "7 de outubro, 19:30"; the year is added for another year: "7 de outubro de 2025, 19:30". In the
-    /// time zone of `calendar`: a session's own (`Session.calendar`) shows the day and the time of where it
-    /// was done.
+    /// "7 de outubro, 19:30"; the year is added for another year: "7 de outubro de 2025, 19:30". In
+    /// `calendar` and its time zone: a session's own (`Session.calendar`) shows the day and the time of where
+    /// it was done, always in the Gregorian calendar of the app (`TrainingDay.calendar`), whatever the
+    /// device's.
     static func dateText(_ date: Date, now: Date = AppClock.now, calendar: Calendar = .current) -> String {
         let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
         var dayStyle = Date.FormatStyle.dateTime.day().month(.wide).locale(locale)
+        dayStyle.calendar = calendar
         dayStyle.timeZone = calendar.timeZone
         let day = date.formatted(sameYear ? dayStyle : dayStyle.year())
         var timeStyle = Date.FormatStyle.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(locale)
+        timeStyle.calendar = calendar
         timeStyle.timeZone = calendar.timeZone
         let time = date.formatted(timeStyle)
         return "\(day), \(time)"
@@ -92,9 +95,10 @@ enum SessionFormatting {
         "\(weekdayAbbreviation(calendar.component(.weekday, from: date))), \(shortDateText(date, now: now, calendar: calendar))"
     }
 
-    /// "sexta-feira, 16 de outubro", in the time zone of `calendar`: what VoiceOver reads for a date.
+    /// "sexta-feira, 16 de outubro", in `calendar` and its time zone: what VoiceOver reads for a date.
     static func longDateText(_ date: Date, calendar: Calendar = .current) -> String {
         var style = Date.FormatStyle.dateTime.weekday(.wide).day().month(.wide).locale(locale)
+        style.calendar = calendar
         style.timeZone = calendar.timeZone
         return date.formatted(style)
     }

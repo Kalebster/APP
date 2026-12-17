@@ -122,6 +122,9 @@ enum Theme {
         /// The outline of the region whose muscle is chosen: white at 55% (the same value as
         /// `currentCheckBorder`).
         static let openRegionBorder = Color(.currentCheckBorder)
+        /// A control raised over a card (#2A2A2E): the number of a set in "Corrigir treino", its "Salvar"
+        /// unavailable, the dots of the calendar's year and the track of its "Mês | Ano".
+        static let raisedControlBackground = Color(.raisedControlBackground)
     }
 
     enum Metrics {

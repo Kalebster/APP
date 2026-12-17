@@ -74,6 +74,16 @@ enum SessionError: Error, Equatable {
     case setNotRestorable
 }
 
+/// "Corrigir treino" or "Apagar treino" on a session that cannot take it.
+enum HistoryEditError: Error, Equatable {
+    /// The session was deleted meanwhile.
+    case sessionMissing
+    /// The session is the one in progress: only finished sessions are corrected or deleted here.
+    case sessionNotFinished
+    /// The correction cannot be saved, for this reason.
+    case invalidCorrection(SessionCorrection.Problem)
+}
+
 /// A marking of a day trained outside the app that the rules do not allow.
 enum ExternalWorkoutError: Error, Equatable {
     /// The day has not come yet.

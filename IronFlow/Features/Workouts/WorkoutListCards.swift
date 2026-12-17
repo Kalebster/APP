@@ -195,13 +195,16 @@ struct RecentSessionRow: View {
 
     var body: some View {
         let name = SessionFormatting.name(session.workoutNameSnapshot)
+        // The app's Gregorian calendar, in the phone's time zone as before: never the phone's own calendar
+        // (a Buddhist or Japanese one would show another year).
+        let calendar = TrainingDay.calendar
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(name)
                     .scaledFont(14, weight: .bold)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
-                Text(verbatim: "\(SessionFormatting.weekdayDateText(session.startedAt)) · \(SessionFormatting.timeText(session.startedAt))")
+                Text(verbatim: "\(SessionFormatting.weekdayDateText(session.startedAt, calendar: calendar)) · \(SessionFormatting.timeText(session.startedAt, calendar: calendar))")
                     .scaledFont(12)
                     .foregroundStyle(Theme.Colors.secondaryText)
             }
@@ -222,7 +225,8 @@ struct RecentSessionRow: View {
         .accessibilityLabel(Text(SessionFormatting.recentAccessibilityText(
             name: name,
             startedAt: session.startedAt,
-            duration: session.duration
+            duration: session.duration,
+            calendar: calendar
         )))
         .accessibilityHint(Text("Abre o detalhe do treino."))
     }

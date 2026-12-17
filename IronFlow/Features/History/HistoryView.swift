@@ -1,68 +1,146 @@
 import SwiftData
 import SwiftUI
 
-/// The Histórico tab, as the prototype's: the title with the period and the calendar, the periods of 7, 30,
-/// 60 and 90 days, the "Resumo do período" with up to 4 indicators, the volume by day or by week, and the
-/// list TREINOS, by month: the current month open and the 3 before it closed. Older months are only in the
-/// calendar. Days marked as trained outside the app are not part of it: they have no time and no volume.
+/// The Histórico tab, as the prototype's: the title with the period, the filter and the calendar, the
+/// periods of 7, 30, 60 and 90 days, the strip of the filter ("Só Push"), the "Resumo do período" with up
+/// to 4 indicators, the volume by day or by week, the list TREINOS, by month (the current month open and
+/// the 3 before it closed; "Mostrar meses anteriores" adds the next 4 with a session), and "Desde o
+/// começo". Days marked as trained outside the app are not part of it: they have no time and no volume.
 ///
 /// Only the finished sessions of the listed months are read, with the totals they recorded when they were
 /// finished (`SessionTotals`): their sets are never opened, and their exercises only for the names in the
-/// rows of an open month.
+/// rows of an open month. The filter (`HistoryFilter`) narrows the resumo, the chart, the list and the
+/// calendar; it is kept while the app is open. "Desde o começo" ignores the period and the filter.
 struct HistoryView: View {
     /// The moment the period, the months and the calendar are counted from; follows the day.
     @State private var now = AppClock.now
+    /// The workouts of the filter, by the name the list shows, in the order chosen; empty shows them all.
+    @State private var filter: [String] = []
+    /// The oldest month listed after "Mostrar meses anteriores" ("2026-03"); `nil`: the 4 of the list.
+    @State private var oldestMonth: String?
 
     var body: some View {
         let calendar = TrainingDay.calendar
-        let monthKey = HistorySummary.currentMonthKey(today: now, calendar: calendar)
         HistoryScreen(
-            listedKeys: HistorySummary.listedKeys(today: now, calendar: calendar),
-            currentMonthKey: monthKey,
+            listedKeys: HistorySummary.listedKeys(today: now, oldestMonth: oldestMonth, calendar: calendar),
+            snapshots: filter.isEmpty ? nil : HistoryFilter.snapshots(for: filter),
+            currentMonthKey: HistorySummary.currentMonthKey(today: now, calendar: calendar),
             now: now,
-            calendar: calendar
+            calendar: calendar,
+            filter: $filter,
+            oldestMonth: $oldestMonth
         )
-        // Another month reads other sessions: new queries, with the new current month open.
-        .id(monthKey)
         .updatingCurrentDate($now)
         .navigationDestination(for: Session.self) { session in
-            HistorySessionDetailView(detail: HistorySessionDetail(session))
+            HistorySessionScreen(session: session)
         }
     }
 }
 
-/// The screen of one month: its queries are built from the days of the listed months when it is created.
+/// The screen: its queries are built from the listed days and the filter each time they change, while what
+/// is open on it (the months, a sheet, the scroll) stays.
 private struct HistoryScreen: View {
+    let listedKeys: [String]
+    /// The recorded names of the filter (`HistoryFilter.snapshots(for:)`); `nil` without a filter.
+    let snapshots: [String]?
+    let currentMonthKey: String
     let now: Date
     let calendar: Calendar
+    @Binding var filter: [String]
+    @Binding var oldestMonth: String?
 
-    /// The finished sessions of the listed months, the most recent first.
+    @Environment(\.modelContext) private var context
+    @Environment(HistoryChanges.self) private var historyChanges: HistoryChanges?
+    /// The finished sessions of the listed months (of the filter), the most recent first.
     @Query private var sessions: [Session]
-    /// A finished session of any day: whether there are only sessions older than the listed months.
-    @Query(HistoryScreen.anyFinishedDescriptor) private var anyFinished: [Session]
+    /// A finished session (of the filter) older than the listed months: "Mostrar meses anteriores".
+    @Query private var older: [Session]
+    /// The finished session changed last: "Desde o começo" is read again when another one is finished.
+    @Query(HistoryScreen.lastChangedDescriptor) private var lastChanged: [Session]
     @AppStorage(HistoryPeriod.preferenceKey, store: AppPreferences.store) private var period: HistoryPeriod = .standard
     @AppStorage(HistorySummary.metricsPreferenceKey, store: AppPreferences.store) private var storedMetrics: String?
     /// The months open in the list: the current one at first.
     @State private var openMonths: Set<String>
     @State private var isCustomizing = false
     @State private var isShowingCalendar = false
+    /// "Filtrar treinos", open with its names.
+    @State private var filterChoice: HistoryFilterChoice?
+    /// "Desde o começo"; `nil` without any finished session.
+    @State private var allTime: HistoryAllTime?
+    /// What `allTime` was read for: the tab opened again does not read every session again, only another
+    /// session finished, or one corrected or deleted, does.
+    @State private var allTimeReadFor: AllTimeTrigger?
+    /// What a day tapped in the calendar opens, once the calendar has closed.
+    @State private var calendarOutcome: HistoryCalendarOutcome?
+    /// The sessions of a day of the calendar with more than one, to choose from.
+    @State private var dayChoice: HistoryDayChoice?
+    /// The session chosen among those of a day, opened once its sheet has closed.
+    @State private var chosenSessionID: UUID?
+    /// A session opened from the calendar.
+    @State private var openedSession: Session?
+    @State private var errorMessage: String?
 
-    init(listedKeys: [String], currentMonthKey: String, now: Date, calendar: Calendar) {
+    init(
+        listedKeys: [String],
+        snapshots: [String]?,
+        currentMonthKey: String,
+        now: Date,
+        calendar: Calendar,
+        filter: Binding<[String]>,
+        oldestMonth: Binding<String?>
+    ) {
+        self.listedKeys = listedKeys
+        self.snapshots = snapshots
+        self.currentMonthKey = currentMonthKey
         self.now = now
         self.calendar = calendar
-        _sessions = Query(
-            filter: #Predicate<Session> { session in
-                session.endedAt != nil && listedKeys.contains(session.dayKey)
-            },
-            sort: [SortDescriptor(\Session.startedAt, order: .reverse), SortDescriptor(\Session.createdAt, order: .reverse)]
-        )
+        _filter = filter
+        _oldestMonth = oldestMonth
+        let sort = [SortDescriptor(\Session.startedAt, order: .reverse), SortDescriptor(\Session.createdAt, order: .reverse)]
+        if let snapshots {
+            _sessions = Query(
+                filter: #Predicate<Session> { session in
+                    session.endedAt != nil && listedKeys.contains(session.dayKey) && snapshots.contains(session.workoutNameSnapshot)
+                },
+                sort: sort
+            )
+        } else {
+            _sessions = Query(
+                filter: #Predicate<Session> { session in
+                    session.endedAt != nil && listedKeys.contains(session.dayKey)
+                },
+                sort: sort
+            )
+        }
+        _older = Query(Self.olderDescriptor(listedKeys: listedKeys, snapshots: snapshots))
         _openMonths = State(initialValue: [currentMonthKey])
     }
 
-    private static var anyFinishedDescriptor: FetchDescriptor<Session> {
-        var descriptor = FetchDescriptor<Session>(predicate: #Predicate { $0.endedAt != nil })
+    /// Whether there is a finished session (of the filter) older than the listed months: one is enough.
+    private static func olderDescriptor(listedKeys: [String], snapshots: [String]?) -> FetchDescriptor<Session> {
+        var descriptor = FetchDescriptor(
+            predicate: HistorySummary.olderSessionsPredicate(listedKeys: listedKeys, snapshots: snapshots)
+        )
         descriptor.fetchLimit = 1
+        descriptor.propertiesToFetch = [\.dayKey]
         return descriptor
+    }
+
+    private static var lastChangedDescriptor: FetchDescriptor<Session> {
+        var descriptor = FetchDescriptor<Session>(
+            predicate: #Predicate { $0.endedAt != nil },
+            sortBy: [SortDescriptor(\Session.updatedAt, order: .reverse)]
+        )
+        descriptor.fetchLimit = 1
+        descriptor.propertiesToFetch = [\.updatedAt]
+        return descriptor
+    }
+
+    /// What "Desde o começo" is read again for: another session finished, or one corrected or deleted.
+    private struct AllTimeTrigger: Equatable {
+        let lastChangedID: UUID?
+        let lastChangedAt: Date?
+        let version: Int?
     }
 
     var body: some View {
@@ -75,9 +153,20 @@ private struct HistoryScreen: View {
                 HistoryPeriodPicker(selection: $period)
                     // 14 below the title, as in the prototype.
                     .padding(.top, -10)
+                if !filter.isEmpty {
+                    HistoryFilterStrip(names: filter) {
+                        PerformanceTrace.begin(.historyFilter)
+                        filter = []
+                    }
+                    // 10 below the periods, as in the prototype.
+                    .padding(.top, -14)
+                }
                 summary(periodRecords)
                 chart(periodRecords)
                 list(records)
+                if let allTime {
+                    allTimeSection(allTime)
+                }
             }
             .padding(.horizontal, Theme.Metrics.screenPadding)
             .padding(.top, 21)
@@ -89,14 +178,43 @@ private struct HistoryScreen: View {
         .sheet(isPresented: $isCustomizing) {
             HistoryCustomizeSheet(storedMetrics: $storedMetrics)
         }
-        .sheet(isPresented: $isShowingCalendar) {
-            HistoryCalendarSheet(today: now, calendar: calendar)
+        .sheet(item: $filterChoice) { choice in
+            HistoryFilterSheet(chosen: filter, choice: choice) { names in
+                guard names != filter else { return }
+                PerformanceTrace.begin(.historyFilter)
+                filter = names
+            }
+        }
+        .sheet(isPresented: $isShowingCalendar, onDismiss: actOnCalendarOutcome) {
+            HistoryCalendarSheet(today: now, calendar: calendar, snapshots: snapshots, filter: filter) { outcome in
+                calendarOutcome = outcome
+            }
+        }
+        .sheet(item: $dayChoice, onDismiss: openChosenSession) { choice in
+            HistoryDaySheet(choice: choice) { id in
+                chosenSessionID = id
+            }
+        }
+        .navigationDestination(item: $openedSession) { session in
+            HistorySessionScreen(session: session)
+        }
+        .errorAlert($errorMessage)
+        .onChange(of: snapshots) {
+            PerformanceTrace.endAtNextFrame(.historyFilter)
+        }
+        // Another month: the new current month open, the others closed.
+        .onChange(of: currentMonthKey) { _, month in
+            openMonths = [month]
+        }
+        .task(id: allTimeTrigger) {
+            loadAllTime(for: allTimeTrigger)
         }
         .onScrollPhaseChange { old, new in
             PerformanceTrace.scrollPhaseChanged(on: "Histórico", from: old, to: new)
         }
         .onAppear {
             PerformanceTrace.endAtNextFrame(.history)
+            measureOpeningQueries()
         }
     }
 
@@ -106,7 +224,7 @@ private struct HistoryScreen: View {
     /// iOS: each title goes a point lower, taken from the space below it, so what follows stays in place.
     private static let sectionTitleDrop: CGFloat = 1
 
-    /// "Histórico", "Últimos 30 dias" and the calendar.
+    /// "Histórico", "Últimos 30 dias", the filter and the calendar.
     private var header: some View {
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
@@ -120,8 +238,16 @@ private struct HistoryScreen: View {
                     .accessibilityIdentifier("history.subtitle")
             }
             Spacer(minLength: 8)
-            HistoryCalendarButton {
-                isShowingCalendar = true
+            // 27 between the two icons: each answers 44 points to the touch.
+            HStack(spacing: 0) {
+                HistoryFilterButton(isOn: !filter.isEmpty) {
+                    // One sheet, even with a double tap.
+                    guard filterChoice == nil else { return }
+                    filterChoice = .read(in: context)
+                }
+                HistoryCalendarButton {
+                    isShowingCalendar = true
+                }
             }
         }
     }
@@ -161,10 +287,10 @@ private struct HistoryScreen: View {
         }
     }
 
-    /// TREINOS: the listed months with a session, the open ones with their sessions; without any session,
-    /// a card that says so.
+    /// TREINOS: the listed months with a session, the open ones with their sessions, and "Mostrar meses
+    /// anteriores" while there are older sessions; without any session, a card that says so.
     private func list(_ records: [HistoryRecord]) -> some View {
-        let months = HistorySummary.months(records: records, today: now, calendar: calendar)
+        let months = HistorySummary.months(records: records, today: now, oldestMonth: oldestMonth, calendar: calendar)
         let byID = Dictionary(sessions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return VStack(alignment: .leading, spacing: 10) {
             SectionTitle("Treinos")
@@ -172,7 +298,7 @@ private struct HistoryScreen: View {
                 .padding(.top, 14 + Self.sectionTitleDrop)
                 .padding(.bottom, 2 - Self.sectionTitleDrop)
             if months.isEmpty {
-                emptyList(hasOlderSessions: !anyFinished.isEmpty)
+                emptyList(hasOlderSessions: !older.isEmpty)
             } else {
                 ForEach(months) { month in
                     HistoryMonthCard(
@@ -185,25 +311,87 @@ private struct HistoryScreen: View {
                     }
                 }
             }
+            if !older.isEmpty {
+                olderMonthsButton
+            }
         }
     }
 
-    /// Without a session in the listed months: none at all yet, or only older ones, which the calendar has.
+    /// Without a session in the listed months: none at all yet (of the filter), or only older ones, which the
+    /// calendar and "Mostrar meses anteriores" have.
+    @ViewBuilder
     private func emptyList(hasOlderSessions: Bool) -> some View {
-        VStack(spacing: 4) {
-            Text(hasOlderSessions ? "Nenhum treino nos últimos 4 meses" : "Nenhum treino realizado")
-                .scaledFont(14, weight: .bold)
-                .foregroundStyle(Theme.Colors.brightText)
-            Text(hasOlderSessions ? "Os treinos mais antigos estão no calendário." : "Seus treinos concluídos aparecerão aqui.")
+        if !hasOlderSessions, !filter.isEmpty {
+            Text(verbatim: HistoryFilter.emptyText(filter))
                 .scaledFont(13)
                 .foregroundStyle(Theme.Colors.secondaryText)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+                .cardStyle(padding: EdgeInsets(top: 18, leading: 14, bottom: 18, trailing: 14), cornerRadius: 17)
+                .accessibilityIdentifier("history.empty")
+        } else {
+            VStack(spacing: 4) {
+                Text(hasOlderSessions ? "Nenhum treino nos últimos 4 meses" : "Nenhum treino realizado")
+                    .scaledFont(14, weight: .bold)
+                    .foregroundStyle(Theme.Colors.brightText)
+                Text(hasOlderSessions ? "Os treinos mais antigos estão no calendário." : "Seus treinos concluídos aparecerão aqui.")
+                    .scaledFont(13)
+                    .foregroundStyle(Theme.Colors.secondaryText)
+            }
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+            .cardStyle(padding: EdgeInsets(top: 18, leading: 14, bottom: 18, trailing: 14), cornerRadius: 17)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("history.empty")
         }
-        .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity)
-        .cardStyle(padding: EdgeInsets(top: 18, leading: 14, bottom: 18, trailing: 14), cornerRadius: 17)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("history.empty")
+    }
+
+    /// "Mostrar meses anteriores": a capsule outlined in gray, 44 high.
+    private var olderMonthsButton: some View {
+        Button(action: showOlderMonths) {
+            Text("Mostrar meses anteriores")
+                .scaledFont(14, weight: .semibold)
+                .foregroundStyle(Theme.Colors.lightAccent)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .overlay(Capsule().strokeBorder(Theme.Colors.cardBorder, lineWidth: 1))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(PrototypeButtonStyle())
+        .accessibilityIdentifier("history.moreMonths")
+    }
+
+    /// DESDE O COMEÇO: the load lifted in every finished session, large, and how many, their hours and the
+    /// day of the first one below it.
+    private func allTimeSection(_ allTime: HistoryAllTime) -> some View {
+        VStack(alignment: .leading, spacing: 12 - Self.sectionTitleDrop) {
+            SectionTitle("Desde o começo")
+                .padding(.top, Self.sectionTitleDrop)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(verbatim: allTime.volumeText)
+                        .scaledFont(26, weight: .heavy, lineHeight: 1.1)
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.Colors.brightText)
+                    Text("levantadas")
+                        .scaledFont(14, weight: .semibold)
+                        .foregroundStyle(Theme.Colors.secondaryText)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                Text(verbatim: allTime.detailText)
+                    .scaledFont(12, lineHeight: 1.4)
+                    .foregroundStyle(Theme.Colors.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .cardStyle(padding: EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14), cornerRadius: 17)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: allTime.spokenText))
+            .accessibilityIdentifier("history.allTime")
+        }
     }
 
     // MARK: - Actions
@@ -214,6 +402,151 @@ private struct HistoryScreen: View {
         } else {
             openMonths.insert(month)
         }
+    }
+
+    /// The next 4 months with a session (of the filter) before those listed, the empty ones skipped.
+    private func showOlderMonths() {
+        guard let firstKey = listedKeys.first else { return }
+        var descriptor = FetchDescriptor(
+            predicate: HistorySummary.olderSessionsPredicate(listedKeys: listedKeys, snapshots: snapshots)
+        )
+        descriptor.propertiesToFetch = [\.dayKey]
+        do {
+            let dayKeys = try context.fetch(descriptor).map(\.dayKey)
+            if let month = HistorySummary.oldestMonth(adding: dayKeys, before: firstKey) {
+                oldestMonth = month
+            }
+        } catch {
+            errorMessage = UserFacingError.message(for: error)
+        }
+    }
+
+    private var allTimeTrigger: AllTimeTrigger {
+        AllTimeTrigger(lastChangedID: lastChanged.first?.id, lastChangedAt: lastChanged.first?.updatedAt, version: historyChanges?.version)
+    }
+
+    /// Reads "Desde o começo": the recorded totals of every finished session, without their exercises. Only
+    /// when `trigger` is not the one already read for; a read that fails is tried again at the next opening.
+    private func loadAllTime(for trigger: AllTimeTrigger) {
+        guard trigger != allTimeReadFor else { return }
+        var descriptor = FetchDescriptor<Session>(predicate: #Predicate { $0.endedAt != nil })
+        descriptor.propertiesToFetch = [\.volumeKg, \.startedAt, \.endedAt, \.dayKey]
+        do {
+            allTime = try PerformanceTrace.part("Histórico · Desde o começo") {
+                HistoryAllTime(try context.fetch(descriptor).map {
+                    HistoryAllTime.Entry(volumeKg: $0.volumeKg, duration: $0.duration ?? 0, dayKey: $0.dayKey)
+                })
+            }
+            allTimeReadFor = trigger
+        } catch {
+            errorMessage = UserFacingError.message(for: error)
+        }
+    }
+
+    /// In the performance test only: what the queries of the opening that show nothing by themselves cost
+    /// ("Mostrar meses anteriores" and the session changed last, which reads "Desde o começo" again), each
+    /// read again apart once the Histórico is shown, so as not to add to its moment.
+    private func measureOpeningQueries() {
+        let olderDescriptor = Self.olderDescriptor(listedKeys: listedKeys, snapshots: snapshots)
+        PerformanceTrace.atNextFrameWhenReporting { [context] in
+            _ = PerformanceTrace.part("Histórico · meses anteriores") { try? context.fetch(olderDescriptor) }
+            _ = PerformanceTrace.part("Histórico · último treino mudado") { try? context.fetch(Self.lastChangedDescriptor) }
+        }
+    }
+
+    /// Once the calendar has closed: the session of the day tapped, or the sheet to choose among its sessions.
+    private func actOnCalendarOutcome() {
+        guard let outcome = calendarOutcome else { return }
+        calendarOutcome = nil
+        switch outcome {
+        case .open(let id):
+            open(id)
+        case .choose(let choice):
+            dayChoice = choice
+        }
+    }
+
+    private func openChosenSession() {
+        guard let id = chosenSessionID else { return }
+        chosenSessionID = nil
+        open(id)
+    }
+
+    /// Opens a finished session's detail; one deleted meanwhile just is not opened.
+    private func open(_ id: UUID) {
+        var descriptor = FetchDescriptor<Session>(predicate: #Predicate { $0.id == id && $0.endedAt != nil })
+        descriptor.fetchLimit = 1
+        do {
+            openedSession = try context.fetch(descriptor).first
+        } catch {
+            errorMessage = UserFacingError.message(for: error)
+        }
+    }
+}
+
+/// The filter button of the title, as the calendar's: the prototype's icon of 17 points on its faint square,
+/// blue with a white icon while a filter is on, with a touch area of 44 points.
+private struct HistoryFilterButton: View {
+    let isOn: Bool
+    let action: @MainActor () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            AppIcon(.filter, size: 17)
+                .foregroundStyle(isOn ? Color.white : Theme.Colors.brightText)
+                .background(isOn ? Theme.Colors.accent : Color.white.opacity(0.08))
+                // The line of light along the top edge (CSS `inset 0 1px 0`).
+                .overlay(alignment: .top) {
+                    Color.white.opacity(0.1)
+                        .frame(height: 1)
+                }
+                .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Filtrar treinos"))
+        .accessibilityValue(isOn ? Text("Filtro ligado") : Text(verbatim: ""))
+        .accessibilityIdentifier("history.filter")
+    }
+}
+
+/// "Só Push" under the periods while a filter is on: a blue capsule with the names and ✕, which takes the
+/// filter off.
+private struct HistoryFilterStrip: View {
+    let names: [String]
+    let onClear: @MainActor () -> Void
+
+    @ScaledMetric(relativeTo: .footnote) private var height: CGFloat = 36
+    @ScaledMetric(relativeTo: .footnote) private var clearSide: CGFloat = 28
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(verbatim: HistoryFilter.stripText(names))
+                .scaledFont(13, weight: .semibold)
+                .foregroundStyle(Theme.Colors.brightText)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("history.filter.strip")
+            Button(action: onClear) {
+                AppIcon(.closeBold, size: 12)
+                    .foregroundStyle(Theme.Colors.brightText)
+                    .frame(width: clearSide, height: clearSide)
+                    .background(Color.white.opacity(0.08), in: Circle())
+                    .padding(8)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(PrototypeButtonStyle())
+            .padding(-8)
+            .accessibilityLabel(Text("Tirar o filtro"))
+            .accessibilityIdentifier("history.filter.clear")
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 4)
+        .frame(minHeight: height)
+        .background(Theme.Colors.accent.opacity(0.14), in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.Colors.accent.opacity(0.45), lineWidth: 1))
+        .accessibilityElement(children: .contain)
     }
 }
 

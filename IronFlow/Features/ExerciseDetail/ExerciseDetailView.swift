@@ -89,6 +89,7 @@ private struct ExerciseDetailScreen: View {
     @Environment(\.openWorkoutEditor) private var openWorkoutEditor
     /// The root's notices and errors, for what happens once the screen has closed ("Exercício apagado").
     @Environment(RootFeedback.self) private var rootFeedback: RootFeedback?
+    @Environment(HistoryChanges.self) private var historyChanges: HistoryChanges?
     /// `nil` until read.
     @State private var history: ExerciseHistory?
     /// The exercise whose history was read, so a combination chosen in the rows reads its own.
@@ -205,6 +206,12 @@ private struct ExerciseDetailScreen: View {
         .task(id: exercise.id) {
             loadHistory()
         }
+        // A session corrected or deleted from its detail, here or in another tab: the history and the chart
+        // are read again.
+        .onChange(of: historyChanges?.version) {
+            history = nil
+            loadHistory()
+        }
         .onAppear(perform: readHiddenKeys)
         // A new kind of machine (Graviton or not) reads the same sessions with other metrics.
         .onChange(of: DefaultExerciseMuscles.isAssisted(exercise)) { _, isAssisted in
@@ -228,7 +235,7 @@ private struct ExerciseDetailScreen: View {
             }
         }
         .navigationDestination(item: $openedSession) { session in
-            HistorySessionDetailView(detail: HistorySessionDetail(session))
+            HistorySessionScreen(session: session)
         }
         .alert(
             Text(verbatim: String(localized: "Já existe “\(restoreConflict ?? "")”")),
@@ -360,7 +367,7 @@ private struct ExerciseDetailScreen: View {
     // MARK: - Actions
 
     /// Reads the history once for each exercise shown: coming back from a session's detail does not read it
-    /// again, and a combination chosen in the rows reads its own.
+    /// again (unless a session was corrected or deleted), and a combination chosen in the rows reads its own.
     private func loadHistory() {
         guard history == nil || historyID != exercise.id else { return }
         do {

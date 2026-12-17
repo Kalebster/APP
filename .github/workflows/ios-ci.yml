@@ -59,10 +59,11 @@ jobs:
   ui-tests:
     name: ${{ matrix.part == 'diagnostico' && 'Diagnóstico — rodada curta (não vale como CI da etapa)' || format('UI tests {0}/3 (Xcode 26.6, iPhone 17, iOS 26.5)', matrix.part) }}
     runs-on: macos-26
-    # A part took 23 to 28 minutes in its first runs. 60 leave room for a slow machine (about 1.5 times
-    # slower has been seen) plus the 5 minutes of the simulator log when a test fails, so the results are
-    # still uploaded. The short run is limited to about 60 minutes of tests by ci/ui_tests.py.
-    timeout-minutes: ${{ matrix.part == 'diagnostico' && 90 || 60 }}
+    # A part took 23 to 28 minutes in its first runs and about 54 minutes green by the end of the Histórico's
+    # part 2, past 60 when a test failed (with the 5 minutes of the simulator log). 75, as the job of the
+    # screen widths, leave room for a slow machine plus the log, so the results are still uploaded. The
+    # short run is limited to about 60 minutes of tests by ci/ui_tests.py.
+    timeout-minutes: ${{ matrix.part == 'diagnostico' && 90 || 75 }}
     strategy:
       # A part that fails does not stop the others, so every test still gets a result.
       fail-fast: false
@@ -235,8 +236,9 @@ jobs:
   # The screens that depend most on the width, on the narrowest and the widest screens of the app, each on
   # its own machine: the iPhone 13 mini (375 points) and the iPhone 16 Plus (430). They are the muscles in
   # view (MusclesUITests), the swipe of a set (SetSwipeUITests), moving the workout of the day
-  # (MoveWorkoutUITests), "Atualizar o treino" (PlanUpdateUITests) and ordering by holding in the editor
-  # (EditorHoldUITests). Those tests also run on the iPhone 17 in their part of ui-tests; here their
+  # (MoveWorkoutUITests), "Atualizar o treino" (PlanUpdateUITests), ordering by holding in the editor
+  # (EditorHoldUITests) and the Histórico's Corrigir, filter and year (HistoryEditUITests). Those tests
+  # also run on the iPhone 17 in their part of ui-tests; here their
   # screenshots carry the width in the name ("143-exercises-muscles-375"), and they go to ci-screenshots
   # with the others. The machine may not have these simulators: the one of the job is then created, on the
   # same iOS as the other jobs. Its tests are not counted by ui-tests-complete, which checks the parts.
@@ -247,7 +249,7 @@ jobs:
     needs: unit-and-release
     if: ${{ !cancelled() && !inputs.testes }}
     runs-on: macos-26
-    # Build, simulator, 3 to 10 minutes of warm-up and about 16 minutes of tests: some 40 minutes; 75
+    # Build, simulator, 3 to 10 minutes of warm-up and about 24 minutes of tests: some 50 minutes; 75
     # leave room for a slow machine.
     timeout-minutes: 75
     strategy:
@@ -365,6 +367,7 @@ jobs:
             -only-testing:IronFlowUITests/MoveWorkoutUITests \
             -only-testing:IronFlowUITests/PlanUpdateUITests \
             -only-testing:IronFlowUITests/EditorHoldUITests \
+            -only-testing:IronFlowUITests/HistoryEditUITests \
             CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee build/ui-test.log
 
