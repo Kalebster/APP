@@ -221,6 +221,13 @@ Detalhes pequenos achados no caminho ficam aqui e não viram etapa sozinhos: cad
   - `MoveWorkoutUITests.testTheWorkoutOfTheOtherDayComesToTodayAndThePlanShowsTheSwap`: "Back button not reachable" (já tinha falhado numa etapa anterior). A causa, vista na árvore da tela do run 49308631890 (falhou em 4 de 5 execuções): o 2º toque do toque duplo em "Desfazer" cai na linha de segunda-feira, que sobe para o lugar do aviso que sumiu, e abre a folha "Segunda"; a área de fechar dessa folha cobre o voltar. Uma pessoa que toca duas vezes no "Desfazer" também abre essa folha;
   - `HomeWeekUITests.testMarkAndUnmarkToday`: o toque no "Desmarcar" se perdeu (run 49070158184, 1ª tentativa);
   - `ExerciseBaseUITests.testRowsChooseTheCombination`: "Fechada not chosen" (run 49308631890, 3ª tentativa): o toque na pegada Fechada se perdeu; o teste usa o toque simples, sem o toque confirmado (`tap(_:in:until:_:)`).
+- Defeito real no Mover treino (resposta K do dono ao 2º relatório do PR #47; entra na etapa dos testes instáveis): o toque duplo em "Desfazer" abre a folha de "Segunda", porque o 2º toque cai na linha de segunda-feira, que sobe para o lugar do aviso que sumiu. Regra: botões agem uma vez só. É a causa do teste instável do Mover treino acima.
+- Histórico, medidas acima de 1 pt contra o protótipo v84 (resposta B do dono ao 2º relatório do PR #47), para a próxima etapa que mexer no Histórico. Δ = app − protótipo, em 402 pt:
+  - detalhe do treino (156): título −2,7; data −1,7; cartões de exercício +1 pt a cada um (97,3 × 97 de altura e 10,7 × 10 entre eles), de +1,7 no 2º até +4,7 no 5º;
+  - "Desde o começo" (152, 153, 185 e 186): a linha embaixo do número +1,4 e o cartão 1,3 pt mais alto;
+  - as diferenças dos títulos das folhas (Mês, Ano, filtro e tipo da série) vêm das folhas nativas do iOS: o protótipo vai copiar o app.
+- Detalhe do treino (156): o número da série válida não tem círculo; no protótipo tem um círculo cinza (resposta J do dono ao 2º relatório do PR #47).
+- Medida de rolagem do job de desempenho mais estável (resposta L do dono ao 2º relatório do PR #47; muda o CI, aprovado): com o mesmo código, a "Rolagem do Início" variou de 0 a 66 ms/s com 3 anos e de 0 a 54 sem dados, e derrubou 4 rodadas (por exemplo, run 49974012232: +12,6 ms/s na 1ª tentativa e −3,2 na 2ª). Usar mais rolagens ou a mediana de cada rolagem.
 
 ## Pendências da vistoria
 
