@@ -218,8 +218,9 @@ Detalhes pequenos achados no caminho ficam aqui e não viram etapa sozinhos: cad
 - Editor do peso no Início, no teste `HomeUITests.testWeightEditorShowsTheLatestRecords`: o toque no "+" se perdeu uma vez (run 48896209273, parte 1) e o peso salvo ficou 80,4 kg em vez de 80,5. Usar no "+" desse teste o toque confirmado (`tap(_:in:until:_:)`: espera o botão parado e toca de novo só se o campo não mudou), na próxima etapa que mexer no Início (resposta 3A do dono na estabilização dos testes de 375 e 430 pt).
 - Testes de interface instáveis, de antes da S5 parte 2, que falharam às vezes no CI sem relação com a etapa. Vão para uma etapa própria de estabilização (resposta 5A do dono ao relatório do PR #47):
   - `HomeScreenUITests.testNothingPlannedInvitesToPlanTheWeek`: "Início not shown again" (o Início não volta a aparecer depois da Programação);
-  - `MoveWorkoutUITests.testTheWorkoutOfTheOtherDayComesToTodayAndThePlanShowsTheSwap`: "Back button not reachable" (uma área de fechar do popover cobre a tela; já tinha falhado numa etapa anterior);
-  - `HomeWeekUITests.testMarkAndUnmarkToday`: o toque no "Desmarcar" se perdeu (run 49070158184, 1ª tentativa).
+  - `MoveWorkoutUITests.testTheWorkoutOfTheOtherDayComesToTodayAndThePlanShowsTheSwap`: "Back button not reachable" (já tinha falhado numa etapa anterior). A causa, vista na árvore da tela do run 49308631890 (falhou em 4 de 5 execuções): o 2º toque do toque duplo em "Desfazer" cai na linha de segunda-feira, que sobe para o lugar do aviso que sumiu, e abre a folha "Segunda"; a área de fechar dessa folha cobre o voltar. Uma pessoa que toca duas vezes no "Desfazer" também abre essa folha;
+  - `HomeWeekUITests.testMarkAndUnmarkToday`: o toque no "Desmarcar" se perdeu (run 49070158184, 1ª tentativa);
+  - `ExerciseBaseUITests.testRowsChooseTheCombination`: "Fechada not chosen" (run 49308631890, 3ª tentativa): o toque na pegada Fechada se perdeu; o teste usa o toque simples, sem o toque confirmado (`tap(_:in:until:_:)`).
 
 ## Pendências da vistoria
 
