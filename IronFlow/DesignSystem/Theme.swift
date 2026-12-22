@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Iron Flow's visual base, shared by every screen: black, white and gray, with blue only in details.
+/// Fiolift's visual base, shared by every screen: black, white and gray, with blue only in details.
 ///
 /// Colors live in the asset catalog with a single value each: the app is dark only, whatever the
 /// device appearance. The blue of the details is the catalog's `AccentColor`.

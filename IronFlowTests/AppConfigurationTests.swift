@@ -16,10 +16,10 @@ struct AppConfigurationTests {
         #expect(Bundle.main.developmentLocalization == "pt-BR")
     }
 
-    @Test("Display name is Iron Flow")
+    @Test("Display name is Fiolift")
     func displayName() {
         let displayName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
-        #expect(displayName == "Iron Flow")
+        #expect(displayName == "Fiolift")
     }
 
     /// The app is dark only. This key makes the system draw everything dark, whatever the device

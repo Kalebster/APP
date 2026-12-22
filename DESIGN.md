@@ -1,6 +1,6 @@
-# DESIGN.md — Guia de estilo do Iron Flow
+# DESIGN.md — Guia de estilo do Fiolift
 
-Este guia diz como o Iron Flow deve parecer e se comportar. Ele vale para toda tela nova e para toda mudança visual. Leia junto com o `CLAUDE.md` e o `PROJECT_RULES.md`.
+Este guia diz como o Fiolift deve parecer e se comportar. Ele vale para toda tela nova e para toda mudança visual. Leia junto com o `CLAUDE.md` e o `PROJECT_RULES.md`.
 
 ## 1. De onde vêm as medidas
 
@@ -163,7 +163,7 @@ Todo texto usa `scaledFont(tamanho, weight:)`. Nunca `.font(.headline)`, `.font(
 | Nome do treino de hoje | 26 heavy | altura de linha 1,05 | Destaque do Início |
 | Número grande | 46 heavy | unidade em 17 | Editor de peso e altura |
 | Número de cartão | 19 heavy | unidade em 12 semibold `secondaryText` | Resumo do Início, "3 de 4 treinos" |
-| Marca | 17 heavy | espaçamento 0,5 | "Iron Flow" no topo do Início |
+| Marca | 17 heavy | espaçamento 0,5 | "FIOLIFT" no topo do Início ("Fiolift" para o VoiceOver) |
 | Título de folha | 17 heavy | `brightText` | "Concluir treino?" |
 | Texto de folha | 13 regular | `secondaryText`; altura de linha 1,4 | Explicação abaixo do título |
 | Nome de treino em cartão | 15 heavy | | Grade de Treinos |

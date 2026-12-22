@@ -255,12 +255,12 @@ struct HomeView: View {
                 .foregroundStyle(Theme.Colors.primaryButtonText)
                 .frame(width: logoSide, height: logoSide)
                 .background(Theme.Colors.primaryButton, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            Text(verbatim: "IRON FLOW")
+            Text(verbatim: "FIOLIFT")
                 .scaledFont(17, weight: .heavy)
                 .tracking(0.5)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: "Iron Flow"))
+        .accessibilityLabel(Text(verbatim: "Fiolift"))
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("home.header")
 

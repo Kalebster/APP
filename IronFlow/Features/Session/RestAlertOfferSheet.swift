@@ -17,7 +17,7 @@ struct RestAlertOfferSheet: View {
             VStack(alignment: .leading, spacing: 14) {
                 SheetHeader(
                     Text("Avisar quando o descanso acabar?"),
-                    explanation: Text("O Iron Flow avisa a hora da próxima série mesmo com o celular bloqueado ou com o app fechado. Fica assim:")
+                    explanation: Text("O Fiolift avisa a hora da próxima série mesmo com o celular bloqueado ou com o app fechado. Fica assim:")
                 )
                 LockScreenPreview(nextSet: nextSet)
             }

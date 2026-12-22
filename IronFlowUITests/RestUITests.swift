@@ -122,6 +122,10 @@ final class RestUITests: IronFlowUITestCase {
         let accept = app.buttons["restAlert.accept"]
         XCTAssertTrue(accept.waitForExistence(timeout: 10), "Avisar quando o descanso acabar? not shown at the first rest")
         XCTAssertTrue(app.staticTexts["Avisar quando o descanso acabar?"].exists, "No title")
+        XCTAssertTrue(
+            element(labelStartingWith: "O Fiolift avisa a hora da próxima série", in: app).exists,
+            "No text of what the notice does"
+        )
         XCTAssertTrue(app.buttons["restAlert.decline"].exists, "No Agora não")
         attachScreenshot(named: "97-rest-alert-offer", of: app)
 

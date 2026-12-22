@@ -26,6 +26,7 @@ final class HomeScreenUITests: IronFlowUITestCase, CountsByPeriod {
         XCTAssertEqual(app.buttons["home.startPlanned"].label, "Iniciar Push")
         XCTAssertEqual(app.buttons["home.chooseWorkout"].label, "Escolher outro treino")
         XCTAssertEqual(app.buttons["home.startFree"].label, "Iniciar treino livre")
+        XCTAssertEqual(element("home.header", in: app).label, "Fiolift")
         XCTAssertTrue(element("home.date", in: app).exists, "No date in the header")
 
         // The ring: the days trained out of the planned days; today's two workouts are one day.
