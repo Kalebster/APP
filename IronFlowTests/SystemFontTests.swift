@@ -60,6 +60,37 @@ struct SystemFontTests {
         #expect(abs(twoX.edgePadding - (18.2 - (own * 2).rounded(.up) / 2) / 2) < 0.001)
     }
 
+    @Test("A title shrinks only where one of its words does not fit, and just enough: Programação semanal at every text size and width")
+    func shrinksToFitTheWidestWord() {
+        let categories: [UIContentSizeCategory] = [
+            .extraSmall, .small, .medium, .large, .extraLarge, .extraExtraLarge, .extraExtraExtraLarge,
+            .accessibilityMedium, .accessibilityLarge, .accessibilityExtraLarge, .accessibilityExtraExtraLarge, .accessibilityExtraExtraExtraLarge,
+        ]
+        func width(of word: String, size: CGFloat) -> CGFloat {
+            let font = UIFont.systemFont(ofSize: size, weight: .heavy)
+            return NSAttributedString(string: word, attributes: [.font: font, .kern: -0.5]).size().width
+        }
+        var shrunk: [String] = []
+        // The title's room on the screens of 375, 402 and 430 points, with 16 at each side.
+        for room in [343, 370, 398] as [CGFloat] {
+            for category in categories {
+                let size = UIFontMetrics(forTextStyle: .title1).scaledValue(for: 29, compatibleWith: UITraitCollection(preferredContentSizeCategory: category))
+                let shrink = SystemFont.shrinkToFitWords(of: "Programação semanal", size: size, weight: .heavy, tracking: -0.5, in: room)
+                let natural = width(of: "Programação", size: size)
+                if natural <= room {
+                    #expect(shrink == 1, "\(category.rawValue) in \(room): \(natural)")
+                } else {
+                    let fitted = width(of: "Programação", size: size * shrink)
+                    #expect(fitted <= room && fitted > room - 3, "\(category.rawValue) in \(room): \(natural) became \(fitted)")
+                    shrunk.append("\(category.rawValue) in \(Int(room))")
+                }
+            }
+        }
+        #expect(shrunk == ["\(UIContentSizeCategory.accessibilityExtraExtraExtraLarge.rawValue) in 343"])
+        #expect(SystemFont.shrinkToFitWords(of: "", size: 29, weight: .heavy, in: 343) == 1)
+        #expect(SystemFont.shrinkToFitWords(of: "Programação", size: 29, weight: .heavy, in: 0) == 1)
+    }
+
     @Test("The WebKit line of the prototype is in whole points, rounded down: 16 for 12 at 1,4, 18 for 13 at 1,4, 13 for the normal line of 11")
     func webKitLine() {
         for (size, lineHeight, line) in [(12, 1.4, 16), (13, 1.4, 18), (11, 1.35, 14), (11, 13.0 / 11, 13)] as [(CGFloat, CGFloat, CGFloat)] {
