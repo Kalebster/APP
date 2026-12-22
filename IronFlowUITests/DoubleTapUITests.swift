@@ -28,10 +28,11 @@ final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
     /// Taps `button` as a person who taps twice, wherever the second tap falls: XCUITest's double tap has its
     /// second one only about 0.07 s after the first, while the button is still leaving, and a person's comes
     /// 0.1 to 0.35 s later, on what came to the place. The 6 taps, as fast as XCUITest makes them, go
-    /// through all of that time.
+    /// through all of that time. Where a ✓ comes to the place, an even number of taps on it would leave no
+    /// trace, so those screens are tapped 6 times and then 5.
     @MainActor
-    private func tapRepeatedly(_ button: XCUIElement) {
-        button.tap(withNumberOfTaps: 6, numberOfTouches: 1)
+    private func tapRepeatedly(_ button: XCUIElement, times: Int = 6) {
+        button.tap(withNumberOfTaps: times, numberOfTouches: 1)
     }
 
     @MainActor
@@ -293,6 +294,12 @@ final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
 
         let progress = element("session.progress", in: app)
         tapThePlace(place, in: app, until: { progress.label.hasPrefix("1 de ") }, "The ✓ in the place of Pular does not answer")
+
+        // That ✓ started a rest, with Pular again over it.
+        XCTAssertTrue(waitUntilSettled(skip), "The rest bar did not come back")
+        tapRepeatedly(skip, times: 5)
+        XCTAssertTrue(skip.waitForNonExistence(timeout: 10), "The second rest goes on")
+        XCTAssertTrue(waitForProgress(1, of: 14, in: app), "The double tap unmarked the set under Pular: \(progress.label)")
     }
 
     @MainActor
@@ -304,13 +311,18 @@ final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
         let place = middle(of: delete)
 
         tapRepeatedly(delete)
-        XCTAssertTrue(waitForProgress(0, of: 13, in: app), "The double tap did more than delete the set: \(element("session.progress", in: app).label)")
+        let progress = element("session.progress", in: app)
+        XCTAssertTrue(waitForProgress(0, of: 13, in: app), "The double tap did more than delete the set: \(progress.label)")
 
         app.buttons.matching(identifier: "session.set.check").element(boundBy: 3).tap()
         XCTAssertTrue(waitForProgress(1, of: 13, in: app), "The ✓ of another set did not answer right after the double tap")
 
-        let progress = element("session.progress", in: app)
         tapThePlace(place, in: app, until: { progress.label.hasPrefix("2 de ") }, "The ✓ in the place of Apagar does not answer")
+
+        // The third of the 4 sets left goes, and the last one, already marked, comes to its place.
+        openSet(2, by: -90, showing: delete, in: app)
+        tapRepeatedly(delete, times: 5)
+        XCTAssertTrue(waitForProgress(2, of: 12, in: app), "The double tap did more than delete the set: \(progress.label)")
     }
 
     @MainActor
