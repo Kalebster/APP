@@ -56,7 +56,8 @@ final class HomeWeekUITests: IronFlowUITestCase, CountsByPeriod {
 
         today(in: app).tap()
         XCTAssertTrue(question.waitForExistence(timeout: 10), "No confirmation before unmarking")
-        app.buttons["Desmarcar"].tap()
+        // While the question was still coming in, a plain tap was lost (run 49070158184).
+        tap(app.buttons["Desmarcar"], in: app, until: { !question.exists }, "The question did not close")
         expectCount("0 treinos esta semana", in: app)
         XCTAssertTrue(today(in: app).label.contains("hoje, sem treino"), "Today: \(today(in: app).label)")
     }

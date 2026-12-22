@@ -588,10 +588,15 @@ final class CustomExerciseUITests: IronFlowUITestCase {
         openMine(in: app)
         XCTAssertTrue(element("exercises.archived.title", in: app).waitForExistence(timeout: 10), "No ARQUIVADOS")
         XCTAssertEqual(element("exercises.count", in: app).label, "1 exercício")
-        let archivedCard = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "exercises.card", "Puxada na Máquina Articulada, "))
+        // One look at the buttons only, waited for: on a slow machine, looking among everything on the screen
+        // took more than 30 s and the reading of the label failed (run 50146422833).
+        let archivedCard = app.buttons
+            .matching(NSPredicate(
+                format: "identifier == %@ AND label BEGINSWITH %@ AND label ENDSWITH %@",
+                "exercises.card", "Puxada na Máquina Articulada, ", "Exercício arquivado"
+            ))
             .firstMatch
-        XCTAssertTrue(archivedCard.label.hasSuffix("Exercício arquivado"), "Archived card: \(archivedCard.label)")
+        XCTAssertTrue(archivedCard.waitForExistence(timeout: 30), "No archived card of Puxada na Máquina Articulada")
         attachScreenshot(named: "125-exercises-mine-archived", of: app)
 
         // It left the workout.

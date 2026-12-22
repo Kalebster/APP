@@ -109,8 +109,8 @@ final class ExerciseBaseUITests: IronFlowUITestCase {
         attachScreenshot(named: "127-exercise-detail-grip", of: app)
 
         // Another grip: the same equipment, and that combination's own history (never done).
-        closed.tap()
-        XCTAssertTrue(waitForSelected(closed), "Fechada not chosen")
+        // With the screen still settling, a plain tap was lost (run 49308631890).
+        tap(closed, in: app, until: { closed.isSelected }, "Fechada not chosen")
         XCTAssertTrue(cable.isSelected, "The equipment changed with the grip")
         XCTAssertFalse(open.isSelected, "Aberta still chosen")
         XCTAssertTrue(element("exercise.neverDone", in: app).waitForExistence(timeout: 10), "Puxada Alta Fechada (Polia) shows another's history")
@@ -118,8 +118,7 @@ final class ExerciseBaseUITests: IronFlowUITestCase {
 
         // Another equipment keeps the grip.
         let machine = app.buttons["exercise.equipment.machine"]
-        machine.tap()
-        XCTAssertTrue(waitForSelected(machine), "Máquina not chosen")
+        tap(machine, in: app, until: { machine.isSelected }, "Máquina not chosen")
         XCTAssertTrue(closed.isSelected, "The grip changed with the equipment")
 
         // Back to the one done: its history again.

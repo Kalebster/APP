@@ -204,7 +204,9 @@ final class HomeUITests: IronFlowUITestCase, CountsByPeriod {
         let save = app.buttons["metric.editor.save"]
         XCTAssertLessThanOrEqual(records.element(boundBy: 3).frame.maxY, save.frame.minY, "The fourth record is behind Salvar")
         attachScreenshot(named: "85-weight-editor", of: app)
-        app.buttons["metric.editor.plus"].tap()
+        // With the sheet still coming in, a plain tap was lost (run 48896209273): the weight stayed 80,4.
+        let before = field.value as? String
+        tap(app.buttons["metric.editor.plus"], in: app, until: { field.value as? String != before }, "The + did not change the weight")
         app.buttons["metric.editor.save"].tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: 10), "Editor not closed")
         card("bodyWeight", in: app).tap()

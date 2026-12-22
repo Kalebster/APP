@@ -589,7 +589,8 @@ extension XCTestCase {
     func openWorkout(named name: String, in app: XCUIApplication) {
         let card = app.buttons["workouts.card"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 10), "Workout card not shown")
-        card.tap()
+        // Right after the tab was chosen, a plain tap was lost (run 50146422833). The editor covers the list.
+        tap(card, in: app, until: { !card.exists }, "The workout card did not open its editor")
         waitForEditor(of: name, in: app)
     }
 
@@ -684,10 +685,8 @@ extension XCTestCase {
             let button = app.buttons[identifier]
             XCTAssertTrue(button.waitForExistence(timeout: 10), "No \(identifier)", file: file, line: line)
             if !button.isSelected {
-                button.tap()
+                tap(button, in: app, until: { button.isSelected }, "\(identifier) not chosen", file: file, line: line)
             }
-            let chosen = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: button)
-            XCTAssertEqual(XCTWaiter().wait(for: [chosen], timeout: 10), .completed, "\(identifier) not chosen", file: file, line: line)
         }
     }
 
