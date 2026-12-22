@@ -433,6 +433,11 @@ jobs:
         with:
           persist-credentials: false
 
+      # The logs kept in ci/performance-samples, one of the Início as it is and one with the Início slowed on
+      # purpose (branch prova-piora-rolagem, never merged): the check of the scrolling must still tell them apart.
+      - name: Check that a slower scrolling still fails
+        run: python3 ci/performance.py --check-samples
+
       - name: Select and verify pinned Xcode
         run: ci/select-xcode.sh
 
