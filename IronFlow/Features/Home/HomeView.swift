@@ -121,7 +121,7 @@ struct HomeView: View {
         }
         // Só nesta branch, para provar a medida de rolagem: lê todos os treinos a cada 50 pontos rolados.
         .onScrollGeometryChange(for: Int.self) { Int($0.contentOffset.y / 50) } action: { _, _ in
-            let sessions = (try? context.fetch(FetchDescriptor<WorkoutSession>())) ?? []
+            let sessions = (try? context.fetch(FetchDescriptor<Session>())) ?? []
             slowSum = sessions.reduce(0) { $0 + $1.startedAt.timeIntervalSinceReferenceDate }
         }
         .statusBarBackground()
