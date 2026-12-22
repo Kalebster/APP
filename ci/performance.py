@@ -3,7 +3,7 @@
 "Desempenho com 3 anos", which builds the app optimized (-O), with its test hooks.
 
 The app, launched by that test with -ui-perf, writes each moment it measured to its log, in the
-subsystem com.ironflow.app and the category performance (IronFlow/App/PerformanceTrace.swift):
+subsystem br.com.fiolift.app and the category performance (IronFlow/App/PerformanceTrace.swift):
 
   Medição|<moment>|<milliseconds>                       the opening, the Início and the Histórico from
                                                           their tabs, the ✓ of a set, a keystroke;

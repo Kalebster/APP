@@ -6,9 +6,9 @@ import Testing
 /// The project file is maintained without Xcode's UI, so these values are
 /// verified here instead of being assumed.
 struct AppConfigurationTests {
-    @Test("Bundle identifier is com.ironflow.app")
+    @Test("Bundle identifier is br.com.fiolift.app")
     func bundleIdentifier() {
-        #expect(Bundle.main.bundleIdentifier == "com.ironflow.app")
+        #expect(Bundle.main.bundleIdentifier == "br.com.fiolift.app")
     }
 
     @Test("Development language is Brazilian Portuguese")

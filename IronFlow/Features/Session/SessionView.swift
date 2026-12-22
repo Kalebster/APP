@@ -2,7 +2,7 @@ import OSLog
 import SwiftData
 import SwiftUI
 
-private let sessionLogger = Logger(subsystem: "com.ironflow.app", category: "session")
+private let sessionLogger = Logger(subsystem: AppLog.subsystem, category: "session")
 
 /// The session in progress: its exercises and sets, adding and removing exercises and sets, the rest
 /// between sets, finishing and discarding. Every change is saved right away; a typed value is saved

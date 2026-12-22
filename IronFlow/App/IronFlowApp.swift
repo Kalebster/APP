@@ -2,7 +2,7 @@ import OSLog
 import SwiftData
 import SwiftUI
 
-private let persistenceLogger = Logger(subsystem: "com.ironflow.app", category: "persistence")
+private let persistenceLogger = Logger(subsystem: AppLog.subsystem, category: "persistence")
 
 @main
 struct IronFlowApp: App {

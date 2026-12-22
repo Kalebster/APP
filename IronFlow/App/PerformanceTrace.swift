@@ -42,8 +42,8 @@ enum PerformanceTrace {
         }
     }
 
-    private static let signposter = OSSignposter(subsystem: "com.ironflow.app", category: "performance")
-    private static let logger = Logger(subsystem: "com.ironflow.app", category: "performance")
+    private static let signposter = OSSignposter(subsystem: AppLog.subsystem, category: "performance")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "performance")
     /// A moment started: its signpost interval and when it started.
     private struct Started: @unchecked Sendable {
         // The interval's state is only read on the main actor, where it was made.

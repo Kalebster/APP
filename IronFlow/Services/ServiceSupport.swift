@@ -2,7 +2,7 @@ import Foundation
 import OSLog
 import SwiftData
 
-private let persistenceLogger = Logger(subsystem: "com.ironflow.app", category: "persistence")
+private let persistenceLogger = Logger(subsystem: AppLog.subsystem, category: "persistence")
 
 /// A model ordered inside its parent by an explicit `sortIndex`.
 protocol SortIndexed: AnyObject {

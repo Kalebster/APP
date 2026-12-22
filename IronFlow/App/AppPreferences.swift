@@ -9,7 +9,8 @@ enum AppPreferences {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("-ui-testing") {
-            var suiteName = "com.ironflow.app.ui-testing"
+            // Written whole: the CI looks for this text in the Debug app and checks it is not in the Release.
+            var suiteName = "br.com.fiolift.app.ui-testing"
             var isNew = true
             if let name = UITestStore.name(in: arguments) {
                 suiteName += ".\(name)"

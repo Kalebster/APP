@@ -350,7 +350,7 @@ private struct LibraryExerciseDestination: View {
     @Environment(RootFeedback.self) private var rootFeedback: RootFeedback?
     @State private var exercise: Exercise?
 
-    private static let logger = Logger(subsystem: "com.ironflow.app", category: "library")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "library")
 
     var body: some View {
         if let exercise {
