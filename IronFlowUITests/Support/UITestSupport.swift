@@ -538,7 +538,7 @@ extension XCTestCase {
     /// Whether `condition` holds within `timeout` seconds, looking every tenth of a second and once more at
     /// the end.
     @MainActor
-    private func waitUntilTrue(_ condition: () -> Bool, timeout: TimeInterval) -> Bool {
+    func waitUntilTrue(_ condition: () -> Bool, timeout: TimeInterval) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         repeat {
             if condition() {

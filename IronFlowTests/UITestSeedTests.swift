@@ -17,7 +17,7 @@ struct UITestSeedTests {
 
     @Test("A list of items is read in order, with the exercises of a workout split by |")
     func parsesItems() throws {
-        let items = try UITestSeed.parse("workout:Push:Crucifixo Alto (Polia)|Barra Fixa (Pegada Aberta),workout:Vazio,plan-today:Push,finished:Push:4,session-detail:Push,open-session:Push,plan:Push:1|3|7,finished-today:Push,last-time:Push,custom-exercise:Meu Supino:chest,set-types:Push,weights:81.2@14|80.6@7|80@2,profile:180:2300,bmr:male:30:lose")
+        let items = try UITestSeed.parse("workout:Push:Crucifixo Alto (Polia)|Barra Fixa (Pegada Aberta),workout:Vazio,plan-today:Push,finished:Push:4,session-detail:Push,open-session:Push,plan:Push:1|3|7,move:1:2,finished-today:Push,last-time:Push,custom-exercise:Meu Supino:chest,set-types:Push,weights:81.2@14|80.6@7|80@2,profile:180:2300,bmr:male:30:lose")
 
         #expect(items == [
             .workout(name: "Push", exercises: ["Crucifixo Alto (Polia)", "Barra Fixa (Pegada Aberta)"]),
@@ -27,6 +27,7 @@ struct UITestSeedTests {
             .sessionDetail(workout: "Push"),
             .openSession(workout: "Push"),
             .plan(workout: "Push", weekdays: [1, 3, 7]),
+            .move(from: 1, to: 2),
             .finishedToday(workout: "Push"),
             .lastTime(workout: "Push"),
             .customExercise(name: "Meu Supino", group: .chest),
@@ -44,7 +45,8 @@ struct UITestSeedTests {
     @Test("An item it does not know, or one without what it needs, is refused")
     func refusesUnknownItems() {
         for list in ["unknown:1", "workout", "finished:Push", "finished:Push:0", "finished:Push:many", "plan-today", "open-session",
-                     "plan:Push", "plan:Push:0", "plan:Push:8", "plan:Push:segunda", "finished-today", "last-time",
+                     "plan:Push", "plan:Push:0", "plan:Push:8", "plan:Push:segunda", "move:1", "move:0:2", "move:2:2",
+                     "move:3:1", "move:6:8", "finished-today", "last-time",
                      "custom-exercise:Meu Supino", "custom-exercise:Meu Supino:peito", "set-types", "set-types:Push:1",
                      "weights", "weights:", "weights:80", "weights:abc@1", "weights:80@-1", "profile:180", "profile:alto:2300",
                      "bmr:male:30", "bmr:homem:30:lose", "bmr:male:trinta:lose", "bmr:male:30:perder", "bmr:male:-1:lose"] {
@@ -151,6 +153,23 @@ struct UITestSeedTests {
         // 55 minutes, or less just after midnight.
         #expect((session.duration ?? 0) <= 3_300 + 1)
         #expect(session.orderedExercises[0].orderedSetLogs[0].isCompleted)
+    }
+
+    @Test("A workout moved on a weekday swaps places with the later day, only this week")
+    func movesTheWorkoutOfAWeekday() throws {
+        let container = try makeContainer()
+        let context = container.mainContext
+
+        try UITestSeed.apply(try UITestSeed.parse("workout:Push:Barra Fixa (Pegada Aberta),workout:Pull:Barra Fixa (Pegada Aberta),plan:Push:1|3,plan:Pull:6,move:1:2,move:3:6"), in: context)
+
+        let workouts = try context.fetch(FetchDescriptor<Workout>())
+        let push = try #require(workouts.first { $0.name == "Push" })
+        let pull = try #require(workouts.first { $0.name == "Pull" })
+        let swaps = try WeekPlanSwapService(context: context).currentSwaps()
+        #expect(swaps.map(\.fromWeekday) == [1, 3])
+        #expect(swaps.map(\.toWeekday) == [2, 6])
+        #expect(swaps.map(\.fromWorkoutID) == [push.id, push.id])
+        #expect(swaps.map(\.toWorkoutID) == [nil, pull.id])
     }
 
     @Test("The session left open started 3 hours ago, has its first set done 2 hours ago and is not finished")

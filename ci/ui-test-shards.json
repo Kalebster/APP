@@ -55,7 +55,12 @@
       "EditorHoldUITests/testMovingBeforeHalfASecondScrollsAndAHoldInPlaceChangesNothing": 60.0,
       "HistoryEditUITests/testOlderMonthsAndSinceTheStart": 53.2,
       "HistoryEditUITests/testCalendarYearAndTheDaysTrained": 39.1,
-      "HistoryUITests/testDatesKeepTheAppCalendarOnAPhoneWithAnother": 25.0
+      "HistoryUITests/testDatesKeepTheAppCalendarOnAPhoneWithAnother": 25.0,
+      "DoubleTapUITests/testTakingASetOutOfTheCorrectionOnce": 60.0,
+      "DoubleTapUITests/testTakingAnExerciseOutOfTheCorrectionOnce": 60.0,
+      "DoubleTapUITests/testUndoingASetOfTheSessionTouchesNothingUnderIt": 60.0,
+      "DoubleTapUITests/testCopyingASwipedSetOpensNotItsType": 60.0,
+      "DoubleTapUITests/testShowingMoreOfTheHistoryOpensNoSession": 60.0
     },
     "2": {
       "BMRCalculatorUITests/testChoicesUpToUsingTheGoal": 53.5,
@@ -110,7 +115,11 @@
       "EditorHoldUITests/testTheListScrollsByItselfNearTheEdgesOfALongWorkout": 70.0,
       "HistoryEditUITests/testCorrectChangesTheSetsAndTheTotals": 66.5,
       "HistoryEditUITests/testDeleteTakesTheSessionOutOfTheHistory": 49.6,
-      "ExerciseDetailUITests/testDeleteASessionOpenedHere": 35.0
+      "ExerciseDetailUITests/testDeleteASessionOpenedHere": 35.0,
+      "DoubleTapUITests/testUndoingTheOnlySwapOfDaysOpensNoDay": 60.0,
+      "DoubleTapUITests/testDeletingASwipedSetMarksNotTheNext": 60.0,
+      "DoubleTapUITests/testShowingOlderMonthsOpensNone": 60.0,
+      "DoubleTapUITests/testRestoringAnExerciseOpensNothing": 60.0
     },
     "3": {
       "BMRCalculatorUITests/testCalculatorWithSavedChoices": 29.6,
@@ -161,7 +170,11 @@
       "HistoryEditUITests/testInvalidFieldsTurnRedAndCancelAsksToDiscard": 70.1,
       "HistoryEditUITests/testLargestTextKeepsTheNewScreensReadable": 62.1,
       "HistoryEditUITests/testFilterByWorkout": 46.1,
-      "HistoryEditUITests/testTwoSessionsOnADayOpenAChoice": 30.0
+      "HistoryEditUITests/testTwoSessionsOnADayOpenAChoice": 30.0,
+      "DoubleTapUITests/testUndoingASwapOfDaysKeepsTheOther": 60.0,
+      "DoubleTapUITests/testSkippingTheRestMarksNoSetUnderIt": 60.0,
+      "DoubleTapUITests/testTakingTheFilterOffOpensNothing": 60.0,
+      "DoubleTapUITests/testClearingTheFiltersOpensNoExercise": 60.0
     }
   },
   "separate": {
