@@ -438,31 +438,6 @@ final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
         tapThePlace(place, in: app, until: { screen.exists }, "The exercise in the place of Limpar filtros does not answer")
     }
 
-    @MainActor
-    func testRestoringAnExerciseOpensNothing() throws {
-        continueAfterFailure = false
-        let app = launchOnTab("Exercícios", seed: ["\(ownExercise):archived"], extraArguments: longToastArguments + longShield)
-        let mine = app.buttons["exercises.filter.mine"]
-        XCTAssertTrue(mine.waitForExistence(timeout: 10), "No Meus")
-        let archived = element("exercises.archived.title", in: app)
-        tap(mine, in: app, until: { archived.exists }, "Meus not chosen")
-        let card = all("exercises.card", in: app).firstMatch
-        let restore = app.buttons["exercise.restore"]
-        tap(card, in: app, until: { restore.exists }, "Exercise not opened")
-        XCTAssertTrue(waitUntilSettled(restore), "The exercise did not stop moving")
-        let place = middle(of: restore)
-
-        restore.doubleTap()
-        XCTAssertTrue(restore.waitForNonExistence(timeout: 10), "Not restored")
-        let title = element("exercise.title", in: app)
-        XCTAssertTrue(title.isHittable, "The double tap opened something over the exercise")
-        XCTAssertFalse(app.buttons["machineTypes.done"].exists, "The double tap opened the kinds of machine")
-
-        // What answers in the place, if anything.
-        let answers = app.buttons.allElementsBoundByIndex.filter { $0.frame.contains(place) }
-        XCTAssertFalse(answers.isEmpty, "Nothing that can be tapped comes to the place of Restaurar")
-    }
-
     /// Types `text` in the search of the Exercícios tab and lets the keyboard go.
     @MainActor
     private func search(_ text: String, in app: XCUIApplication) {

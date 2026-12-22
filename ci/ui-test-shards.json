@@ -118,8 +118,7 @@
       "ExerciseDetailUITests/testDeleteASessionOpenedHere": 35.0,
       "DoubleTapUITests/testUndoingTheOnlySwapOfDaysOpensNoDay": 60.0,
       "DoubleTapUITests/testDeletingASwipedSetMarksNotTheNext": 60.0,
-      "DoubleTapUITests/testShowingOlderMonthsOpensNone": 60.0,
-      "DoubleTapUITests/testRestoringAnExerciseOpensNothing": 60.0
+      "DoubleTapUITests/testShowingOlderMonthsOpensNone": 60.0
     },
     "3": {
       "BMRCalculatorUITests/testCalculatorWithSavedChoices": 29.6,
