@@ -25,6 +25,16 @@ final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
         CGPoint(x: element.frame.midX, y: element.frame.midY)
     }
 
+    /// Taps `button` as a person who taps twice, wherever the second tap falls: XCUITest's double tap has its
+    /// second one only about 0.07 s after the first, while the button is still leaving, and a person's comes
+    /// 0.1 to 0.35 s later, on what came to the place. The 6 taps, as fast as XCUITest makes them, go
+    /// through all of that time. Where a ✓ comes to the place, an even number of taps on it would leave no
+    /// trace, so those screens are tapped 6 times and then 5.
+    @MainActor
+    private func tapRepeatedly(_ button: XCUIElement, times: Int = 6) {
+        button.tap(withNumberOfTaps: times, numberOfTouches: 1)
+    }
+
     @MainActor
     private func waitForCount(of query: XCUIElementQuery, toBe count: Int) -> Bool {
         waitUntilTrue({ query.count == count }, timeout: 10)
@@ -92,8 +102,12 @@ final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
 
     /// Starts Push (14 sets, 5 of them in the first exercise, with rests of 5 minutes).
     @MainActor
-    private func startPush() -> XCUIApplication {
-        let app = launchOnTab("Treinos", seed: [push, "set-types:Push", "rest:Push:300"], extraArguments: lastingToasts + longShield)
+    private func startPush(extraArguments: [String] = []) -> XCUIApplication {
+        let app = launchOnTab(
+            "Treinos",
+            seed: [push, "set-types:Push", "rest:Push:300"],
+            extraArguments: lastingToasts + longShield + extraArguments
+        )
         startWorkout(named: "Push", in: app)
         XCTAssertTrue(waitForProgress(0, of: 14, in: app), "Progress: \(element("session.progress", in: app).label)")
         return app
@@ -137,7 +151,7 @@ final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
         XCTAssertTrue(waitUntilSettled(minus), "The form did not stop moving")
         let place = middle(of: minus)
 
-        minus.doubleTap()
+        tapRepeatedly(minus)
         XCTAssertTrue(waitForCount(of: sets, toBe: 3), "The double tap left \(sets.count) sets of 4")
 
         squat.buttons["history.correct.addSet"].tap()
@@ -156,7 +170,7 @@ final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
         XCTAssertTrue(waitUntilSettled(trash), "The form did not stop moving")
         let place = middle(of: trash)
 
-        trash.doubleTap()
+        tapRepeatedly(trash)
         XCTAssertTrue(waitForCount(of: exercises, toBe: 4), "The double tap left \(exercises.count) exercises of 5")
 
         let first = exercises.element(boundBy: 0)
@@ -198,7 +212,7 @@ final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
         XCTAssertTrue(waitUntilSettled(undo), "The plan did not stop moving")
         let place = middle(of: undo)
 
-        undo.doubleTap()
+        tapRepeatedly(undo)
         XCTAssertTrue(waitForCount(of: notices, toBe: 1), "The double tap left \(notices.count) swaps of 2")
         XCTAssertTrue(notices.firstMatch.label.contains("Push vai de quarta para sábado."), "Swap left: \(notices.firstMatch.label)")
         let cancel = app.buttons["plan.sheet.cancel"]
@@ -221,7 +235,7 @@ final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
         XCTAssertTrue(waitUntilSettled(undo), "The plan did not stop moving")
         let place = middle(of: undo)
 
-        undo.doubleTap()
+        tapRepeatedly(undo)
         XCTAssertTrue(notice.waitForNonExistence(timeout: 10), "The swap was not undone")
         let cancel = app.buttons["plan.sheet.cancel"]
         XCTAssertTrue(staysAway(cancel), "The double tap opened a day")
@@ -248,7 +262,7 @@ final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
         let place = middle(of: undo)
         bring(app.textFields.matching(identifier: "session.set.reps"), under: place, in: app)
 
-        undo.doubleTap()
+        tapRepeatedly(undo)
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(staysAway(keyboard), "The double tap went to the field under Desfazer")
         XCTAssertTrue(waitForProgress(0, of: 14, in: app), "Desfazer did not bring the set back")
@@ -271,7 +285,7 @@ final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
         let place = middle(of: skip)
         bring(checks, under: place, in: app)
 
-        skip.doubleTap()
+        tapRepeatedly(skip)
         XCTAssertTrue(skip.waitForNonExistence(timeout: 10), "The rest goes on")
         XCTAssertTrue(waitForProgress(1, of: 14, in: app), "The double tap marked the set under Pular: \(element("session.progress", in: app).label)")
 
@@ -280,6 +294,12 @@ final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
 
         let progress = element("session.progress", in: app)
         tapThePlace(place, in: app, until: { progress.label.hasPrefix("1 de ") }, "The ✓ in the place of Pular does not answer")
+
+        // That ✓ started a rest, with Pular again over it.
+        XCTAssertTrue(waitUntilSettled(skip), "The rest bar did not come back")
+        tapRepeatedly(skip, times: 5)
+        XCTAssertTrue(skip.waitForNonExistence(timeout: 10), "The second rest goes on")
+        XCTAssertTrue(waitForProgress(1, of: 14, in: app), "The double tap unmarked the set under Pular: \(progress.label)")
     }
 
     @MainActor
@@ -290,27 +310,31 @@ final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
         openSet(1, by: -90, showing: delete, in: app)
         let place = middle(of: delete)
 
-        delete.doubleTap()
-        XCTAssertTrue(waitForProgress(0, of: 13, in: app), "The double tap did more than delete the set: \(element("session.progress", in: app).label)")
+        tapRepeatedly(delete)
+        let progress = element("session.progress", in: app)
+        XCTAssertTrue(waitForProgress(0, of: 13, in: app), "The double tap did more than delete the set: \(progress.label)")
 
         app.buttons.matching(identifier: "session.set.check").element(boundBy: 3).tap()
         XCTAssertTrue(waitForProgress(1, of: 13, in: app), "The ✓ of another set did not answer right after the double tap")
 
-        let progress = element("session.progress", in: app)
         tapThePlace(place, in: app, until: { progress.label.hasPrefix("2 de ") }, "The ✓ in the place of Apagar does not answer")
+
+        // The third of the 4 sets left goes, and the last one, already marked, comes to its place.
+        openSet(2, by: -90, showing: delete, in: app)
+        tapRepeatedly(delete, times: 5)
+        XCTAssertTrue(waitForProgress(2, of: 12, in: app), "The double tap did more than delete the set: \(progress.label)")
     }
 
     @MainActor
     func testCopyingASwipedSetOpensNotItsType() throws {
         continueAfterFailure = false
-        let app = startPush()
+        // With the largest of the usual text sizes the number of the set reaches the middle of the button.
+        let app = startPush(extraArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"])
         let copy = app.buttons["session.set.swipe.copy"]
         openSet(1, by: 90, showing: copy, in: app)
-        // Over the number of the set, at the left of the button.
-        let offset = CGVector(dx: 0.25, dy: 0.5)
-        let place = CGPoint(x: copy.frame.minX + copy.frame.width * offset.dx, y: copy.frame.midY)
+        let place = middle(of: copy)
 
-        copy.coordinate(withNormalizedOffset: offset).doubleTap()
+        tapRepeatedly(copy)
         let type = app.buttons["setType.working"]
         XCTAssertTrue(staysAway(type), "The double tap opened the type of the set")
         XCTAssertTrue(waitForProgress(0, of: 15, in: app), "Progress after the copy: \(element("session.progress", in: app).label)")
@@ -338,7 +362,7 @@ final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
         XCTAssertTrue(waitUntilSettled(clear), "The Histórico did not stop moving")
         let place = middle(of: clear)
 
-        clear.doubleTap()
+        tapRepeatedly(clear)
         XCTAssertTrue(clear.waitForNonExistence(timeout: 10), "Filter not taken off")
         let customize = app.buttons["history.customize.done"]
         XCTAssertTrue(staysAway(customize), "The double tap opened Personalizar")
@@ -361,7 +385,7 @@ final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
         XCTAssertTrue(waitUntilSettled(more), "The Histórico did not stop moving")
         let place = middle(of: more)
 
-        more.doubleTap()
+        tapRepeatedly(more)
         XCTAssertTrue(waitForCount(of: months, toBe: 7), "Months: \(months.count)")
         let states = months.allElementsBoundByIndex.map { month in month.value as? String }
         XCTAssertEqual(Array(states.suffix(3)), ["Fechado", "Fechado", "Fechado"], "The double tap opened a month")
@@ -397,7 +421,7 @@ final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
         let sessions = app.buttons.matching(identifier: "exercise.history.session")
         let last = sessions.element(boundBy: sessions.count - 1).label
 
-        more.doubleTap()
+        tapRepeatedly(more)
         let detail = element("history.detail", in: app)
         XCTAssertTrue(staysAway(detail), "The double tap opened a session")
 
@@ -420,7 +444,7 @@ final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
         XCTAssertTrue(waitUntilSettled(clear), "The list did not stop moving")
         let place = middle(of: clear)
 
-        clear.doubleTap()
+        tapRepeatedly(clear)
         XCTAssertTrue(clear.waitForNonExistence(timeout: 10), "Filters not cleared")
         let screen = element("exercise.screen", in: app)
         XCTAssertTrue(staysAway(screen), "The double tap opened an exercise")
