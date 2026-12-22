@@ -43,7 +43,7 @@ struct ExerciseHistorySection: View {
     }
 
     private var showMoreButton: some View {
-        Button(action: showMore) {
+        VanishingButton(action: showMore) {
             Text("Mostrar mais")
                 .scaledFont(14, weight: .semibold)
                 .foregroundStyle(Theme.Colors.lightAccent)

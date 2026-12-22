@@ -282,7 +282,7 @@ struct ExerciseListView: View {
                 .foregroundStyle(Theme.Colors.secondaryText)
                 .accessibilityIdentifier("exercises.count")
             Spacer(minLength: 8)
-            Button {
+            VanishingButton {
                 chosenGroup = .all
                 chosenEquipment = nil
             } label: {

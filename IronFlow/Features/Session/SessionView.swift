@@ -394,6 +394,8 @@ struct SessionView: View {
         // it shows whatever screen is on top.
         .toast($exerciseScreenNotice)
         .sensoryFeedback(.impact(weight: .light), trigger: restsEndedOnExerciseScreen)
+        // Over everything here, as on the tabs: the places of "Desfazer", "Pular" and the swiped sets' buttons.
+        .repeatedTapShield()
     }
 
     /// The card of one exercise, with its "Última vez" and the screen's actions. Built here rather than

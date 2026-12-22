@@ -139,7 +139,7 @@ struct SetSwipeRow<Content: View>: View {
         return RoundedRectangle(cornerRadius: 10, style: .continuous)
             .fill(side == .delete ? Theme.Colors.failureSet : Theme.Colors.accent)
             .overlay(alignment: edge) {
-                Button {
+                VanishingButton {
                     guard !isActing, !isDragging else { return }
                     act(side)
                 } label: {

@@ -195,6 +195,8 @@ struct RootView: View {
             Text("Conclua ou descarte o treino atual antes de iniciar outro.")
         }
         .toast($feedback.toast)
+        // The second tap of a double tap on a button that left ("Desfazer") does not reach what came there.
+        .repeatedTapShield()
         .errorAlert($feedback.errorMessage)
         .environment(feedback)
         .environment(historyChanges)

@@ -239,7 +239,7 @@ private struct WeekMoveNotice: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("plan.move")
-            Button(action: onUndo) {
+            VanishingButton(action: onUndo) {
                 Text("Desfazer")
                     .scaledFont(13, weight: .bold)
                     .foregroundStyle(Theme.Colors.primaryButtonText)
