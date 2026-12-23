@@ -330,7 +330,7 @@ Detalhes pequenos achados no caminho ficam aqui e não viram etapa sozinhos: cad
 - App do Apple Watch e conexão com o Strava: o dono quer os dois; quando entram no plano fica para decidir depois (dono, 26/11).
 - O dono liga a verificação em duas etapas no GitHub, no Apple ID e no Apple Developer (e no painel do servidor quando existir), e liga no GitHub os alertas do Dependabot e a varredura de segredos genéricos (o ambiente do Claude não pode mudar configurações do repositório).
 - No CI da parte 2 do "Ajustar o treino na hora", testes antigos falharam uma vez cada, em máquinas muito lentas, sem relação com o que a etapa mudou:
-  - `BMRCalculatorUITests.testChoicesUpToUsingTheGoal` não viu a escolha feita (toque perdido; run 48466234094);
+  - `BMRCalculatorUITests.testChoicesUpToUsingTheGoal` não viu a escolha feita (toque perdido; run 48466234094). Voltou na rodada 1A (run 51262392866), com a folha parada havia uns 18 s: a mensagem não mudou depois do toque em "Masculino". Em 10 repetições (run 51274760279), não se repetiu. O teste continua com um toque só, e a falha agora diz se a opção ficou escolhida, para separar o toque perdido da tela que não atualizou;
   - `CustomExerciseUITests.testCreateFromTheTabOnAMachine` falhou ao abrir o app, com "Failed to terminate com.ironflow.app", logo depois de um teste da calculadora (run 48576014055);
   - `CustomExerciseUITests.testDeleteWithoutHistoryGoesBack`: a busca já tinha "pendulo", mas cada consulta da tela levava até 29 s e a espera de 15 s acabou antes (run 48627885624);
   - `MusclesUITests.testPickerShowsEveryMuscle`, em 375 pt: o toque em "Montar treino" não abriu o seletor, sem nenhuma animação depois dele, como o primeiro toque perdido na aba Exercícios do item acima (mesmo run);

@@ -20,7 +20,13 @@ final class BMRCalculatorUITests: IronFlowUITestCase {
 
         let male = app.buttons["bmr.sex.male"]
         male.tap()
-        XCTAssertTrue(waitForLabel(of: message, toBe: "Falta escolher a data de nascimento completa."), "Message: \(message.label)")
+        // One tap only: twice, on a cold and very slow machine, the message did not change after it (runs
+        // 48466234094 and 51262392866). The failure says if the choice was made, so a lost tap and a message
+        // that stayed behind are told apart.
+        XCTAssertTrue(
+            waitForLabel(of: message, toBe: "Falta escolher a data de nascimento completa."),
+            "Message: \(message.label); Masculino selected: \(male.isSelected)"
+        )
         XCTAssertTrue(male.isSelected)
 
         // 1 de janeiro of the most recent year of the menu: 15 years old today.
