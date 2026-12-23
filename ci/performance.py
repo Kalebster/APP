@@ -3,7 +3,7 @@
 "Desempenho com 3 anos", which builds the app optimized (-O), with its test hooks.
 
 The app, launched by that test with -ui-perf, writes each moment it measured to its log, in the
-subsystem com.ironflow.app and the category performance (IronFlow/App/PerformanceTrace.swift):
+subsystem br.com.fiolift.app and the category performance (IronFlow/App/PerformanceTrace.swift):
 
   Medição|<moment>|<milliseconds>                       the opening, the Início and the Histórico from
                                                           their tabs, the ✓ of a set, a keystroke;
@@ -19,6 +19,18 @@ each). What the 3 years add is the median with them minus the median without dat
 the frames late per second with them minus without data; all of it, for a screen too short to scroll
 without data). The Histórico filtered has no counterpart without data, which has no workout to filter by:
 it is compared with the Histórico without data, from its tab (BASELINES).
+
+The scrolling is measured so that a machine that stops for a moment does not decide it, and a screen that
+got slower does. The Início is scrolled 6 times in each of the 5 openings (30 measures with the 3 years
+and 30 without data): each of the 6 scrollings, always over the same part of the screen, counts the median
+of the 5 openings, and the frames late per second are those of the 6 medians together. An opening is one
+process of the app in the log; one without exactly 6 scrollings (a swipe that stopped and went on, or two
+that became one) would compare different parts of the screen, so it does not count. The Histórico is
+scrolled 10 times, in the last opening: its frames late per second are the median of its scrollings. Every measure of the Início is shown, one by one.
+
+--check-samples reads the logs kept in ci/performance-samples (only the lines of the scrolling, with
+nothing but the process number and the measure) and fails unless those named "passa" pass and those named
+"falha" fail: so the check itself never stops noticing a screen that got slower.
 
 This script reads the simulator's log of the run (log show --style ndjson) and, with --migration-log,
 the log of the unit test that migrates a version 8 store with 3 years (MigrationTests), which prints
@@ -55,6 +67,12 @@ BASELINES = {
 # Frames late, in milliseconds per second of scrolling.
 SCROLL_LIMIT = 5
 SCROLL_SCREENS = ["Início", "Histórico"]
+# Scrolled the same way in every opening: each scrolling is compared with the same one of the others.
+REPEATED_SCREEN = "Início"
+SCROLLS_PER_OPENING = 6
+# Fewer complete openings than this, and their median could be that of the one the machine spoiled.
+MIN_OPENINGS = 3
+SAMPLES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "performance-samples")
 FAIL_FACTOR = 2
 # The end of the names of the moments measured without sessions.
 EMPTY = " (sem dados)"
@@ -63,7 +81,7 @@ PART_MARK = " · "
 
 
 def messages(path):
-    """The text of every entry of the log, skipping lines that are not entries."""
+    """The process and the text of every entry of the log, skipping lines that are not entries."""
     with open(path, errors="replace") as f:
         for line in f:
             line = line.strip()
@@ -75,18 +93,19 @@ def messages(path):
                 continue
             message = entry.get("eventMessage") if isinstance(entry, dict) else None
             if isinstance(message, str):
-                yield message
+                yield entry.get("processID"), message
 
 
 def read(path):
+    """The moments {name: [milliseconds]} and the scrollings {screen: [(process, late, duration)]}."""
     moments, scrolls = {}, {}
-    for message in messages(path):
+    for process, message in messages(path):
         fields = message.split("|")
         try:
             if fields[0] == "Medição" and len(fields) == 3:
                 moments.setdefault(fields[1], []).append(float(fields[2]))
             elif fields[0] == "Rolagem" and len(fields) == 4:
-                scrolls.setdefault(fields[1], []).append((float(fields[2]), float(fields[3])))
+                scrolls.setdefault(fields[1], []).append((process, float(fields[2]), float(fields[3])))
         except ValueError:
             continue
     return moments, scrolls
@@ -108,12 +127,88 @@ def signed(value, unit):
     return f"{'+' if value >= 0 else '−'}{number(abs(value))} {unit}"
 
 
-def late_per_second(entries):
-    """The frames late of some scrollings, in milliseconds per second scrolled; None without any."""
-    duration = sum(milliseconds for _, milliseconds in entries)
-    if not entries or duration <= 0:
-        return None
-    return sum(late for late, _ in entries) / (duration / 1000)
+def openings(entries):
+    """The scrollings of each opening of the app (one process), in order: [[(late, duration)]]."""
+    by_process = {}
+    for process, late, duration in entries:
+        by_process.setdefault(process, []).append((late, duration))
+    return list(by_process.values())
+
+
+def typical_scrollings(entries):
+    """Each of the SCROLLS_PER_OPENING scrollings of the screen, in order, with the median of the complete
+    openings: [(late, duration)]. Empty with fewer than MIN_OPENINGS of them."""
+    complete = [opening for opening in openings(entries) if len(opening) == SCROLLS_PER_OPENING]
+    if len(complete) < MIN_OPENINGS:
+        return []
+    return [
+        (statistics.median(late for late, _ in same), statistics.median(duration for _, duration in same))
+        for same in zip(*complete)
+    ]
+
+
+def late_per_second(screen, entries):
+    """The frames late of a screen, in milliseconds per second scrolled; None without enough scrollings."""
+    if screen == REPEATED_SCREEN:
+        typical = typical_scrollings(entries)
+        duration = sum(milliseconds for _, milliseconds in typical)
+        return sum(late for late, _ in typical) / (duration / 1000) if duration > 0 else None
+    ratios = [late / (duration / 1000) for _, late, duration in entries if duration > 0]
+    return statistics.median(ratios) if ratios else None
+
+
+def scroll_report(scrolls):
+    """The rows of the scrolling, its problems, and the measures of the Início one by one."""
+    problems, rows = [], []
+    for screen in SCROLL_SCREENS:
+        entries, empty_entries = scrolls.get(screen, []), scrolls.get(screen + EMPTY, [])
+        ratio, empty = late_per_second(screen, entries), late_per_second(screen, empty_entries)
+        count = f"{len(entries)} + {len(empty_entries)}"
+        empty_text = f"{number(empty)} ms/s" if empty is not None else "—"
+        # The Início scrolls without sessions too: without that side there is nothing to compare it with.
+        if ratio is None or (screen == REPEATED_SCREEN and empty is None):
+            problems.append(
+                f"Rolagem do {screen}: "
+                + ("nenhuma medida no log." if not entries else f"menos de {MIN_OPENINGS} aberturas com as {SCROLLS_PER_OPENING} rolagens.")
+            )
+            rows.append(f"| {screen} | {count} | — | {empty_text} | — | {SCROLL_LIMIT} ms/s | não medido (falha) |")
+            continue
+        # Without sessions a screen may be too short to scroll: then all of it counts as added.
+        added = ratio - (empty or 0)
+        if added > SCROLL_LIMIT * FAIL_FACTOR:
+            problems.append(f"Rolagem do {screen}: os 3 anos acrescentam {number(added)} ms atrasados por segundo, acima de {FAIL_FACTOR}× o limite de {SCROLL_LIMIT}.")
+        rows.append(
+            f"| {screen} | {count} | {number(ratio)} ms/s | {empty_text} | {signed(added, 'ms/s')} | {SCROLL_LIMIT} ms/s | {status(added, SCROLL_LIMIT)} |"
+        )
+    return rows, problems, measures_of_the_repeated_screen(scrolls)
+
+
+def measures_of_the_repeated_screen(scrolls):
+    """A table with every scrolling of the Início: a line for each opening, and the medians that count."""
+    def cell(scrolling):
+        return f"{number(scrolling[0])} / {number(scrolling[1])}"
+
+    sides = [("Com 3 anos", REPEATED_SCREEN), ("Sem dados", REPEATED_SCREEN + EMPTY)]
+    width = max((len(opening) for _, name in sides for opening in openings(scrolls.get(name, []))), default=0)
+    if width == 0:
+        return []
+    lines = [
+        f"Cada rolagem do {REPEATED_SCREEN}, em ms atrasados / ms rolados; vale a mediana das aberturas:",
+        "",
+        "| Abertura | " + " | ".join(f"{position}ª" for position in range(1, width + 1)) + " |",
+        "|---|" + "---|" * width,
+    ]
+    for side, name in sides:
+        entries = scrolls.get(name, [])
+        rows = [
+            (f"{side}, {index}ª" + ("" if len(opening) == SCROLLS_PER_OPENING else " (incompleta, não conta)"), opening)
+            for index, opening in enumerate(openings(entries), 1)
+        ]
+        rows.append((f"**{side}, mediana**", typical_scrollings(entries)))
+        for title, scrollings in rows:
+            cells = [cell(scrolling) for scrolling in scrollings] + ["—"] * (width - len(scrollings))
+            lines.append(f"| {title} | " + " | ".join(cells) + " |")
+    return lines + [""]
 
 
 def report(moments, scrolls, migrations=None):
@@ -138,24 +233,8 @@ def report(moments, scrolls, migrations=None):
         rows.append(
             f"| {moment} | {len(values)} + {len(empty)} | {number(median)} ms | {number(max(values))} ms | {empty_text} | {signed(added, 'ms')} | {limit} ms | {state} |"
         )
-    scroll_rows = []
-    for screen in SCROLL_SCREENS:
-        entries = scrolls.get(screen, [])
-        empty = late_per_second(scrolls.get(screen + EMPTY, []))
-        empty_ratio = f"{number(empty)} ms/s" if empty is not None else "—"
-        ratio = late_per_second(entries)
-        if ratio is None:
-            problems.append(f"Rolagem do {screen}: nenhuma medida no log.")
-            scroll_rows.append(f"| {screen} | 0 | — | {empty_ratio} | — | {SCROLL_LIMIT} ms/s | não medido (falha) |")
-            continue
-        # Without sessions a screen may be too short to scroll: then all of it counts as added.
-        added = ratio - (empty or 0)
-        state = status(added, SCROLL_LIMIT)
-        if added > SCROLL_LIMIT * FAIL_FACTOR:
-            problems.append(f"Rolagem do {screen}: os 3 anos acrescentam {number(added)} ms atrasados por segundo, acima de {FAIL_FACTOR}× o limite de {SCROLL_LIMIT}.")
-        scroll_rows.append(
-            f"| {screen} | {len(entries)} | {number(ratio)} ms/s | {empty_ratio} | {signed(added, 'ms/s')} | {SCROLL_LIMIT} ms/s | {state} |"
-        )
+    scroll_rows, scroll_problems, scroll_measures = scroll_report(scrolls)
+    problems += scroll_problems
 
     part_rows = []
     for part in sorted(name for name in moments if PART_MARK in name and not name.endswith(EMPTY)):
@@ -181,10 +260,11 @@ def report(moments, scrolls, migrations=None):
         "",
         *(f"O Sem dados de {moment} é o do {baseline}: sem treino não há o que filtrar." for moment, baseline in BASELINES.items()),
         "",
-        "| Rolagem | Rolagens | Atraso por segundo | Sem dados | Os 3 anos acrescentam | Limite | Situação |",
+        "| Rolagem | Rolagens (com + sem dados) | Atraso por segundo | Sem dados | Os 3 anos acrescentam | Limite | Situação |",
         "|---|---|---|---|---|---|---|",
         *scroll_rows,
         "",
+        *scroll_measures,
     ]
     if part_rows:
         lines += [
@@ -229,12 +309,36 @@ def read_migrations(path):
     return migrations
 
 
+def check_samples():
+    """The logs of ci/performance-samples still pass or fail as their names say; returns the problems."""
+    names = sorted(name for name in os.listdir(SAMPLES_DIR) if name.endswith(".ndjson"))
+    problems = []
+    for start in ("passa", "falha"):
+        if not any(name.startswith(start) for name in names):
+            problems.append(f"Nenhum log de exemplo com o nome começando em {start}.")
+    for name in names:
+        rows, found, measures = scroll_report(read(os.path.join(SAMPLES_DIR, name))[1])
+        print(f"{name}: {'falha' if found else 'passa'}")
+        print("\n".join(rows + [""] + measures))
+        if bool(found) != name.startswith("falha"):
+            problems.append(f"{name}: a conferência da rolagem devia dizer {name.split('-')[0]}, e disse {'falha' if found else 'passa'}.")
+    return problems
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("log", help="the simulator's log, from log show --style ndjson")
-    parser.add_argument("--output", required=True, help="where to write the numbers as JSON")
+    parser.add_argument("log", nargs="?", help="the simulator's log, from log show --style ndjson")
+    parser.add_argument("--output", help="where to write the numbers as JSON")
     parser.add_argument("--migration-log", help="the log of the test that migrates a version 8 store with 3 years")
+    parser.add_argument("--check-samples", action="store_true", help="only check the logs of ci/performance-samples")
     args = parser.parse_args()
+    if args.check_samples:
+        problems = check_samples()
+        for problem in problems:
+            print(f"::error::{problem}")
+        sys.exit(1 if problems else 0)
+    if not args.log or not args.output:
+        parser.error("the log and --output are required")
     try:
         moments, scrolls = read(args.log)
         migrations = read_migrations(args.migration_log) if args.migration_log else None
@@ -245,6 +349,12 @@ def main():
     with open(args.output, "w") as f:
         json.dump({"moments": moments, "scrolls": scrolls, "migrations": migrations, "problems": problems}, f, indent=2, ensure_ascii=False)
     print(text)
+    # The lines of the scrolling as they were read, to keep one as a sample when it is needed.
+    print("::group::Linhas da rolagem no log")
+    for process, message in messages(args.log):
+        if message.startswith("Rolagem|"):
+            print(json.dumps({"processID": process, "eventMessage": message}, ensure_ascii=False))
+    print("::endgroup::")
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a") as f:

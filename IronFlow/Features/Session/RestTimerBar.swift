@@ -106,7 +106,7 @@ struct RestTimerBar: View {
             stepButton("+15", label: Text("Mais 15 segundos"), identifier: "session.rest.plus") {
                 onAdd(RestTimer.step)
             }
-            Button(action: onSkip) {
+            VanishingButton(action: onSkip) {
                 Text("Pular")
                     .scaledFont(11, weight: .bold)
                     .foregroundStyle(Theme.Colors.primaryButtonText)

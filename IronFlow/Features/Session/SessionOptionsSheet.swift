@@ -68,7 +68,7 @@ struct SessionOptionsSheet: View {
                 .buttonStyle(.plain)
                 // The 44-point touch area takes no more room in the row.
                 .padding(.vertical, -12)
-                .accessibilityHint(Text("Abre os Ajustes do Iron Flow no iPhone"))
+                .accessibilityHint(Text("Abre os Ajustes do Fiolift no iPhone"))
                 .accessibilityIdentifier("options.alertSettings")
             }
         } else {

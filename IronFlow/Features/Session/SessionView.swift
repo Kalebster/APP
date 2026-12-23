@@ -2,7 +2,7 @@ import OSLog
 import SwiftData
 import SwiftUI
 
-private let sessionLogger = Logger(subsystem: "com.ironflow.app", category: "session")
+private let sessionLogger = Logger(subsystem: AppLog.subsystem, category: "session")
 
 /// The session in progress: its exercises and sets, adding and removing exercises and sets, the rest
 /// between sets, finishing and discarding. Every change is saved right away; a typed value is saved
@@ -394,6 +394,8 @@ struct SessionView: View {
         // it shows whatever screen is on top.
         .toast($exerciseScreenNotice)
         .sensoryFeedback(.impact(weight: .light), trigger: restsEndedOnExerciseScreen)
+        // Over everything here, as on the tabs: the places of "Desfazer", "Pular" and the swiped sets' buttons.
+        .repeatedTapShield()
     }
 
     /// The card of one exercise, with its "Última vez" and the screen's actions. Built here rather than

@@ -2,7 +2,7 @@ import Foundation
 import OSLog
 import UserNotifications
 
-private let restAlertLogger = Logger(subsystem: "com.ironflow.app", category: "rest-alert")
+private let restAlertLogger = Logger(subsystem: AppLog.subsystem, category: "rest-alert")
 
 /// Whether the iPhone lets the app send the end-of-rest notice.
 enum RestAlertAuthorization: Equatable, Sendable {

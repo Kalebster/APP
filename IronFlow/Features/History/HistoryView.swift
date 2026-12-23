@@ -171,6 +171,8 @@ private struct HistoryScreen: View {
             .padding(.horizontal, Theme.Metrics.screenPadding)
             .padding(.top, 21)
             .padding(.bottom, Theme.Metrics.screenPadding)
+            // On what scrolls, so a drag that starts in the place of the button scrolls too.
+            .repeatedTapShield()
         }
         .statusBarBackground()
         .screenBackground()
@@ -350,7 +352,7 @@ private struct HistoryScreen: View {
 
     /// "Mostrar meses anteriores": a capsule outlined in gray, 44 high.
     private var olderMonthsButton: some View {
-        Button(action: showOlderMonths) {
+        VanishingButton(action: showOlderMonths) {
             Text("Mostrar meses anteriores")
                 .scaledFont(14, weight: .semibold)
                 .foregroundStyle(Theme.Colors.lightAccent)
@@ -528,7 +530,7 @@ private struct HistoryFilterStrip: View {
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("history.filter.strip")
-            Button(action: onClear) {
+            VanishingButton(action: onClear) {
                 AppIcon(.closeBold, size: 12)
                     .foregroundStyle(Theme.Colors.brightText)
                     .frame(width: clearSide, height: clearSide)

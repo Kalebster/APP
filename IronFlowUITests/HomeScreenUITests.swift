@@ -26,6 +26,7 @@ final class HomeScreenUITests: IronFlowUITestCase, CountsByPeriod {
         XCTAssertEqual(app.buttons["home.startPlanned"].label, "Iniciar Push")
         XCTAssertEqual(app.buttons["home.chooseWorkout"].label, "Escolher outro treino")
         XCTAssertEqual(app.buttons["home.startFree"].label, "Iniciar treino livre")
+        XCTAssertEqual(element("home.header", in: app).label, "Fiolift")
         XCTAssertTrue(element("home.date", in: app).exists, "No date in the header")
 
         // The ring: the days trained out of the planned days; today's two workouts are one day.
@@ -80,7 +81,8 @@ final class HomeScreenUITests: IronFlowUITestCase, CountsByPeriod {
         let back = app.buttons["plan.back"]
         XCTAssertTrue(back.label.contains("Início"), "Back: \(back.label)")
         XCTAssertTrue(waitForHiddenTabBar(in: app), "Tab bar shown on the plan")
-        back.tap()
+        // Right after the screen came in, a plain tap was lost (run 49053231036).
+        tap(back, in: app, until: { !back.exists }, "The plan did not close")
         XCTAssertTrue(plan.waitForExistence(timeout: 10), "Início not shown again")
     }
 

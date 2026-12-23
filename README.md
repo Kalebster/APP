@@ -1,4 +1,4 @@
-# Iron Flow (nome provisório)
+# Fiolift
 
 App de iPhone para registrar treinos de musculação, feito em Swift e SwiftUI. Em desenvolvimento.
 

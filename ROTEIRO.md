@@ -1,4 +1,4 @@
-# Roteiro do Iron Flow
+# Roteiro do Fiolift
 
 Plano das etapas do app. Atualizado ao fim de cada etapa. A ordem e o escopo de cada etapa são revistos antes de ela começar.
 
@@ -40,22 +40,36 @@ Uma linha por etapa (nome e PR); o detalhe de cada uma está em `ROTEIRO-conclui
 - S5 — Histórico completo, parte 1 (PR #44).
 - Ajustar o treino na hora — parte 2: mover o treino de hoje para outro dia, atualizar o treino planejado ao concluir, deslizar a série, ordenar segurando, regiões dos músculos e "+N" dos grupos (PR #45).
 - S5 — Histórico completo, parte 2: corrigir e apagar um treino concluído, filtro por treino, calendário com Mês e Ano, dia com treino que abre o treino, meses anteriores e "Desde o começo" (PR #47).
+- Rodada 1A — Base firme: testes, nome Fiolift, bundle ID e toque duplo (PR #48).
 
 ## Próximas etapas
 
-Ordem aprovada pelo dono até o lançamento, nesta sequência. Cada etapa tem protótipo aprovado antes de qualquer tela nova e começa com /clear na mesma conversa do Code. Sem recursos sociais.
+Ordem aprovada pelo dono em 21/12: 10 rodadas até o TestFlight, nesta sequência. O protótipo de todas já está aprovado. O app é lançado grátis para todos, e a assinatura chega depois, na primeira atualização (decisão do dono, 21/12). Cada rodada começa com /clear na mesma conversa do Code. Sem recursos sociais.
 
-### Notas e esforço
-- M3 — Nota fixa por exercício.
-- Notas do treino e RPE/RIR por série.
+Regras de todas as rodadas:
+- Banco: nada foi distribuído ainda. As mudanças de banco até o TestFlight ficam numa versão nova só (V10), que cresce de rodada em rodada, com o teste de migração da V9 e o de congelamento atualizados. No primeiro envio ao TestFlight, a V10 congela.
+- Ids estáveis em tudo o que é novo. A data da última mudança e a marca de exclusão entram na rodada 8, com todos os modelos prontos.
+- Cada rodada fecha os Acabamentos das telas em que mexe.
 
-### Séries avançadas
-- M7 — Bi-set e tri-set.
-- Descanso por série: cada série pode ter o próprio tempo de descanso (por exemplo, 1:30 nas primeiras e 3:00 na última), com o tempo do exercício como padrão.
-- M16 — Tipos de série drop set e rest-pause.
-- Os três mudam as regras do descanso e o banco, então ficam juntos: um protótipo e uma migração.
+### Rodada 1 — Base firme (faltam 2 PRs; a 1A está no Concluído)
 
-### Recordes e progresso
+- 1B — iOS 27 e todos os tamanhos de iPhone (pedido do dono, 22/12; a mudança no CI está aprovada):
+  - O app continua pedindo o iOS 26.0 ou mais novo: os iPhones que rodam o 26 são os mesmos que rodam o 27. Ele passa a ser construído com o Xcode 27, que a Apple exige em todo envio a partir de abril de 2027.
+  - CI: a imagem `xcode-27` do GitHub, com uma versão estável do Xcode fixada. A regressão completa roda no iOS 27, e uma parte continua no iOS 26.5. O que é só do iOS 27 fica atrás de `#available`.
+  - O que a troca de Xcode muda no visual (vidro, barras, folhas, menus) é medido contra o protótipo, e as diferenças vão ao dono antes do merge.
+  - Tamanhos, em pt: 375 × 667 (iPhone SE), 375 × 812, 390 × 844, 393 × 852, 402 × 874, 414 × 896, 420 × 912, 428 × 926, 430 × 932 e 440 × 956. Os testes completos ficam no 402; nos outros, os testes das telas que dependem do tamanho, com o SE e o 440 sempre no CI.
+  - iPhone Duo (o dobrável, só iOS 27): funcionar fechado e aberto sem cortar, esticar nem perder o que está na tela, com o conteúdo numa coluna central quando sobra espaço. Um desenho só para a tela aberta fica para depois do lançamento.
+- 1C — Notas e esforço, e Séries avançadas (V10):
+  - M3 — Nota fixa por exercício.
+  - Notas do treino e RPE/RIR por série.
+  - M7 — Bi-set e tri-set.
+  - Descanso por série: cada série pode ter o próprio tempo de descanso (por exemplo, 1:30 nas primeiras e 3:00 na última), com o tempo do exercício como padrão.
+  - M16 — Tipos de série drop set e rest-pause.
+  - Os três mudam as regras do descanso e o banco, então ficam juntos: um protótipo e uma migração.
+
+### Rodada 2 — Recordes e progresso
+
+- Skills e plugins (o dono instala antes da etapa): swift-charts.
 - Recordes pessoais e 1RM estimado, com o aviso de recorde na hora, durante o treino; os 3 recordes recentes do Histórico e os recordes de cada treino da lista.
 - O 1RM estimado e a lista de recordes entram no detalhe do exercício (o gráfico ganha a métrica 1RM).
 - Nos 4 exercícios Graviton o kg é a ajuda da máquina: o recorde é com menos kg, como a melhor série do detalhe (decisão do dono).
@@ -67,27 +81,64 @@ Ordem aprovada pelo dono até o lançamento, nesta sequência. Cada etapa tem pr
 - M5 — Sugestão de carga e estagnação (faz parte desta etapa):
   - Sugestão de carga: subir a carga quando todas as séries válidas chegam ao topo da faixa de repetições. Ela diz o porquê ("bateu 12 em todas") e nunca troca um valor sozinha.
   - Aviso de estagnação: um exercício que parou de progredir.
+- Tela Recordes: últimos 30 dias e antes, com filtro por músculo.
+- Barras do volume do Histórico que abrem os treinos daquela semana (ou do dia, nos 7 dias).
+- Mapa dos músculos com a média de séries por semana.
+- Adesivos do treino para os Stories, com permissão só para adicionar às Fotos (aprovada em 10/12). O botão do Instagram fica escondido até existir o App ID da Meta.
+- No detalhe do exercício, a ordem é Evolução, Recordes, Músculos e Histórico.
+- Voltar redondo de vidro, de 44 pt, em todas as telas (a barra de navegação do iOS 26).
+- Aquecimento automático (aprovado em 22/12): no ⋯ do exercício, no editor e no treino em andamento, "Criar aquecimento" calcula 1, 2 ou 3 séries leves a partir da carga da série válida e mostra antes de pôr; se já houver aquecimento ou preparatória, "Refazer aquecimento" troca.
+  - Percentuais: 1 série = 60 % × 6 a 8; 2 = 50 % × 8 a 10 e 75 % × 3 a 5; 3 = 40 % × 8 a 10, 60 % × 5 a 6 e 80 % × 2 a 3. Com 2 ou 3, a última é Preparatória. Começa em 3 com 60 kg ou mais, senão em 2.
+  - Arredonda para o que existe: barra de 2,5 em 2,5 kg e nunca abaixo de 20 (a barra vazia); halter de 1 em 1 até 10 e depois de 2 em 2; máquina e polia de 5 em 5. Cargas iguais viram uma; nada igual ou acima da carga válida.
+  - Só em exercício com carga em kg; no treino, só antes da primeira série feita, com as séries já preenchidas. Ao concluir, o "Atualizar o treino?" oferece guardar o aquecimento, e as séries novas na frente não podem virar "carga nova" nas outras (usar a ligação de cada série com a do plano, com teste).
+- Parte da revisão de design de 21/12: Treinos recentes abre o detalhe do treino; nomes dos exercícios sem o equipamento no Histórico; distância dos títulos com link; unidade perto do número.
 
-### M1 e M2 — Treino na tela bloqueada, na Ilha Dinâmica (Live Activity) e widgets
+### Rodada 3 — Treino fora do app: tela bloqueada, Ilha Dinâmica (Live Activity) e widgets (M1 e M2)
+
 - Skills e plugins (o dono instala antes da etapa): activitykit e app-intents.
 - Descanso, série atual e botões para usar sem abrir o app. Tocar no aviso do fim do descanso abre o treino direto (hoje o app só abre onde estava).
 - Instalar o plugin context7 no Code antes de começar esta etapa.
 - Tirar da Central de Notificações o aviso do fim do descanso que já foi entregue, quando o descanso acaba com o app aberto.
-- Decidir se o aviso do fim do descanso fica "sensível ao tempo", para passar pelo modo Foco (pede uma capacidade nova do app; decisão do dono).
+- O aviso do fim do descanso é "sensível ao tempo", para passar pelo modo Foco (pede uma capacidade nova do app).
 - O banco continua com a proteção de arquivo padrão do iOS (ver Decisões), porque esta etapa grava séries com o iPhone bloqueado.
 - M2 — Widgets na tela inicial e na tela bloqueada (faz parte desta etapa):
   - Skills e plugins (o dono instala antes da etapa): widgetkit e app-intents.
-  - Mesma base técnica da M1. O widget roda em outro processo e só lê um contêiner compartilhado (App Group): o app grava ali um resumo pequeno, sem mover o banco.
+  - Widget em que dá para mexer: iniciar o treino de hoje, mudar carga e repetições, marcar a série, desfazer a última, cancelar antes da primeira série e "Concluir treino" depois da última. O treino vazio abre o app na lista de exercícios. O widget aceita o modo transparente da Tela de Início.
+  - O treino feito pelo widget é salvo exatamente como o feito no app: um treino só, a mesma função para iniciar, marcar e concluir, o banco num contêiner compartilhado (App Group), e o app lê o que o widget mudou (histórico do SwiftData), sem dados velhos nem séries repetidas. Botões agem uma vez só. Concluir antes da última série e escrever notas ficam no app.
+  - O widget do treino tem 3 tamanhos (162×162, 342×162 e 342×358) e os casos: treino de hoje, descanso, treino vazio, sem treinos, cardio em andamento e fora da conta (o "sem assinatura" entra com a assinatura). Na tela bloqueada, depois da última série, "Concluir treino" e desfazer. Concluído fora do app, a comemoração do recorde e o "Atualizar o treino?" esperam o app abrir.
+  - Ficam para depois do lançamento: widgets de descanso, peso e recordes, e o tamanho extra grande.
+  - Testes: iniciar e marcar 3 séries pelo widget com o app fechado e ver as 3 no app; fechar o app à força no meio; reiniciar o iPhone; passar da meia-noite; app aberto ao mesmo tempo; cancelar antes da primeira série não deixa treino vazio no histórico.
 
-### S7 — Ajustes
-- Skills e plugins (o dono instala antes da etapa): usernotifications.
-- Desenho no protótipo 'Iron Flow — visual novo': Conta e assinatura; Perfil (peso, altura e meta de calorias pela calculadora); Treino (meta por semana, primeiro dia da semana, descanso padrão, aviso do fim do descanso, som ou só vibrar, vibrar, tela acesa, aquecimento nas estatísticas e lembrete de treino); Apple Saúde; Seus dados; Fale com a gente; Sobre e ajuda; Zona de perigo (apagar tudo, com confirmação dupla).
+### Rodada 4 — Ajustes e personalização (S7)
+
+- Skills e plugins (o dono instala antes da etapa): usernotifications e healthkit.
+- Perfil (peso, altura e meta de calorias pela calculadora); Treino (meta por semana, primeiro dia da semana, descanso padrão, aviso do fim do descanso, som ou só vibrar, vibrar, tela acesa, aquecimento nas estatísticas e lembrete de treino); Apple Saúde; Seus dados; Fale com a gente; Sobre e ajuda; Zona de perigo (apagar tudo, com confirmação dupla).
 - Apple Saúde: gravar o treino como treino de força e ler o peso. (A antiga M10 era a mesma coisa e saiu.)
 - Sem "Unidades e idioma": o app lança só com kg (decisão do dono de 07/12), e a linha do idioma volta quando o app tiver um segundo idioma. O `pt_BR` fixo (hoje em 8 arquivos) passa a ficar num lugar só do código.
 - Aparência: a pessoa escolhe a cor de destaque (rosa, vermelho, amarelo, verde e outras); tudo o que hoje é azul segue a cor escolhida, inclusive o boneco dos músculos. Protótipo antes, cuidando do contraste de cada cor em cada uso e da confusão com o amarelo do aquecimento e do recorde e com o vermelho da falha (decisão do dono, 23/11).
-- Fale com a gente: enviar feedback e "Seja um influenciador", pelo app de e-mail do iPhone, para um e-mail só do app que o dono vai criar antes desta etapa (nunca um e-mail pessoal). O mesmo e-mail serve para o suporte da App Store e a política de privacidade.
+- Fale com a gente: enviar feedback e "Seja um influenciador", pelo app de e-mail do iPhone, para um e-mail só do app (nunca um e-mail pessoal). O endereço fica num lugar só do código, com um texto provisório, até o dono comprar o domínio. O mesmo e-mail serve para o suporte da App Store e a política de privacidade.
+- Personalização: ícone do app (4 opções), cor do treino, primeiro dia da semana, "Última vez" (qualquer treino ou o mesmo treino), Minha academia, Editar Início e Editar Histórico no alto das telas, com a ordem arrastando pelo ≡.
+- Meta por semana igual à programação ou um número escolhido (1 a 7), também pelo cartão da Programação semanal.
+- Treino sem exercícios: "Adicionar exercícios" no lugar de iniciar, no Início, na aba Treinos e no "Escolher treino".
+- "Meta de calorias" no lugar de "Calcular TMB".
+- Volume do som do descanso (aprovado em 22/12): Baixo, Normal ou Alto. O iOS não deixa mudar o volume de um aviso, então cada som vai gravado em 3 volumes; com o app aberto, a sessão de áudio mistura com a música e respeita o modo silencioso. Vale também para as trocas de etapa do cardio intervalado.
+- Salvar como treino (aprovado em 22/12): ao concluir um treino livre, o app pergunta se quer guardar em Meus treinos e para de perguntar depois de 2 "Agora não" seguidos; no Histórico, pelo ⋯ do treino. Leva exercícios, ordem, tipos de série, cargas, descansos e grupos; as repetições feitas viram a meta. A pergunta vem depois da comemoração do recorde.
+- Duplicar treino (aprovado em 22/12): no ⋯ do treino, em Treinos e no editor. "Push 2" entra logo depois do original, sem cor e sem dia na Programação; mexer na cópia não muda o original.
+- A linha da conta e a da assinatura entram nas rodadas delas; nenhuma tela "em breve".
 
-### Seus dados
+### Rodada 5 — Exercícios
+
+- Os 8 que voltam: Abdominal Remador, Escalador e Caminhada Lateral (exercícios base) e as variações Afundo Reverso e Lateral, Rosca Martelo Alternada, Puxada Atrás da Nuca e Desenvolvimento Atrás da Nuca. O exercício próprio com o nome de uma combinação nova é juntado a ela, sem perder nada.
+- Equipamentos comuns e em cinza de cada exercício, já revisados no protótipo.
+- Troca de nomes das remadas: a "Remada Alta" de hoje vira "Puxada Articulada", e a "Remada Ombro" vira "Remada Alta". O histórico acompanha o exercício, nunca o nome.
+- Exercício reserva: escolhido no editor, com "Trocar pela reserva" e "Voltar ao principal" no treino em andamento.
+- Série por tempo (Prancha e Prancha Lateral): série em segundos, com carga opcional e recorde de maior tempo.
+- Mais usados (ou mais comuns, para quem é novo) no topo da lista.
+- "Ver vídeo" (aprovado em 22/12): no detalhe do exercício e no ⋯ do treino em andamento, abre a busca do YouTube com o nome e o equipamento ("como fazer supino reto barra"), no app do YouTube ou no navegador. O Fiolift não mostra, não guarda e não escolhe o vídeo.
+- A biblioteca é lida e conferida a cada abertura, antes da primeira tela; guardar a versão aplicada e pular quando for a mesma, gravando a versão só quando a correção dos nomes terminar sem nenhum nome mantido (`keptNameKeys` vazio).
+
+### Rodada 6 — Seus dados
+
 - M14 — Importar o histórico do Hevy e do Strong (CSV). Regras a decidir no plano: o mesmo exercício duas vezes no treino (os outros apps permitem, e o app hoje recusa); os limites de valores (100 repetições, 1.000 kg, 60 caracteres e 2 casas decimais, que recusariam libras convertidas); um caminho próprio no serviço para gravar uma sessão já concluída com data antiga; e uma tabela que liga os nomes dos outros apps às keys da biblioteca (o resto vira exercício próprio).
 - Exportar os dados em planilha (CSV).
 - Backup completo: um arquivo com todos os dados, que dá para guardar fora do iPhone, e "Restaurar backup", com teste de ida e volta. O backup leva também as preferências guardadas fora do banco (indicadores escolhidos e opções do treino). O "Restaurar" confere os ids que já existem antes de gravar, porque um id repetido substituiria o registro em silêncio.
@@ -95,45 +146,11 @@ Ordem aprovada pelo dono até o lançamento, nesta sequência. Cada etapa tem pr
 - O arquivo de backup e a importação do Hevy e do Strong são tratados como não confiáveis: um arquivo malfeito, gigante ou com valores absurdos não trava o app nem estraga os dados. Checagem do Claude Security.
 - Com a conta, as exclusões deixam uma marca, para a sincronização apagar nos outros aparelhos.
 - Segurança (plano de 27/11): todo arquivo de fora é não confiável: limite de tamanho, validação de cada valor, nada é trocado antes de tudo ser conferido; o backup avisa que leva dados pessoais e fica onde a pessoa escolher; testes com arquivo vazio, gigante, cortado, com texto no lugar de número, com datas absurdas e com ids repetidos.
+- O backup leva tudo o que existe até aqui (notas, grupos de séries, tempo, reserva e ajustes); o formato tem versão e aceita o que ainda vem (cardio).
+- O importador do Hevy e do Strong também traz as séries por tempo.
 
-### Conta e sincronização
-- Skills e plugins (o dono instala antes da etapa): cloudkit (se for o iCloud) e o plugin Spec Security Review.
-- Antes desta etapa, o chat lembra o dono da decisão do repositório: ele fica público enquanto isso não pesa na segurança (nenhuma chave secreta no repositório) e vira privado perto do lançamento.
-- Firebase ou Supabase se decide no começo desta etapa, com uma comparação feita pelo chat com os números reais do app.
-- Conta obrigatória na primeira abertura, com Entrar com a Apple, sem guardar senhas no app.
-- Os dados também são validados no servidor.
-- Nenhuma chave de administrador no app, e o arquivo de configuração do servidor fora do repositório público.
-- Funcionar sem sinal e sincronizar depois, sem perder nem duplicar, inclusive com dois aparelhos; sincronizar só o que mudou e tentar de novo com espera crescente.
-- Teste de carga no emulador do servidor.
-- Relatório de travamentos.
-- Avaliação do SDK do servidor (licença, tamanho e falhas conhecidas), com os alertas de dependências do GitHub ligados quando ele entrar.
-- Checagem do Claude Security nas mudanças.
-- Segurança (plano de 27/11):
-  - toda linha tem dono, e a regra do banco compara o dono com o login; tudo começa negado; o servidor tira a identidade só do token e ignora qualquer id de dono que o app mande;
-  - campos que só o servidor escreve (assinatura, dono, datas do servidor) ficam travados;
-  - login só com Entrar com a Apple, no modo nativo, com nonce contra repetição; sessão no Keychain; sair apaga a sessão do aparelho;
-  - apagar a conta dentro do app: revoga o login da Apple, apaga os dados do servidor e limpa o aparelho, dizendo quanto tempo leva;
-  - abuso: só o app verdadeiro fala com o servidor (App Check ou equivalente), limite de pedidos e de tamanho, consultas paginadas, alerta e teto de gasto;
-  - painel do servidor com verificação em duas etapas, conexão segura obrigatória, cópias automáticas do banco e um teste de restauração;
-  - privacidade: política (LGPD), etiquetas da App Store e o manifesto de privacidade da Apple; treino, peso e saúde tratados como dados sensíveis;
-  - testes de ataque no CI, num servidor local de teste: a pessoa A tenta ler, mudar e apagar os dados da B; sem login; token vencido; conta apagada; campo proibido; consulta gigante; texto com comando de banco. Tudo tem de ser negado.
+### Rodada 7 — Cardio (M9)
 
-### Assinatura
-- Skills e plugins (o dono instala antes da etapa): storekit.
-- Assinatura pela App Store (StoreKit), presa à conta e conferida no servidor pelos avisos da App Store: 30 dias grátis e depois pago, "Restaurar compras" e "Gerenciar assinatura". O preço é decidido pelo dono perto do lançamento.
-- Um reembolso volta ao modo só leitura.
-- Sem assinatura, o histórico, os recordes e a exportação continuam liberados, só para ler; registrar treinos novos pede a assinatura. Os dados nunca são apagados.
-- A assinatura é sempre conferida com a Apple (transações assinadas do StoreKit), nunca por um valor salvo no iPhone.
-- Um único lugar inicia sessões (`RootView.startSession`): é ali que entra a conferência da assinatura.
-- Checagem do Claude Security nesta etapa.
-- Segurança (plano de 27/11): o servidor recebe os avisos da App Store (versão 2) e confere a assinatura digital da Apple em cada um; o estado da assinatura é gravado só pelo servidor; a chave da API da App Store fica só no servidor; testes: aviso falso recusado, aviso repetido sem efeito, app tentando gravar "assinante" recusado.
-
-### Primeira abertura e planos prontos
-- M19 — Boas-vindas na primeira abertura: meta por semana, peso (opcional) e começar por um plano pronto.
-- M15 — Planos prontos: Push/Pull/Legs, Superior/Inferior, Corpo inteiro e 5×5.
-- O fluxo começa com Entrar com a Apple (conta obrigatória) e termina na tela da assinatura: a pessoa começa o teste grátis de 30 dias (ou assina) antes de usar o app, sem pular.
-
-### M9 — Cardio
 - Skills e plugins (o dono instala antes da etapa): healthkit e avfoundation (talvez corehaptics; workoutkit, se o Apple Watch entrar).
 Ideia 3 do dono; desenho no protótipo, aba Treinos › Cardio.
 - Aba Treinos em duas páginas lado a lado, "Musculação | Cardio" (seletor de duas partes nativo e páginas que se arrastam para o lado; abre na Musculação). Na página Cardio, as atividades em cartões como os treinos, com ▶ para começar direto, e CARDIO RECENTE.
@@ -146,26 +163,74 @@ Ideia 3 do dono; desenho no protótipo, aba Treinos › Cardio.
 - O tempo continua com o celular bloqueado; tempo e pace na tela de bloqueio (junto com a etapa da tela de bloqueio).
 - Linhas de cardio numa linha só (tipo de corrida no lugar do local) com a duração à direita.
 - Resumo com tempo, distância, pace/velocidade, voltas, mapa e calorias aproximadas pelo peso do perfil; entra no Histórico (bloco CARDIO) e pode ser apagado.
-- Trazer do Apple Saúde o cardio que o Apple Watch (ou outro app) gravou, sem duplicar o que já veio do Iron Flow (resposta 3A do dono).
+- Trazer do Apple Saúde o cardio que o Apple Watch (ou outro app) gravou, sem duplicar o que já veio do Fiolift (resposta 3A do dono).
 - Novidade de banco: uma versão nova do schema para o cardio (atividade, local, tipo, início, duração, distância, voltas, percurso e, no intervalado, a configuração e os tiros), com migração e teste.
 - Segurança (plano de 27/11): o percurso do GPS fica no aparelho; do Apple Saúde, só o necessário, com permissão e nunca para publicidade.
+- O cardio entra no backup e na planilha.
+- GPS (desenhado em 21/12): "Procurando o sinal do GPS…" até achar, com a distância em traço, e o aviso de sinal fraco. Com a localização aproximada, a folha "Localização exata desligada" oferece ligar só para aquele cardio ou a esteira.
+- Corrigir um cardio digitado (data, duração e distância); o medido pelo GPS e o do Apple Watch não mudam.
+- "Trazer cardio do Saúde", nos Ajustes: entra no Histórico com "do Apple Watch" e as calorias medidas, sem repetir; apagar no app não apaga no Saúde.
+- Cardio na tela bloqueada e na Ilha: livre (tempo, distância, pace, Pausar) e intervalado (a contagem da etapa, Pausar, Pular). Finalizar fica só no app.
 
-### S10 — Revisão final e TestFlight
+### Rodada 8 — Conta e sincronização (2 PRs)
+
+- Skills e plugins (o dono instala antes da etapa): cloudkit (se for o iCloud) e o plugin Spec Security Review.
+- Antes desta etapa, o chat lembra o dono da decisão do repositório: ele fica público enquanto isso não pesa na segurança (nenhuma chave secreta no repositório) e vira privado perto do lançamento.
+- Firebase ou Supabase se decide no começo desta etapa, com uma comparação feita pelo chat com os números reais do app.
+- 8A: servidor, entrar, sair e apagar a conta. 8B: sincronização.
+- Precisa do dono antes de começar: conta paga do Apple Developer (o Entrar com a Apple só funciona com ela), domínio do app, conta do servidor e do serviço de e-mails, e verificação em duas etapas em todas.
+- Conta obrigatória na primeira abertura, com Entrar com a Apple ou com e-mail e um código, sem senha (confirmado pelo dono em 22/12).
+- A sincronização precisa estar funcionando no lançamento: é ela que justifica exigir a conta na revisão da Apple (regra 5.1.1(v)). Se a Apple recusar, o plano B é "Começar sem conta", com os treinos só no aparelho até a pessoa entrar.
+- O servidor guarda a data de criação de cada conta: é por ela que quem já usava o app ganha 1 mês quando a assinatura chegar.
+- Autorização dos dados de saúde na conta nova, antes das boas-vindas, separada dos termos (LGPD, art. 11): para que servem, quem vê e como voltar atrás, com a caixa desmarcada. O servidor guarda a data, a versão do texto e a retirada; Ajustes › Conta mostra a data e deixa retirar (é o mesmo que apagar a conta).
+- Idade mínima de 13 anos, pela faixa de idade que o iPhone informa (Declared Age Range), sem perguntar a data de nascimento. Conferir a documentação da Apple e o ECA Digital (Lei 15.211/2025) no plano da rodada.
+- Quando a conta não sincroniza: servidor fora do ar, app desatualizado (o servidor sabe exigir a versão mínima) e entrada vencida; os dois últimos com selo no Início. O treino continua funcionando e salvo no iPhone em todos os casos. Entrar com outra conta avisa o que se perde.
+- Download interrompido num iPhone novo continua de onde parou.
+- Tela de erro ao abrir os treinos (tentar de novo, baixar da conta, falar com a gente, detalhes) e iPhone sem espaço.
+- O treino em andamento fica só no aparelho até concluir: dois aparelhos não brigam por ele.
+- Código por e-mail: 6 números, vale 10 minutos, no máximo 5 tentativas, reenviar só depois de 30 s, limite por e-mail e por aparelho; guardado só como hash; o app não diz se o e-mail já tem conta. O mesmo e-mail pela Apple e pelo código vira uma conta só. Apagar a conta de quem entrou por e-mail pede um código novo.
+- Política de privacidade e Termos de uso: a página do site aberta dentro do app (SFSafariViewController), em Ajustes, na entrada, na autorização e em Conta › Dados de saúde. Assim o texto muda sem atualizar o app. O endereço fica num lugar só do código, provisório até o site existir. Etiqueta textos.
+- Três e-mails, com os textos já escritos pelo chat: código para entrar, código para apagar a conta e aviso de conta apagada. Sem imagem e sem propaganda.
+- Restaurar um backup atualiza também a conta.
+- Os dados também são validados no servidor.
+- Nenhuma chave de administrador no app, e o arquivo de configuração do servidor fora do repositório público.
+- Funcionar sem sinal e sincronizar depois, sem perder nem duplicar, inclusive com dois aparelhos; sincronizar só o que mudou e tentar de novo com espera crescente.
+- Teste de carga no emulador do servidor.
+- Relatório de travamentos.
+- Avaliação do SDK do servidor (licença, tamanho e falhas conhecidas), com os alertas de dependências do GitHub ligados quando ele entrar.
+- Checagem do Claude Security nas mudanças.
+- Segurança (plano de 27/11):
+  - toda linha tem dono, e a regra do banco compara o dono com o login; tudo começa negado; o servidor tira a identidade só do token e ignora qualquer id de dono que o app mande;
+  - campos que só o servidor escreve (assinatura, dono, datas do servidor) ficam travados;
+  - login com Entrar com a Apple, no modo nativo, com nonce contra repetição, ou com o código por e-mail; sessão no Keychain; sair apaga a sessão do aparelho;
+  - apagar a conta dentro do app: revoga o login da Apple, apaga os dados do servidor e limpa o aparelho, dizendo quanto tempo leva;
+  - abuso: só o app verdadeiro fala com o servidor (App Check ou equivalente), limite de pedidos e de tamanho, consultas paginadas, alerta e teto de gasto;
+  - painel do servidor com verificação em duas etapas, conexão segura obrigatória, cópias automáticas do banco e um teste de restauração;
+  - privacidade: política (LGPD), etiquetas da App Store e o manifesto de privacidade da Apple; treino, peso e saúde tratados como dados sensíveis;
+  - testes de ataque no CI, num servidor local de teste: a pessoa A tenta ler, mudar e apagar os dados da B; sem login; token vencido; conta apagada; campo proibido; consulta gigante; texto com comando de banco. Tudo tem de ser negado.
+
+### Rodada 9 — Primeira abertura
+
+- M19 — Primeira abertura: entrar, a autorização dos dados de saúde e as boas-vindas (dias por semana e peso, opcional), com "Começar a treinar". São 2 passos, sem preço e sem assinatura.
+- M15 — Planos prontos na aba Treinos: Corpo inteiro, Superior/Inferior, Push/Pull/Legs e 5×5. O plano cria os treinos vazios, com os nomes, e monta a semana só se ela estiver vazia; a pessoa escolhe os exercícios.
+- Dicas da primeira vez (TipKit), uma vez cada: primeiro treino, editor de treino e aba Exercícios.
+- Os dias da semana antes da primeira abertura não contam como dias sem treino.
+- Ajustes › Assinatura diz "Grátis", e a folha e as perguntas frequentes avisam que um dia vai ter assinatura e que quem já tem conta ganha 1 mês. "Seja um influenciador" só junta contatos.
+- Nenhum código de assinatura no app do lançamento, nem escondido nem desligado por uma chave (regra 2.3.1 da Apple).
+
+### Rodada 10 — Revisão final e TestFlight (S10)
+
 - Skills e plugins (o dono instala antes da etapa): app-store-connect, Mobile Release Check, ios-accessibility, app-store-review, asodev e o Spec Security Review.
-- Revisão completa do app inteiro antes do TestFlight, e de novo antes do lançamento (as duas únicas revisões do app inteiro; nas outras etapas, o /code-review e as conferências olham só o que mudou).
+- Revisão completa do app inteiro antes do TestFlight, e de novo antes do lançamento com uma segunda opinião do GPT-6.3 Astra, que só faz o relatório (as duas únicas revisões do app inteiro; nas outras etapas, o /code-review e as conferências olham só o que mudou).
 - Varredura completa do Claude Security, com simulação de ataques, no lugar do finecomb; o plugin Mobile Release Check fica, instalado só nesta etapa.
 - Nova busca por ferramentas de segurança feitas para apps de iPhone e Swift.
 - Etiquetas de privacidade da App Store.
 - Regressão completa, uso offline, acessibilidade e desempenho.
 - Build Release, tamanho do app e envio ao TestFlight.
-- Nome novo do app e bundle ID novo antes do envio (ver Pendências).
 - `ITSAppUsesNonExemptEncryption` no projeto, para a Apple não perguntar sobre criptografia a cada envio.
 - Nenhuma tela 'em breve' no envio à Apple, porque a revisão costuma recusar.
 - Conferir no iPhone de verdade a seleção de texto com toque duplo e a lupa nos campos de série do editor (o CI não testa).
 - Ícone do app.
-- Mensagem amigável na tela de erro ao abrir os dados.
-- A biblioteca de 1.525 exercícios é lida e conferida a cada abertura, antes da primeira tela; guardar a versão aplicada e pular quando for a mesma, gravando a versão só quando a correção dos nomes terminar sem nenhum nome mantido (`keptNameKeys` vazio).
-- Revisar, com o dono, quais equipamentos são comuns e quais ficam em cinza em cada exercício da lista base: alguns estão trocados (ex.: máquina em cinza onde é comum). O funcionamento fica como está (dono, 26/11).
 - Segurança (plano de 27/11):
   - revisão das regras do banco por um agente que não escreveu o código;
   - teste de ataque manual com duas contas no TestFlight;
@@ -187,20 +252,47 @@ Ideia 3 do dono; desenho no protótipo, aba Treinos › Cardio.
   - essas telas continuam com SF Symbols até ter modelo.
 - Opcional: um `.github/dependabot.yml`, para avisar de versões novas das ações do CI (hoje fixadas por SHA).
 - Antes do lançamento, o dono decide se o repositório continua público ou vira privado. Se virar privado, os minutos de macOS do CI passam a ser cobrados, e o CI em paralelo usa mais minutos no total do que um CI numa máquina só. Rever o CI antes de mudar, comparando na hora o CI pago do GitHub com menos runs, o Xcode Cloud (25 h por mês com a conta de desenvolvedor) e um Mac próprio.
+- Pedido de avaliação do próprio iOS depois do 5º treino concluído.
+- Conta de teste só para o revisor da Apple, com treinos de exemplo. O código fixo vale só para ela, fica fora do repositório e é desligado depois da revisão.
+- Página da App Store: nome, subtítulo, descrição, palavras-chave e a nota para o revisor já estão escritos pelo chat; as imagens saem dos screenshots do CI.
+- Envio pelo Codemagic.
+- Precisa do dono: site simples com a política de privacidade, os termos e o suporte (o chat escreve; os textos já estão prontos), App ID da Meta para o Instagram e a decisão do repositório público ou privado.
 
-### Depois do lançamento
+### Primeira atualização depois do lançamento — Assinatura e cupom
+
+- Só começa com o CNPJ do dono aceito no App Store Connect: desde novembro de 2026, a Apple pede CNPJ de quem vende e mora no Brasil. Precisa também do contrato de apps pagos, banco e impostos, os dois produtos e uma oferta com código em cada um, e a inscrição no programa da Apple para pequenas empresas.
+- Skills e plugins (o dono instala antes da etapa): storekit.
+- Assinatura pela App Store (StoreKit), presa à conta e conferida no servidor pelos avisos da App Store: R$ 8,90 por mês ou R$ 69,90 por ano, com 2 semanas grátis para quem chega (decisões do dono, 21/12), "Restaurar compras" e "Gerenciar assinatura". Se a cobrança falhar, a pessoa continua usando enquanto a Apple tenta de novo (carência).
+- Um reembolso volta ao modo só leitura.
+- Sem assinatura, o histórico, os recordes e a exportação continuam liberados, só para ler; qualquer ação (iniciar ou montar treino, programação, cardio, corrigir o histórico, peso) abre a tela da assinatura, e um selo no Início lembra. Sempre liberados: restaurar compras, sair, apagar a conta e os dados, Fale com a gente, termos e privacidade. Os dados nunca são apagados.
+- A assinatura é sempre conferida com a Apple (transações assinadas do StoreKit), nunca por um valor salvo no iPhone.
+- Um único lugar inicia sessões (`RootView.startSession`): é ali que entra a conferência da assinatura.
+- Checagem do Claude Security nesta etapa.
+- Segurança (plano de 27/11): o servidor recebe os avisos da App Store (versão 2) e confere a assinatura digital da Apple em cada um; o estado da assinatura é gravado só pelo servidor; a chave da API da App Store fica só no servidor; testes: aviso falso recusado, aviso repetido sem efeito, app tentando gravar "assinante" recusado.
+- Teste grátis: 2 semanas (oferta introdutória). Com o cupom de um influenciador, 1 mês no lugar das 2 semanas: a oferta com código fica marcada para não somar com a introdutória. O cupom só entra na tela da assinatura, antes de o teste começar, e só para quem nunca assinou.
+- Quem já tinha conta: 1 mês com tudo liberado, dado pelo servidor pela data de criação da conta, contado da primeira abertura com a versão nova, sem cadastrar pagamento e sem cobrança automática. Um aviso, uma vez só. Quem ganhou esse mês não recebe também as 2 semanas (preferência assinada pelo servidor, `introductoryOfferEligibility`).
+- Cupom: conferido no nosso servidor, que guarda uma vez só quem indicou; o app só recebe sim ou não, com limite de tentativas por conta e por aparelho. Tabelas de cupons e indicações fechadas por padrão, com testes de ataque (listar cupons, trocar a indicação, usar a conta de outra pessoa).
+- Painel dos influenciadores: página só do dono, fora do app, com login e verificação em duas etapas; só totais, nunca quem assinou. A comissão conta só quem pagou de verdade; reembolso sai.
+- Assinatura de outra conta do Fiolift na mesma conta Apple: passar para esta conta ou entrar com a outra. Uma conta por vez.
+- "Sem assinatura" no widget do treino.
+- Versões antigas do app: o servidor exige a atualização, senão quem não atualizar fica grátis para sempre.
+
+### Depois
 - M11 — Importar a ficha de treino por foto.
 - M12 — Apple Watch.
 - M13 — Strava.
 - Libras (lb): depois do lançamento, se alguém pedir. O app lança só com kg (decisão do dono de 07/12).
 - Projeto Android, com a mesma conta e a mesma sincronização (e a assinatura valendo nos dois).
+- Demonstração dos exercícios (só quando cobrir todos).
 
-Fora do plano: desafios entre amigos e feed social. Ideias avaliadas e não escolhidas: exercício reserva, repetições por lado, mapa de recuperação, fotos de progresso, rodízio A/B/C e instruções de execução dos exercícios.
+Fora do plano: desafios entre amigos e feed social. Ideias avaliadas e não escolhidas: repetições por lado, mapa de recuperação, fotos de progresso e rodízio A/B/C.
 
 ## Acabamentos
 
 Detalhes pequenos achados no caminho ficam aqui e não viram etapa sozinhos: cada um entra junto da próxima etapa que mexe naquela tela, com a aprovação do dono, como o resto do escopo.
 
+- Achados no iPhone SE (375 × 667), para conferir no app na 1B e quando a etapa mexer na tela: com o teclado aberto, o campo da nota do exercício não pode ser espremido (quem rola é a folha); em "Compartilhar treino", o adesivo aparece inteiro, com a prévia mais baixa; em "Tipo da série", a linha "Descanso depois desta série" não é cortada.
+- Achados na auditoria do protótipo (22/12), para conferir no app quando a etapa mexer na tela: no iPhone de 375 pt, os três botões do gráfico do exercício ficam numa linha cada um; em "Corrigir treino", o campo da nota cresce com o texto; em "Última vez" e em "Descanso depois desta série", a explicação aparece inteira, sem reticências.
 - Botão principal desligado nas telas de antes da S4-C: o `SheetButton` primário das folhas de antes (por exemplo, "Salvar" do editor das métricas com o campo vazio) fica com opacidade 0,4 e o estilo `.plain`, que escurece o texto de novo e o deixa quase invisível (o "Adicionar" do seletor e as folhas novas já passaram ao `PrototypeButtonStyle` na lista base, e "Escolher treino" e a folha do dia da Programação na parte 2 do "Ajustar o treino na hora"; nas folhas de antes, basta `usesPrototypeStyle: true` no `SheetButton`). No protótipo, o botão branco inteiro fica a 35 % (`button:disabled { opacity: .35 }`), com o texto preto legível; o `PrototypeButtonStyle`, usado no formulário do exercício próprio e no "Restaurar" desde a S4-C, faz isso (achado do dono na S4-C).
 - Medidas acima de 1 pt contra o protótipo, achadas na etapa Visual novo (screenshots do CI contra as referências do workflow "Referências do protótipo"). Na parte 2 do "Ajustar o treino na hora", com os mesmos dados, ficaram a até 1 pt: os cartões do resumo rápido (100 pt) e o "Programar semana" do Início, os cartões da grade e o "Nenhum treino ainda" de Treinos, o cartão da meta da Programação semanal, a barra de cima do seletor e as linhas do "Ordenar exercícios". O que fica:
   - Diferenças que vêm dos dados de exemplo, e não do app: o resumo rápido com "Adicionar" no lugar dos valores (1, 30, 31, 38, 53, 83 e outras), a semana sem plano ou com outros dias feitos (31, 50, 51, 54 e 83), o "HOJE" em outro treino e os grupos de Pernas (56 e 58), os kg e os descansos do editor, o primeiro exercício do treino em andamento com 3 séries em vez de 5 e os campos com o valor sugerido (63 a 69 e 107), e o fundo das folhas 172 e 173.
@@ -213,25 +305,17 @@ Detalhes pequenos achados no caminho ficam aqui e não viram etapa sozinhos: cad
   - Exercícios próprios (120 a 125), achadas na S4-C (a linha dos textos de 12 pt em duas linhas foi acertada na lista base):
     - folha dos músculos (120): no protótipo os chips aparecem com letra de uns 13,6 px, embora o CSS diga 13 px; no app (13 pt, como o CSS) cabem mais chips por linha, a folha tem uma linha de chips a menos e começa mais abaixo, e "Concluir" fica 15 pt mais abaixo. Decisão do dono na S4-C: fica 13 pt, como o CSS; a diferença vem do desenho da SF Pro no WebKit do Mac, sem o tracking do iOS, e não do tamanho;
     - exercício próprio de nome longo (123 e 124): o título em duas linhas (aceito pelo dono) desce o resto de 2,3 a 4 pt (medido de novo na lista base); em Meus (125) e em 71, o nome longo quebra em duas linhas no app (regra do app) e termina em "…" no protótipo.
-- Programação semanal com o maior texto, em 375 pt (171-375): o título quebra no meio da palavra ("Programaçã" / "o semanal"), porque "Programação" não cabe numa linha. Em 402 e 430 pt cabe. Achado nos screenshots das larguras da parte 2 do "Ajustar o treino na hora"; vem de antes da etapa.
 - "Remover série" da folha do tipo, no treino em andamento: ao remover a série que começou o descanso, o descanso continua (o "Apagar" do deslizar já encerra o descanso e limpa o aviso de descanso pronto, como pede o protótipo). Achado do /code-review na parte 2 do "Ajustar o treino na hora"; vem de antes da etapa.
-- Editor do peso no Início, no teste `HomeUITests.testWeightEditorShowsTheLatestRecords`: o toque no "+" se perdeu uma vez (run 48896209273, parte 1) e o peso salvo ficou 80,4 kg em vez de 80,5. Usar no "+" desse teste o toque confirmado (`tap(_:in:until:_:)`: espera o botão parado e toca de novo só se o campo não mudou), na próxima etapa que mexer no Início (resposta 3A do dono na estabilização dos testes de 375 e 430 pt).
-- Testes de interface instáveis, de antes da S5 parte 2, que falharam às vezes no CI sem relação com a etapa. Vão para uma etapa própria de estabilização (resposta 5A do dono ao relatório do PR #47):
-  - `HomeScreenUITests.testNothingPlannedInvitesToPlanTheWeek`: "Início not shown again" (o Início não volta a aparecer depois da Programação);
-  - `MoveWorkoutUITests.testTheWorkoutOfTheOtherDayComesToTodayAndThePlanShowsTheSwap`: "Back button not reachable" (já tinha falhado numa etapa anterior). A causa, vista na árvore da tela do run 49308631890 (falhou em 4 de 5 execuções): o 2º toque do toque duplo em "Desfazer" cai na linha de segunda-feira, que sobe para o lugar do aviso que sumiu, e abre a folha "Segunda"; a área de fechar dessa folha cobre o voltar. Uma pessoa que toca duas vezes no "Desfazer" também abre essa folha;
-  - `HomeWeekUITests.testMarkAndUnmarkToday`: o toque no "Desmarcar" se perdeu (run 49070158184, 1ª tentativa);
-  - `ExerciseBaseUITests.testRowsChooseTheCombination`: "Fechada not chosen" (run 49308631890, 3ª tentativa): o toque na pegada Fechada se perdeu; o teste usa o toque simples, sem o toque confirmado (`tap(_:in:until:_:)`).
-- Defeito real no Mover treino (resposta K do dono ao 2º relatório do PR #47; entra na etapa dos testes instáveis): o toque duplo em "Desfazer" abre a folha de "Segunda", porque o 2º toque cai na linha de segunda-feira, que sobe para o lugar do aviso que sumiu. Regra: botões agem uma vez só. É a causa do teste instável do Mover treino acima.
 - Histórico, medidas acima de 1 pt contra o protótipo v84 (resposta B do dono ao 2º relatório do PR #47), para a próxima etapa que mexer no Histórico. Δ = app − protótipo, em 402 pt:
   - detalhe do treino (156): título −2,7; data −1,7; cartões de exercício +1 pt a cada um (97,3 × 97 de altura e 10,7 × 10 entre eles), de +1,7 no 2º até +4,7 no 5º;
   - "Desde o começo" (152, 153, 185 e 186): a linha embaixo do número +1,4 e o cartão 1,3 pt mais alto;
   - as diferenças dos títulos das folhas (Mês, Ano, filtro e tipo da série) vêm das folhas nativas do iOS: o protótipo vai copiar o app.
 - Detalhe do treino (156): o número da série válida não tem círculo; no protótipo tem um círculo cinza (resposta J do dono ao 2º relatório do PR #47).
-- Medida de rolagem do job de desempenho mais estável (resposta L do dono ao 2º relatório do PR #47; muda o CI, aprovado): com o mesmo código, a "Rolagem do Início" variou de 0 a 66 ms/s com 3 anos e de 0 a 54 sem dados, e derrubou 4 rodadas (por exemplo, run 49974012232: +12,6 ms/s na 1ª tentativa e −3,2 na 2ª). Usar mais rolagens ou a mediana de cada rolagem.
+- Folha Personalizar do Início, com 3 indicadores marcados: as outras opções ficam a 40 % e o texto pequeno perde contraste (1,9:1). No protótipo, o texto fica a 70 %, com a descrição em #8E8E93, e só o círculo continua apagado (rodada 4).
 
 ## Pendências da vistoria
 
-- O app precisa de um nome novo antes do lançamento, porque já existe na App Store o "IronFlow: Gym Strength Tracker". O dono decide o nome depois. Antes do TestFlight, trocar também o bundle ID `com.ironflow.app`, que é o mesmo de um app de Android com esse nome. Os nomes internos do código (pastas, alvos e o arquivo do banco) ficam como estão.
+- Nome e bundle ID (decididos em 21/12, no app desde a rodada 1A): Fiolift e `br.com.fiolift.app`. O bundle ID não muda mais depois do primeiro envio à Apple. Os nomes internos do código (pastas, alvos e o arquivo do banco) ficam como estão. Com o dono: a consulta ao INPI, o nome nas redes e o domínio.
 - Conferir no iPhone de verdade, no TestFlight, o que o CI não consegue testar na S4-F: o aviso do fim do descanso com o celular bloqueado e com o app fechado, a pergunta real do iPhone sobre as notificações (com o texto do sistema) e o toque na notificação.
 - Com o iOS 26 mínimo, ver se dá para aproximar as linhas dos títulos de duas linhas como no protótipo (sugestão; precisa da aprovação do dono).
 - Conferir no iPhone de verdade, no TestFlight, se o VoiceOver lê "Nas séries que faltam" no item "Substituir exercício" do menu ⋯ do treino em andamento, com uma série feita (o CI não consegue conferir o que o VoiceOver lê nos menus do sistema).
@@ -246,7 +330,7 @@ Detalhes pequenos achados no caminho ficam aqui e não viram etapa sozinhos: cad
 - App do Apple Watch e conexão com o Strava: o dono quer os dois; quando entram no plano fica para decidir depois (dono, 26/11).
 - O dono liga a verificação em duas etapas no GitHub, no Apple ID e no Apple Developer (e no painel do servidor quando existir), e liga no GitHub os alertas do Dependabot e a varredura de segredos genéricos (o ambiente do Claude não pode mudar configurações do repositório).
 - No CI da parte 2 do "Ajustar o treino na hora", testes antigos falharam uma vez cada, em máquinas muito lentas, sem relação com o que a etapa mudou:
-  - `BMRCalculatorUITests.testChoicesUpToUsingTheGoal` não viu a escolha feita (toque perdido; run 48466234094);
+  - `BMRCalculatorUITests.testChoicesUpToUsingTheGoal` não viu a escolha feita (toque perdido; run 48466234094). Voltou na rodada 1A (run 51262392866), com a folha parada havia uns 18 s: a mensagem não mudou depois do toque em "Masculino". Em 10 repetições (run 51274760279), não se repetiu. O teste continua com um toque só, e a falha agora diz se a opção ficou escolhida, para separar o toque perdido da tela que não atualizou;
   - `CustomExerciseUITests.testCreateFromTheTabOnAMachine` falhou ao abrir o app, com "Failed to terminate com.ironflow.app", logo depois de um teste da calculadora (run 48576014055);
   - `CustomExerciseUITests.testDeleteWithoutHistoryGoesBack`: a busca já tinha "pendulo", mas cada consulta da tela levava até 29 s e a espera de 15 s acabou antes (run 48627885624);
   - `MusclesUITests.testPickerShowsEveryMuscle`, em 375 pt: o toque em "Montar treino" não abriu o seletor, sem nenhuma animação depois dele, como o primeiro toque perdido na aba Exercícios do item acima (mesmo run);
@@ -255,7 +339,6 @@ Detalhes pequenos achados no caminho ficam aqui e não viram etapa sozinhos: cad
 
   Todos parecem ser do simulador sob carga; se voltarem, investigar.
 - Na estabilização dos testes de 375 e 430 pt, `CustomExerciseUITests.testCreateWithTheFiltersAndFromTheEmptySearch` falhou uma vez (run 48918594533, parte 3). Das teclas de "Crucifixo Sentado Livre", só o "C" chegou ao campo de busca, num simulador lento: o teclado levou 7 s para aparecer depois do toque. O teste passou ao rodar o job de novo, sem mudança no código. Parece o mesmo simulador sob carga dos casos acima; se voltar, investigar (resposta 1A do dono).
-- A medida "Rolagem do Início" do job "Desempenho com 3 anos" varia muito entre runs da mesma máquina: com 3 anos, de 0 a 66,2 ms atrasados por segundo; sem dados, de 0 a 144 ms/s. Na rodada 2 da parte 2 do "Ajustar o treino na hora", ela passou do limite (2× 5 ms/s) em 2 runs seguidos (+56,7 e +11,3 ms/s), sem mudança no Início entre eles e o run anterior (+6,8 com 3 anos, dentro do limite), e passou ao rodar o job de novo, sem mudança no código (32,9 ms/s com 3 anos e 97,4 sem dados; run 48721591791). Medir mais rolagens ou repetir a medida ficaria para uma etapa que mexa no CI, com a aprovação do dono.
 - "Failed to terminate com.ironflow.app": ao abrir o app no começo de um teste, o simulador não conseguiu fechar o app do teste anterior, e o teste falhou antes de começar (`CustomExerciseUITests.testLargeTextKeepsTheFormReadable`, run 48896209273, parte 1; antes, `CustomExerciseUITests.testCreateFromTheTabOnAMachine`, run 48576014055). É falha do simulador, sem correção no teste (resposta 3A do dono na estabilização dos testes de 375 e 430 pt); se ficar frequente, investigar.
 - Aquecimento do simulador no CI: custa de 25 a 87 s por parte e não mostrou ganho claro em 2 runs. Comparar o tempo do primeiro teste de cada parte nos próximos runs e decidir na próxima etapa que mexer no CI.
 
@@ -271,15 +354,15 @@ Detalhes pequenos achados no caminho ficam aqui e não viram etapa sozinhos: cad
 - Cada tela é construída a partir de um modelo visual aprovado pelo dono antes.
 - Toda etapa que mudar o banco de dados cria uma nova versão do schema, com teste de migração.
 - Os 6 commits iniciais com e-mail pessoal ficam como estão; commits novos usam um e-mail noreply (o do ambiente do Claude serve), nunca um e-mail pessoal.
-- Conta obrigatória com Entrar com a Apple, com os dados na nuvem e sincronização entre aparelhos antes do lançamento (decisão do dono, 23/11).
-- Assinatura pela App Store presa à conta, com 30 dias grátis e "Restaurar compras"; a primeira abertura termina na tela do teste grátis, sem pular.
+- Conta obrigatória com Entrar com a Apple ou com e-mail e código, sem senha (19/12), com os dados na nuvem e sincronização entre aparelhos antes do lançamento (decisão do dono, 23/11).
+- Lançamento grátis para todos (dono, 21/12), porque a Apple passou a exigir CNPJ de quem vende. A assinatura vem na primeira atualização: R$ 8,90 por mês ou R$ 69,90 por ano, presa à conta, com 2 semanas grátis, 1 mês com cupom e 1 mês para quem já tinha conta.
 - Sem assinatura, o histórico, os recordes e a exportação ficam só para ler.
 - O banco usa a proteção de arquivo padrão do iOS (protegido até o primeiro desbloqueio depois de ligar o iPhone), porque a M1 grava séries com o iPhone bloqueado.
 - Sem assinatura, o histórico, os recordes e a exportação continuam liberados, só para ler; registrar treinos novos pede a assinatura. Os dados nunca são apagados.
 - Sem calculadora de anilhas.
 - Remover um exercício próprio (decisão 1A): com histórico, ou se estiver no treino em andamento, ele é arquivado; sem histórico, é apagado; nos dois casos, sai de todos os treinos planejados em que está, e a confirmação mostra esses treinos. O histórico continua com o nome do dia, e restaurar não o devolve aos treinos.
 - Revisões: em cada etapa, o /code-review e as conferências olham só o que mudou. O app inteiro é revisado só em dois momentos, antes do TestFlight e antes do lançamento.
-- O app pede o iOS 26.0 ou mais novo (app e alvos de teste): ele só é testado e medido no iOS 26.
+- O app pede o iOS 26.0 ou mais novo (app e alvos de teste). Até a rodada 1B, ele só é testado e medido no iOS 26; a partir dela, no iOS 27 e no 26.
 - Nomes dos exercícios no padrão do Hevy, com o equipamento entre parênteses (os de peso do corpo ficam sem parênteses). Exceções aprovadas: a pegada ou a máquina entre parênteses quando é isso que diferencia (por exemplo, "Barra Fixa (Pegada Aberta)" e "Barra Fixa (Graviton)"), e nomes conhecidos sem parênteses (por exemplo, "Kettlebell Swing"). Cada exercício fica no grupo do músculo que ele mais trabalha.
 - O openGym (licença AGPL) serve só de fonte de ideias: nenhum código nem dado dele é copiado.
 - Lista base (26/11): um exercício base por nome; o equipamento e a pegada ou variação são escolhidos nas filas do detalhe e na folha de escolha; cada combinação tem histórico, evolução e recordes próprios (resposta 1A do dono). As variações que saíram da lista e tinham histórico (ou estavam num treino) viram exercícios próprios em "Meus", com o histórico.
@@ -289,3 +372,5 @@ Detalhes pequenos achados no caminho ficam aqui e não viram etapa sozinhos: cad
 - Plano de segurança antes do lançamento (27/11), com as 12 regras permanentes no PROJECT_RULES (seção 15, Segurança permanente).
 - Respostas ao relatório da lista base (28/11): "Criar treino novo" pelo detalhe aberto no treino em andamento cria o treino e mostra o aviso, sem sair do treino (1A); na junção cuja combinação está escondida, o exercício que sairia vira um exercício próprio, em Meus, com o histórico, como os 105 que saem (2B); a biblioteca guarda a versão conferida e as aberturas normais só conferem a versão e a contagem, com a conferência completa quando a versão muda ou quando um exercício próprio é criado, renomeado, arquivado, restaurado ou apagado (3A); as folhas ficam a 96 % e as perguntas "Descartar exercício?" e "Descartar treino?" no meio da tela, como o iOS 26 desenha, e o protótipo é atualizado depois do merge (4A).
 - Respostas ao relatório da parte 2 do "Ajustar o treino na hora" (PR #45, 11/12): cada série do treino guarda a série do plano de onde veio, e cada exercício do treino o exercício que o plano tinha ali no começo (campos do V9, ainda não lançado); o "Atualizar o treino" compara por essa ligação e com o plano do começo do treino, e o que mudou no plano durante o treino não volta como mudança (1A e 2A); sem carga no plano, o texto mostra "— → 20 kg". "Ordenar segurando" com o exercício sob o dedo, soltar no lugar sem mudar a ordem e a lista rolando sozinha perto das bordas, com o VoiceOver nas setas: diferença proposital do protótipo, que o dono atualiza depois do merge (3B). Ficam o "Desfazer a troca de dia" depois que o dia de origem passou (4A), a borda branca a 55 % da região aberta (5A), a linha do treino movido escondida quando o treino de hoje já foi feito e o "Não há mais dias nesta semana" com os dias seguintes em trocas (7A). Os grupos da folha do dia da Programação em #9B9BA1 (6A). O job das larguras (375 e 430 pt) roda também deslizar, mover, M4 e ordenar segurando, com prazo de 75 min, e começa depois do "Unit tests and Release", para as 3 partes começarem primeiro no limite de 5 máquinas macOS do plano grátis (8A). A linha "Programação semanal" continua escondida no Treinos sem treino; o dono atualiza o protótipo (9A).
+- Ordem das 10 rodadas (dono, 21/12): o Cardio vem antes da Conta. A sincronização é feita uma vez só, com todos os dados prontos, e o que custa dinheiro fica para mais perto do lançamento.
+- Lançamento como pessoa física, com o TestFlight e a App Store só quando o dono pedir.

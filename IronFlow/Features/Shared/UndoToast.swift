@@ -15,7 +15,8 @@ extension View {
     /// Shows `message` with "Desfazer" at the top of the screen, `top` points below the top of the view
     /// (of its safe area), for 5 s (`ToastDuration.undo`), and then clears it. Unlike the other notices it
     /// takes touches, on its capsule only. VoiceOver reads it as an announcement. "Desfazer" clears the
-    /// notice before calling `onUndo`, so a double tap undoes once.
+    /// notice before calling `onUndo`, so a double tap undoes once, and the second tap does not reach what was
+    /// under it (`VanishingButton`).
     func undoToast(_ message: Binding<UndoMessage?>, top: CGFloat = 14, onUndo: @escaping @MainActor () -> Void) -> some View {
         modifier(UndoToastModifier(message: message, top: top, onUndo: onUndo))
     }
@@ -64,7 +65,7 @@ private struct UndoToastModifier: ViewModifier {
                 .scaledFont(13, weight: .semibold)
                 .foregroundStyle(Theme.Colors.brightText)
                 .lineLimit(1)
-            Button {
+            VanishingButton {
                 guard self.message?.id == message.id else { return }
                 self.message = nil
                 onUndo()

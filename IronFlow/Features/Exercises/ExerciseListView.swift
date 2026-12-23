@@ -99,6 +99,8 @@ struct ExerciseListView: View {
             }
             .padding(.top, 16)
             .padding(.bottom, Theme.Metrics.screenPadding)
+            // On what scrolls, so a drag that starts in the place of the button scrolls too.
+            .repeatedTapShield()
         }
         .scrollDismissesKeyboard(.immediately)
         .onAppear(perform: readUsage)
@@ -282,7 +284,7 @@ struct ExerciseListView: View {
                 .foregroundStyle(Theme.Colors.secondaryText)
                 .accessibilityIdentifier("exercises.count")
             Spacer(minLength: 8)
-            Button {
+            VanishingButton {
                 chosenGroup = .all
                 chosenEquipment = nil
             } label: {
@@ -350,7 +352,7 @@ private struct LibraryExerciseDestination: View {
     @Environment(RootFeedback.self) private var rootFeedback: RootFeedback?
     @State private var exercise: Exercise?
 
-    private static let logger = Logger(subsystem: "com.ironflow.app", category: "library")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "library")
 
     var body: some View {
         if let exercise {

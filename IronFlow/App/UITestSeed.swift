@@ -14,6 +14,8 @@ import SwiftData
 /// - `plan-today:<workout>`: that workout planned for today's weekday;
 /// - `plan:<workout>:<weekday>|<weekday>`: that workout planned for those weekdays, 1 = Monday to
 ///   7 = Sunday;
+/// - `move:<weekday>:<weekday>`: "Mover para outro dia", done this week on the first of those weekdays: its
+///   planned workout and what the second, a later one, has swapped places;
 /// - `finished:<workout>:<count>`: that many finished sessions of the workout, each with its first set
 ///   done, started 2 hours apart (the latest 2 hours ago) and lasting 40 minutes;
 /// - `session-detail:<workout>`: one finished session of the workout with two sets done (20 kg for 10
@@ -69,6 +71,7 @@ enum UITestSeed {
         case workout(name: String, exercises: [String])
         case planToday(workout: String)
         case plan(workout: String, weekdays: [Int])
+        case move(from: Int, to: Int)
         case finishedSessions(workout: String, count: Int)
         case sessionDetail(workout: String)
         case openSession(workout: String)
@@ -157,6 +160,12 @@ enum UITestSeed {
                     throw SeedError.unknownItem(String(token))
                 }
                 return .plan(workout: parts[1], weekdays: weekdays)
+            case ("move", 3):
+                guard let from = Int(parts[1]), let to = Int(parts[2]), from < to,
+                      TrainingDay.planWeekdays.contains(from), TrainingDay.planWeekdays.contains(to) else {
+                    throw SeedError.unknownItem(String(token))
+                }
+                return .move(from: from, to: to)
             case ("finished", 3):
                 guard let count = Int(parts[2]), count > 0 else { throw SeedError.unknownItem(String(token)) }
                 return .finishedSessions(workout: parts[1], count: count)
@@ -232,6 +241,10 @@ enum UITestSeed {
                 for weekday in weekdays {
                     try WeeklyPlanService(context: context).setWorkout(workout, for: weekday)
                 }
+            case .move(let from, let to):
+                // The service moves the workout of its today: here, that weekday of this week.
+                let day = WeekSummary.week(containing: AppClock.now, calendar: TrainingDay.calendar).days[from - 1]
+                try WeekPlanSwapService(context: context, now: { day }).moveToday(to: to)
             case .finishedSessions(let name, let count):
                 let workout = try findWorkout(named: name, in: context)
                 let now = AppClock.now

@@ -178,6 +178,8 @@ private struct ExerciseDetailScreen: View {
             }
             .padding(.horizontal, Theme.Metrics.screenPadding)
             .padding(.bottom, Theme.Metrics.screenPadding)
+            // On what scrolls, so a drag that starts in the place of the button scrolls too.
+            .repeatedTapShield()
         }
         .scrollPosition($scrollPosition)
         .safeAreaInset(edge: .top, spacing: 0) {

@@ -6,9 +6,9 @@ import Testing
 /// The project file is maintained without Xcode's UI, so these values are
 /// verified here instead of being assumed.
 struct AppConfigurationTests {
-    @Test("Bundle identifier is com.ironflow.app")
+    @Test("Bundle identifier is br.com.fiolift.app")
     func bundleIdentifier() {
-        #expect(Bundle.main.bundleIdentifier == "com.ironflow.app")
+        #expect(Bundle.main.bundleIdentifier == "br.com.fiolift.app")
     }
 
     @Test("Development language is Brazilian Portuguese")
@@ -16,10 +16,10 @@ struct AppConfigurationTests {
         #expect(Bundle.main.developmentLocalization == "pt-BR")
     }
 
-    @Test("Display name is Iron Flow")
+    @Test("Display name is Fiolift")
     func displayName() {
         let displayName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
-        #expect(displayName == "Iron Flow")
+        #expect(displayName == "Fiolift")
     }
 
     /// The app is dark only. This key makes the system draw everything dark, whatever the device

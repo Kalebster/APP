@@ -62,7 +62,7 @@ enum ExerciseLibraryFile {
         return nil
     }
 
-    private static let logger = Logger(subsystem: "com.ironflow.app", category: "library")
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "library")
 
     /// Reads and decodes the file of `bundle`.
     static func read(from bundle: Bundle = .main) -> Result<[Entry], ExerciseLibraryFileError> {

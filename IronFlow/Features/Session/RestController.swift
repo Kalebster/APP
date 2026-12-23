@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import OSLog
 
-private let restLogger = Logger(subsystem: "com.ironflow.app", category: "rest")
+private let restLogger = Logger(subsystem: AppLog.subsystem, category: "rest")
 
 /// A rest that reached zero with the app on screen: the session screen shows "Pronto" and the other
 /// screens show "Descanso acabou. Próxima: …", both with a light vibration. Each one is new.

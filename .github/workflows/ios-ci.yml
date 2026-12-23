@@ -433,6 +433,11 @@ jobs:
         with:
           persist-credentials: false
 
+      # The logs kept in ci/performance-samples, one of the Início as it is and one with the Início slowed on
+      # purpose (branch prova-piora-rolagem, never merged): the check of the scrolling must still tell them apart.
+      - name: Check that a slower scrolling still fails
+        run: python3 ci/performance.py --check-samples
+
       - name: Select and verify pinned Xcode
         run: ci/select-xcode.sh
 
@@ -504,7 +509,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee build/migration-test.log
 
-      # Only the lines of the app's measures (subsystem com.ironflow.app, category performance): a moment's
+      # Only the lines of the app's measures (subsystem br.com.fiolift.app, category performance): a moment's
       # name and its milliseconds, nothing else. Also when the test failed, so what was measured is shown.
       - name: Read the measures from the simulator's log
         id: performance_log
@@ -513,7 +518,7 @@ jobs:
         run: |
           set -euo pipefail
           xcrun simctl spawn "$SIMULATOR_UDID" log show --last 60m --style ndjson \
-            --predicate 'subsystem == "com.ironflow.app" AND category == "performance"' \
+            --predicate 'subsystem == "br.com.fiolift.app" AND category == "performance"' \
             > build/diagnostics/performance-log.ndjson
           wc -l build/diagnostics/performance-log.ndjson
 
@@ -733,9 +738,9 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           # Every launch argument the test hooks read, each only inside #if DEBUG, and texts of the hooks' code.
           for marker in "-simulate-persistence-failure" "-ui-testing" "-ui-seed" "-ui-store" "-ui-store-new" \
-            "-ui-notifications" "-ui-notification-answer" "-ui-rest-ready-seconds" "-ui-toast-seconds" "-ui-now" \
+            "-ui-notifications" "-ui-notification-answer" "-ui-rest-ready-seconds" "-ui-tap-shield-seconds" "-ui-toast-seconds" "-ui-now" \
             "-ui-perf-empty" "-ui-perf" \
-            "-ui-delete-tapped-session" "com.ironflow.app.ui-testing" "UI test seed failed" "UITestSeed" \
+            "-ui-delete-tapped-session" "br.com.fiolift.app.ui-testing" "UI test seed failed" "UITestSeed" \
             "The test hook could not delete the session"; do
             in_debug=não
             in_release=não
@@ -748,7 +753,8 @@ jobs:
               failed=1
             fi
             if [ "$in_debug" = não ]; then
-              echo "::warning::'$marker' was not found in the Debug app, so its absence from Release proves nothing"
+              echo "::error::'$marker' was not found in the Debug app, so its absence from Release proves nothing"
+              failed=1
             fi
           done
           if [ "$failed" -ne 0 ]; then

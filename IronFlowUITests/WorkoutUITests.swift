@@ -767,7 +767,8 @@ final class WorkoutUITests: IronFlowUITestCase {
 
     /// With the keyboard up, a tap near the edge of the next field moves the focus there and keeps what
     /// was typed in the field left, saved after OK: the load to the minimum in the editor, the load to
-    /// the repetitions in the session.
+    /// the repetitions in the session. Each value has 10 s to show, as in the other waits: one look at the
+    /// field took 5,7 s on a slow machine (run 51262392866), more than the 5 s the wait had.
     @MainActor
     func testATapNearTheEdgeOfTheNextFieldKeepsTheTypedValue() throws {
         continueAfterFailure = false
@@ -780,9 +781,9 @@ final class WorkoutUITests: IronFlowUITestCase {
         replaceText(of: weight, with: "62")
         tapNearTheEdge(of: minimum, left: true)
         XCTAssertTrue(waitForFocus(of: minimum), "Editor mín: a tap near its edge did not move the focus")
-        XCTAssertTrue(weight.waitForValue("62"), "Editor kg: typed load lost: \(weight.value ?? "nil")")
+        XCTAssertTrue(weight.waitForValue("62", timeout: 10), "Editor kg: typed load lost: \(weight.value ?? "nil")")
         tapOK(in: app)
-        XCTAssertTrue(weight.waitForValue("62"), "Editor kg: load changed after OK")
+        XCTAssertTrue(weight.waitForValue("62", timeout: 10), "Editor kg: load changed after OK")
         goBackFromEditor(in: app)
         openWorkout(named: "Push", in: app)
         XCTAssertTrue(fields("workout.set.weight", in: app).element(boundBy: 0).waitForValue("62", timeout: 10), "Editor kg: load not saved")
@@ -795,9 +796,9 @@ final class WorkoutUITests: IronFlowUITestCase {
         replaceText(of: sessionWeight, with: "42")
         tapNearTheEdge(of: sessionReps, left: true)
         XCTAssertTrue(waitForFocus(of: sessionReps), "Treino reps: a tap near its edge did not move the focus")
-        XCTAssertTrue(sessionWeight.waitForValue("42"), "Treino kg: typed load lost: \(sessionWeight.value ?? "nil")")
+        XCTAssertTrue(sessionWeight.waitForValue("42", timeout: 10), "Treino kg: typed load lost: \(sessionWeight.value ?? "nil")")
         tapOK(in: app)
-        XCTAssertTrue(sessionWeight.waitForValue("42"), "Treino kg: load changed after OK")
+        XCTAssertTrue(sessionWeight.waitForValue("42", timeout: 10), "Treino kg: load changed after OK")
         // Minimized and opened again, the screen is built anew from what was saved.
         app.buttons["session.minimize"].tap()
         let bar = app.buttons["session.bar"]
