@@ -8,6 +8,8 @@ import XCTest
 /// time is the one of the double taps of `MoveWorkoutUITests` and `SetSwipeUITests`.
 final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
     private let longShield = ["-ui-tap-shield-seconds", "8"]
+    /// Lasts the whole test: a drag that starts in the place is made while it is still protected.
+    private let lastingShield = ["-ui-tap-shield-seconds", "90"]
     /// The notices with "Desfazer" stay while the list is brought under them.
     private let lastingToasts = ["-ui-toast-seconds", "90"]
     private let push = "workout:Push:Supino Reto (Barra)|Supino Inclinado (Halter)|Desenvolvimento (Halter)|Tríceps Corda (Polia)"
@@ -93,6 +95,25 @@ final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
         XCTFail("Nothing brought under \(place)", file: file, line: line)
     }
 
+    /// Drags the screen up from `place`, and checks that `element` went up with it.
+    @MainActor
+    private func scroll(from place: CGPoint, moving element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let before = element.frame.midY
+        let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: place.x, dy: place.y))
+        start.press(
+            forDuration: 0.05,
+            thenDragTo: start.withOffset(CGVector(dx: 0, dy: -120)),
+            withVelocity: .slow,
+            thenHoldForDuration: 0.3
+        )
+        XCTAssertTrue(
+            waitUntilTrue({ element.frame.midY < before - 60 }, timeout: 5),
+            "The screen did not scroll from the place of the button: \(before) → \(element.frame.midY)",
+            file: file,
+            line: line
+        )
+    }
+
     /// Whether the session's progress starts with `done` sets of `total`.
     @MainActor
     private func waitForProgress(_ done: Int, of total: Int, in app: XCUIApplication) -> Bool {
@@ -125,8 +146,8 @@ final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
 
     /// Opens "Corrigir treino" of the last session of the prototype's history, "Pernas".
     @MainActor
-    private func openCorrection() -> XCUIApplication {
-        let app = launchOnTab("Histórico", seed: [ownExercise, "prototype-history-list"], extraArguments: prototypeNowArguments + longShield)
+    private func openCorrection(shield: [String]? = nil) -> XCUIApplication {
+        let app = launchOnTab("Histórico", seed: [ownExercise, "prototype-history-list"], extraArguments: prototypeNowArguments + (shield ?? longShield))
         let session = app.buttons.matching(identifier: "history.session").firstMatch
         let menu = app.buttons["history.detail.menu"]
         XCTAssertTrue(session.waitForExistence(timeout: 10), "No session in October")
@@ -180,6 +201,22 @@ final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
         XCTAssertTrue(waitForCount(of: sets, toBe: count + 1), "Adicionar série did not answer right after the double tap: \(sets.count) sets")
 
         tapThePlace(place, in: app, until: { exercises.count == 3 }, "The bin in the same place does not answer: \(exercises.count) exercises")
+    }
+
+    @MainActor
+    func testTheCorrectionScrollsFromThePlaceOfTheSetTakenOut() throws {
+        continueAfterFailure = false
+        let app = openCorrection(shield: lastingShield)
+        let squat = all("history.correct.exercise", in: app).element(boundBy: 0)
+        let sets = squat.buttons.matching(identifier: "history.correct.setType")
+        XCTAssertTrue(waitForCount(of: sets, toBe: 4), "Sets of the squat: \(sets.count)")
+        let minus = squat.buttons.matching(identifier: "history.correct.removeSet").element(boundBy: 1)
+        XCTAssertTrue(waitUntilSettled(minus), "The form did not stop moving")
+        let place = middle(of: minus)
+
+        minus.tap()
+        XCTAssertTrue(waitForCount(of: sets, toBe: 3), "The set was not taken out: \(sets.count) sets")
+        scroll(from: place, moving: sets.element(boundBy: 2), in: app)
     }
 
     // MARK: - Programação semanal
@@ -399,12 +436,29 @@ final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
         tapThePlace(place, in: app, until: { june.value as? String == "Aberto" }, "Junho, in the place of the button, does not answer")
     }
 
+    @MainActor
+    func testTheHistoryScrollsFromThePlaceOfTheOlderMonths() throws {
+        continueAfterFailure = false
+        let app = launchOnTab("Histórico", seed: [ownExercise, "prototype-history-list"], extraArguments: prototypeNowArguments + lastingShield)
+        let months = app.buttons.matching(identifier: "history.month")
+        XCTAssertTrue(months.firstMatch.waitForExistence(timeout: 10), "No months")
+        let more = app.buttons["history.moreMonths"]
+        swipeUpUntilExists(more, in: app)
+        scrollToBottom(in: app)
+        XCTAssertTrue(waitUntilSettled(more), "The Histórico did not stop moving")
+        let place = middle(of: more)
+
+        more.tap()
+        XCTAssertTrue(waitForCount(of: months, toBe: 7), "Months: \(months.count)")
+        scroll(from: place, moving: months.element(boundBy: 4), in: app)
+    }
+
     // MARK: - Exercícios
 
+    /// Opens the detail of Supino Reto with barbell, scrolled to "Mostrar mais".
     @MainActor
-    func testShowingMoreOfTheHistoryOpensNoSession() throws {
-        continueAfterFailure = false
-        let app = launchOnTab("Exercícios", seed: ["prototype-history"], extraArguments: prototypeNowArguments + longShield)
+    private func openSupinoReto(shield: [String]) -> XCUIApplication {
+        let app = launchOnTab("Exercícios", seed: ["prototype-history"], extraArguments: prototypeNowArguments + shield)
         search("supino reto barra", in: app)
         let card = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "exercises.card", "Supino Reto, "))
@@ -417,6 +471,30 @@ final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
         swipeUpUntilExists(more, in: app)
         scrollToBottom(in: app)
         XCTAssertTrue(waitUntilSettled(more), "The exercise did not stop moving")
+        return app
+    }
+
+    @MainActor
+    func testTheExerciseScrollsFromThePlaceOfMostrarMais() throws {
+        continueAfterFailure = false
+        let app = openSupinoReto(shield: lastingShield)
+        let more = app.buttons["exercise.history.more"]
+        let place = middle(of: more)
+        let sessions = app.buttons.matching(identifier: "exercise.history.session")
+        let count = sessions.count
+        let last = sessions.element(boundBy: count - 1).label
+
+        more.tap()
+        XCTAssertTrue(waitUntilTrue({ sessions.count > count }, timeout: 10), "Mostrar mais showed no more: \(sessions.count)")
+        let session = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "exercise.history.session", last)).firstMatch
+        scroll(from: place, moving: session, in: app)
+    }
+
+    @MainActor
+    func testShowingMoreOfTheHistoryOpensNoSession() throws {
+        continueAfterFailure = false
+        let app = openSupinoReto(shield: longShield)
+        let more = app.buttons["exercise.history.more"]
         let place = middle(of: more)
         let sessions = app.buttons.matching(identifier: "exercise.history.session")
         let last = sessions.element(boundBy: sessions.count - 1).label
