@@ -60,7 +60,8 @@
       "DoubleTapUITests/testTakingAnExerciseOutOfTheCorrectionOnce": 60.0,
       "DoubleTapUITests/testUndoingASetOfTheSessionTouchesNothingUnderIt": 60.0,
       "DoubleTapUITests/testCopyingASwipedSetOpensNotItsType": 60.0,
-      "DoubleTapUITests/testShowingMoreOfTheHistoryOpensNoSession": 60.0
+      "DoubleTapUITests/testShowingMoreOfTheHistoryOpensNoSession": 60.0,
+      "DoubleTapUITests/testTheExerciseScrollsFromThePlaceOfMostrarMais": 60.0
     },
     "2": {
       "BMRCalculatorUITests/testChoicesUpToUsingTheGoal": 53.5,
@@ -118,7 +119,9 @@
       "ExerciseDetailUITests/testDeleteASessionOpenedHere": 35.0,
       "DoubleTapUITests/testUndoingTheOnlySwapOfDaysOpensNoDay": 60.0,
       "DoubleTapUITests/testDeletingASwipedSetMarksNotTheNext": 60.0,
-      "DoubleTapUITests/testShowingOlderMonthsOpensNone": 60.0
+      "DoubleTapUITests/testTheCorrectionScrollsFromThePlaceOfTheSetTakenOut": 60.0,
+      "DoubleTapUITests/testShowingOlderMonthsOpensNone": 60.0,
+      "DoubleTapUITests/testTheHistoryScrollsFromThePlaceOfTheOlderMonths": 60.0
     },
     "3": {
       "BMRCalculatorUITests/testCalculatorWithSavedChoices": 29.6,
