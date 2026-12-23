@@ -129,6 +129,8 @@ struct WeeklyPlanView: View {
             .padding(.horizontal, Theme.Metrics.screenPadding)
             .padding(.top, 4)
             .padding(.bottom, Theme.Metrics.screenPadding)
+            // On what scrolls, so a drag that starts in the place of the button scrolls too.
+            .repeatedTapShield()
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             HStack {

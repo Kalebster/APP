@@ -32,7 +32,8 @@ final class RepeatedTapShield {
 
 extension View {
     /// Protects the places of the `VanishingButton`s in this view, over everything in it. A `fullScreenCover`
-    /// opens over it, so what it shows needs its own.
+    /// opens over it, so what it shows needs its own. Buttons inside a `ScrollView` have theirs on its content:
+    /// over the `ScrollView`, the protected area would also keep a drag from scrolling it.
     func repeatedTapShield() -> some View {
         modifier(RepeatedTapShieldModifier())
     }

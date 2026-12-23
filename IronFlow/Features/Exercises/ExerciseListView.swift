@@ -99,6 +99,8 @@ struct ExerciseListView: View {
             }
             .padding(.top, 16)
             .padding(.bottom, Theme.Metrics.screenPadding)
+            // On what scrolls, so a drag that starts in the place of the button scrolls too.
+            .repeatedTapShield()
         }
         .scrollDismissesKeyboard(.immediately)
         .onAppear(perform: readUsage)
