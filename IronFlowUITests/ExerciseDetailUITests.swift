@@ -329,9 +329,9 @@ final class ExerciseDetailUITests: IronFlowUITestCase {
         XCTAssertTrue(menu.waitForExistence(timeout: 10), "Session detail not opened")
         let delete = app.buttons["history.detail.delete"]
         tap(menu, in: app, until: { delete.exists }, "The ⋯ did not open")
-        delete.tap()
+        // While the menu was still coming in, a plain tap was lost (run 50146422833).
         let confirmation = app.alerts.buttons["Apagar"]
-        XCTAssertTrue(confirmation.waitForExistence(timeout: 10), "No Apagar in the question")
+        tap(delete, in: app, until: { confirmation.exists }, "No Apagar in the question")
         confirmation.tap()
         XCTAssertTrue(waitForToast("Treino apagado", in: app), "No notice after deleting")
         XCTAssertTrue(waitForLabel(of: count, toBe: "1 treino"), "The history was not read again: \(count.label)")

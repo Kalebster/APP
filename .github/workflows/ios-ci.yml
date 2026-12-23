@@ -427,6 +427,11 @@ jobs:
         with:
           persist-credentials: false
 
+      # The logs kept in ci/performance-samples, one of the Início as it is and one with the Início slowed on
+      # purpose (branch prova-piora-rolagem, never merged): the check of the scrolling must still tell them apart.
+      - name: Check that a slower scrolling still fails
+        run: python3 ci/performance.py --check-samples
+
       - name: Select and verify pinned Xcode
         run: ci/select-xcode.sh
 
@@ -727,7 +732,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           # Every launch argument the test hooks read, each only inside #if DEBUG, and texts of the hooks' code.
           for marker in "-simulate-persistence-failure" "-ui-testing" "-ui-seed" "-ui-store" "-ui-store-new" \
-            "-ui-notifications" "-ui-notification-answer" "-ui-rest-ready-seconds" "-ui-toast-seconds" "-ui-now" \
+            "-ui-notifications" "-ui-notification-answer" "-ui-rest-ready-seconds" "-ui-tap-shield-seconds" "-ui-toast-seconds" "-ui-now" \
             "-ui-perf-empty" "-ui-perf" \
             "-ui-delete-tapped-session" "br.com.fiolift.app.ui-testing" "UI test seed failed" "UITestSeed" \
             "The test hook could not delete the session"; do

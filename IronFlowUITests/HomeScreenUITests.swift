@@ -81,7 +81,8 @@ final class HomeScreenUITests: IronFlowUITestCase, CountsByPeriod {
         let back = app.buttons["plan.back"]
         XCTAssertTrue(back.label.contains("Início"), "Back: \(back.label)")
         XCTAssertTrue(waitForHiddenTabBar(in: app), "Tab bar shown on the plan")
-        back.tap()
+        // Right after the screen came in, a plain tap was lost (run 49053231036).
+        tap(back, in: app, until: { !back.exists }, "The plan did not close")
         XCTAssertTrue(plan.waitForExistence(timeout: 10), "Início not shown again")
     }
 

@@ -95,7 +95,7 @@ struct SessionCorrectionForm: View {
                     .foregroundStyle(Theme.Colors.brightText)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
-                CorrectionRoundButton(side: 32, fill: .clear) {
+                CorrectionRoundButton(side: 32, fill: .clear, vanishes: true) {
                     focus = nil
                     correction.removeExercise(id: exercise.id)
                 } label: {
@@ -193,7 +193,7 @@ struct SessionCorrectionForm: View {
                 field: .reps(set.id)
             )
         } trailing: {
-            CorrectionRoundButton(side: 28, fill: Theme.Colors.failureSet.opacity(0.12)) {
+            CorrectionRoundButton(side: 28, fill: Theme.Colors.failureSet.opacity(0.12), vanishes: true) {
                 focus = nil
                 correction.removeSet(id: set.id, fromExercise: exercise.id)
             } label: {
@@ -434,30 +434,47 @@ private struct CorrectionSetField: View {
 }
 
 /// A round button of `side` points on `fill` (the set's number, the −, the trash) that answers 44 points to
-/// the touch, around it, without taking more room.
+/// the touch, around it, without taking more room. The − and the trash leave with what they take out, and
+/// those of the next set or exercise come to their place (`VanishingButton`).
 private struct CorrectionRoundButton<Label: View>: View {
     let fill: Color
-    let action: () -> Void
+    let vanishes: Bool
+    let action: @MainActor () -> Void
     let label: Label
     @ScaledMetric private var side: CGFloat
 
-    init(side: CGFloat, fill: Color, action: @escaping () -> Void, @ViewBuilder label: () -> Label) {
+    init(
+        side: CGFloat,
+        fill: Color,
+        vanishes: Bool = false,
+        action: @escaping @MainActor () -> Void,
+        @ViewBuilder label: () -> Label
+    ) {
         _side = ScaledMetric(wrappedValue: side, relativeTo: .caption)
         self.fill = fill
+        self.vanishes = vanishes
         self.action = action
         self.label = label()
     }
 
     var body: some View {
         let extra = max(0, (44 - side) / 2)
-        Button(action: action) {
-            label
-                .frame(width: side, height: side)
-                .background(fill, in: Circle())
-                .padding(extra)
-                .contentShape(Rectangle())
+        Group {
+            if vanishes {
+                VanishingButton(action: action) { face(extra: extra) }
+            } else {
+                Button(action: action) { face(extra: extra) }
+            }
         }
         .buttonStyle(PrototypeButtonStyle())
         .padding(-extra)
+    }
+
+    private func face(extra: CGFloat) -> some View {
+        label
+            .frame(width: side, height: side)
+            .background(fill, in: Circle())
+            .padding(extra)
+            .contentShape(Rectangle())
     }
 }

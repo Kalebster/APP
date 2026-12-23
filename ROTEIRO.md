@@ -40,6 +40,7 @@ Uma linha por etapa (nome e PR); o detalhe de cada uma está em `ROTEIRO-conclui
 - S5 — Histórico completo, parte 1 (PR #44).
 - Ajustar o treino na hora — parte 2: mover o treino de hoje para outro dia, atualizar o treino planejado ao concluir, deslizar a série, ordenar segurando, regiões dos músculos e "+N" dos grupos (PR #45).
 - S5 — Histórico completo, parte 2: corrigir e apagar um treino concluído, filtro por treino, calendário com Mês e Ano, dia com treino que abre o treino, meses anteriores e "Desde o começo" (PR #47).
+- Rodada 1A — Base firme: testes, nome Fiolift, bundle ID e toque duplo (PR #48).
 
 ## Próximas etapas
 
@@ -50,9 +51,8 @@ Regras de todas as rodadas:
 - Ids estáveis em tudo o que é novo. A data da última mudança e a marca de exclusão entram na rodada 8, com todos os modelos prontos.
 - Cada rodada fecha os Acabamentos das telas em que mexe.
 
-### Rodada 1 — Base firme (3 PRs)
+### Rodada 1 — Base firme (faltam 2 PRs; a 1A está no Concluído)
 
-- 1A: testes instáveis (ver Acabamentos), o defeito do toque duplo em "Desfazer" do Mover treino, a medida de rolagem do job de desempenho, o nome Fiolift em tudo o que a pessoa vê, o bundle ID `br.com.fiolift.app`, e o título da Programação semanal em 375 pt com o maior texto.
 - 1B — iOS 27 e todos os tamanhos de iPhone (pedido do dono, 22/12; a mudança no CI está aprovada):
   - O app continua pedindo o iOS 26.0 ou mais novo: os iPhones que rodam o 26 são os mesmos que rodam o 27. Ele passa a ser construído com o Xcode 27, que a Apple exige em todo envio a partir de abril de 2027.
   - CI: a imagem `xcode-27` do GitHub, com uma versão estável do Xcode fixada. A regressão completa roda no iOS 27, e uma parte continua no iOS 26.5. O que é só do iOS 27 fica atrás de `#available`.
@@ -305,27 +305,17 @@ Detalhes pequenos achados no caminho ficam aqui e não viram etapa sozinhos: cad
   - Exercícios próprios (120 a 125), achadas na S4-C (a linha dos textos de 12 pt em duas linhas foi acertada na lista base):
     - folha dos músculos (120): no protótipo os chips aparecem com letra de uns 13,6 px, embora o CSS diga 13 px; no app (13 pt, como o CSS) cabem mais chips por linha, a folha tem uma linha de chips a menos e começa mais abaixo, e "Concluir" fica 15 pt mais abaixo. Decisão do dono na S4-C: fica 13 pt, como o CSS; a diferença vem do desenho da SF Pro no WebKit do Mac, sem o tracking do iOS, e não do tamanho;
     - exercício próprio de nome longo (123 e 124): o título em duas linhas (aceito pelo dono) desce o resto de 2,3 a 4 pt (medido de novo na lista base); em Meus (125) e em 71, o nome longo quebra em duas linhas no app (regra do app) e termina em "…" no protótipo.
-- Programação semanal com o maior texto, em 375 pt (171-375): o título quebra no meio da palavra ("Programaçã" / "o semanal"), porque "Programação" não cabe numa linha. Em 402 e 430 pt cabe. Achado nos screenshots das larguras da parte 2 do "Ajustar o treino na hora"; vem de antes da etapa.
 - "Remover série" da folha do tipo, no treino em andamento: ao remover a série que começou o descanso, o descanso continua (o "Apagar" do deslizar já encerra o descanso e limpa o aviso de descanso pronto, como pede o protótipo). Achado do /code-review na parte 2 do "Ajustar o treino na hora"; vem de antes da etapa.
-- Editor do peso no Início, no teste `HomeUITests.testWeightEditorShowsTheLatestRecords`: o toque no "+" se perdeu uma vez (run 48896209273, parte 1) e o peso salvo ficou 80,4 kg em vez de 80,5. Usar no "+" desse teste o toque confirmado (`tap(_:in:until:_:)`: espera o botão parado e toca de novo só se o campo não mudou), na próxima etapa que mexer no Início (resposta 3A do dono na estabilização dos testes de 375 e 430 pt).
-- Testes de interface instáveis, de antes da S5 parte 2, que falharam às vezes no CI sem relação com a etapa. Vão para uma etapa própria de estabilização (resposta 5A do dono ao relatório do PR #47):
-  - `HomeScreenUITests.testNothingPlannedInvitesToPlanTheWeek`: "Início not shown again" (o Início não volta a aparecer depois da Programação);
-  - `MoveWorkoutUITests.testTheWorkoutOfTheOtherDayComesToTodayAndThePlanShowsTheSwap`: "Back button not reachable" (já tinha falhado numa etapa anterior). A causa, vista na árvore da tela do run 49308631890 (falhou em 4 de 5 execuções): o 2º toque do toque duplo em "Desfazer" cai na linha de segunda-feira, que sobe para o lugar do aviso que sumiu, e abre a folha "Segunda"; a área de fechar dessa folha cobre o voltar. Uma pessoa que toca duas vezes no "Desfazer" também abre essa folha;
-  - `HomeWeekUITests.testMarkAndUnmarkToday`: o toque no "Desmarcar" se perdeu (run 49070158184, 1ª tentativa);
-  - `ExerciseBaseUITests.testRowsChooseTheCombination`: "Fechada not chosen" (run 49308631890, 3ª tentativa): o toque na pegada Fechada se perdeu; o teste usa o toque simples, sem o toque confirmado (`tap(_:in:until:_:)`).
-- Defeito real no Mover treino (resposta K do dono ao 2º relatório do PR #47; entra na etapa dos testes instáveis): o toque duplo em "Desfazer" abre a folha de "Segunda", porque o 2º toque cai na linha de segunda-feira, que sobe para o lugar do aviso que sumiu. Regra: botões agem uma vez só. É a causa do teste instável do Mover treino acima.
 - Histórico, medidas acima de 1 pt contra o protótipo v84 (resposta B do dono ao 2º relatório do PR #47), para a próxima etapa que mexer no Histórico. Δ = app − protótipo, em 402 pt:
   - detalhe do treino (156): título −2,7; data −1,7; cartões de exercício +1 pt a cada um (97,3 × 97 de altura e 10,7 × 10 entre eles), de +1,7 no 2º até +4,7 no 5º;
   - "Desde o começo" (152, 153, 185 e 186): a linha embaixo do número +1,4 e o cartão 1,3 pt mais alto;
   - as diferenças dos títulos das folhas (Mês, Ano, filtro e tipo da série) vêm das folhas nativas do iOS: o protótipo vai copiar o app.
 - Detalhe do treino (156): o número da série válida não tem círculo; no protótipo tem um círculo cinza (resposta J do dono ao 2º relatório do PR #47).
-- Medida de rolagem do job de desempenho mais estável (resposta L do dono ao 2º relatório do PR #47; muda o CI, aprovado): com o mesmo código, a "Rolagem do Início" variou de 0 a 66 ms/s com 3 anos e de 0 a 54 sem dados, e derrubou 4 rodadas (por exemplo, run 49974012232: +12,6 ms/s na 1ª tentativa e −3,2 na 2ª). Usar mais rolagens ou a mediana de cada rolagem.
-- Mais testes instáveis, para a rodada 1A: `ExerciseDetailUITests.testDeleteASessionOpenedHere` (o toque em "Apagar treino" do ⋯ usa o toque simples), `CustomExerciseUITests.testArchiveLeavesTheWorkoutAndRestore` e `PlanUpdateUITests.testOnlyThisTimeKeepsTheWorkout` (falharam com a máquina lenta).
 - Folha Personalizar do Início, com 3 indicadores marcados: as outras opções ficam a 40 % e o texto pequeno perde contraste (1,9:1). No protótipo, o texto fica a 70 %, com a descrição em #8E8E93, e só o círculo continua apagado (rodada 4).
 
 ## Pendências da vistoria
 
-- Nome e bundle ID decididos (21/12): Fiolift e `br.com.fiolift.app`, na rodada 1A. O bundle ID não muda mais depois do primeiro envio à Apple. Os nomes internos do código (pastas, alvos e o arquivo do banco) ficam como estão. Com o dono: a consulta ao INPI, o nome nas redes e o domínio.
+- Nome e bundle ID (decididos em 21/12, no app desde a rodada 1A): Fiolift e `br.com.fiolift.app`. O bundle ID não muda mais depois do primeiro envio à Apple. Os nomes internos do código (pastas, alvos e o arquivo do banco) ficam como estão. Com o dono: a consulta ao INPI, o nome nas redes e o domínio.
 - Conferir no iPhone de verdade, no TestFlight, o que o CI não consegue testar na S4-F: o aviso do fim do descanso com o celular bloqueado e com o app fechado, a pergunta real do iPhone sobre as notificações (com o texto do sistema) e o toque na notificação.
 - Com o iOS 26 mínimo, ver se dá para aproximar as linhas dos títulos de duas linhas como no protótipo (sugestão; precisa da aprovação do dono).
 - Conferir no iPhone de verdade, no TestFlight, se o VoiceOver lê "Nas séries que faltam" no item "Substituir exercício" do menu ⋯ do treino em andamento, com uma série feita (o CI não consegue conferir o que o VoiceOver lê nos menus do sistema).
@@ -349,7 +339,6 @@ Detalhes pequenos achados no caminho ficam aqui e não viram etapa sozinhos: cad
 
   Todos parecem ser do simulador sob carga; se voltarem, investigar.
 - Na estabilização dos testes de 375 e 430 pt, `CustomExerciseUITests.testCreateWithTheFiltersAndFromTheEmptySearch` falhou uma vez (run 48918594533, parte 3). Das teclas de "Crucifixo Sentado Livre", só o "C" chegou ao campo de busca, num simulador lento: o teclado levou 7 s para aparecer depois do toque. O teste passou ao rodar o job de novo, sem mudança no código. Parece o mesmo simulador sob carga dos casos acima; se voltar, investigar (resposta 1A do dono).
-- A medida "Rolagem do Início" do job "Desempenho com 3 anos" varia muito entre runs da mesma máquina: com 3 anos, de 0 a 66,2 ms atrasados por segundo; sem dados, de 0 a 144 ms/s. Na rodada 2 da parte 2 do "Ajustar o treino na hora", ela passou do limite (2× 5 ms/s) em 2 runs seguidos (+56,7 e +11,3 ms/s), sem mudança no Início entre eles e o run anterior (+6,8 com 3 anos, dentro do limite), e passou ao rodar o job de novo, sem mudança no código (32,9 ms/s com 3 anos e 97,4 sem dados; run 48721591791). Medir mais rolagens ou repetir a medida ficaria para uma etapa que mexa no CI, com a aprovação do dono.
 - "Failed to terminate com.ironflow.app": ao abrir o app no começo de um teste, o simulador não conseguiu fechar o app do teste anterior, e o teste falhou antes de começar (`CustomExerciseUITests.testLargeTextKeepsTheFormReadable`, run 48896209273, parte 1; antes, `CustomExerciseUITests.testCreateFromTheTabOnAMachine`, run 48576014055). É falha do simulador, sem correção no teste (resposta 3A do dono na estabilização dos testes de 375 e 430 pt); se ficar frequente, investigar.
 - Aquecimento do simulador no CI: custa de 25 a 87 s por parte e não mostrou ganho claro em 2 runs. Comparar o tempo do primeiro teste de cada parte nos próximos runs e decidir na próxima etapa que mexer no CI.
 

@@ -28,6 +28,24 @@ struct WeeklyPlanView: View {
     @State private var errorMessage: String?
     /// "Troca de dia desfeita".
     @State private var toast: ToastMessage?
+    /// The title's size at the text size of the moment, and the width it has.
+    @ScaledMetric(relativeTo: .title) private var titleSize: CGFloat = 29
+    @State private var titleWidth: CGFloat?
+
+    /// Smaller than 1 only where a word of the title does not fit in the width (the largest text on 375
+    /// points): the title shrinks just enough not to break "Programação" in two.
+    private var titleShrink: CGFloat {
+        guard let titleWidth else { return 1 }
+        return SystemFont.shrinkToFitWords(
+            of: String(localized: "Programação semanal"),
+            size: titleSize,
+            weight: .heavy,
+            tracking: Self.titleTracking,
+            in: titleWidth
+        )
+    }
+
+    private static let titleTracking: CGFloat = -0.5
 
     var body: some View {
         let calendar = TrainingDay.calendar
@@ -46,8 +64,8 @@ struct WeeklyPlanView: View {
             VStack(alignment: .leading, spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Programação semanal")
-                        .scaledFont(29, weight: .heavy, lineHeight: 1.05)
-                        .tracking(-0.5)
+                        .scaledFont(29, weight: .heavy, lineHeight: 1.05, shrink: titleShrink)
+                        .tracking(Self.titleTracking)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("plan.title")
@@ -107,6 +125,7 @@ struct WeeklyPlanView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.top, 6)
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { titleWidth = $0 }
             .padding(.horizontal, Theme.Metrics.screenPadding)
             .padding(.top, 4)
             .padding(.bottom, Theme.Metrics.screenPadding)
@@ -239,7 +258,7 @@ private struct WeekMoveNotice: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("plan.move")
-            Button(action: onUndo) {
+            VanishingButton(action: onUndo) {
                 Text("Desfazer")
                     .scaledFont(13, weight: .bold)
                     .foregroundStyle(Theme.Colors.primaryButtonText)

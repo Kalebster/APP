@@ -8,16 +8,18 @@ import UIKit
 private struct ScaledFont: ViewModifier {
     @ScaledMetric private var size: CGFloat
     private let weight: Font.Weight
+    private let shrink: CGFloat
 
-    init(size: CGFloat, weight: Font.Weight) {
+    init(size: CGFloat, weight: Font.Weight, shrink: CGFloat) {
         _size = ScaledMetric(wrappedValue: size, relativeTo: .closest(toPoints: size))
         self.weight = weight
+        self.shrink = shrink
     }
 
     func body(content: Content) -> some View {
         // A fixed size: `size` already follows Dynamic Type, and a font relative to a text style would
         // grow a second time.
-        content.font(.system(size: size, weight: weight))
+        content.font(.system(size: size * shrink, weight: weight))
     }
 }
 
@@ -30,16 +32,19 @@ private struct ScaledLineHeight: ViewModifier {
     private let weight: Font.Weight
     private let lineHeight: CGFloat?
     private let roundsDown: Bool
+    private let shrink: CGFloat
     @Environment(\.displayScale) private var displayScale
 
-    init(size: CGFloat, weight: Font.Weight, lineHeight: CGFloat?, roundsDown: Bool) {
+    init(size: CGFloat, weight: Font.Weight, lineHeight: CGFloat?, roundsDown: Bool, shrink: CGFloat) {
         _size = ScaledMetric(wrappedValue: size, relativeTo: .closest(toPoints: size))
         self.weight = weight
         self.lineHeight = lineHeight
         self.roundsDown = roundsDown
+        self.shrink = shrink
     }
 
     func body(content: Content) -> some View {
+        let size = size * shrink
         let lineHeight = lineHeight ?? SystemFont.lineHeight(size: size, weight: weight) / size
         let metrics = LineHeightMetrics(size: size, weight: weight, lineHeight: lineHeight, displayScale: displayScale, roundsDown: roundsDown)
         return content
@@ -55,6 +60,21 @@ enum SystemFont {
     /// its Text design to its Display design at 20 points.
     static func lineHeight(size: CGFloat, weight: Font.Weight) -> CGFloat {
         UIFont.systemFont(ofSize: size, weight: weight.uiFontWeight).lineHeight
+    }
+
+    /// How much a wrapped text at `size` points and `weight` must shrink for its widest word to fit in
+    /// `width`, so no word is broken in two: 1 when every word fits already.
+    static func shrinkToFitWords(of text: String, size: CGFloat, weight: Font.Weight, tracking: CGFloat = 0, in width: CGFloat) -> CGFloat {
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: UIFont.systemFont(ofSize: size, weight: weight.uiFontWeight),
+            .kern: tracking,
+        ]
+        let widest = text.split(separator: " ")
+            .map { NSAttributedString(string: String($0), attributes: attributes).size().width }
+            .max() ?? 0
+        guard width > 0, widest > width else { return 1 }
+        // Half a point to spare, as the text is laid out in whole pixels.
+        return (width - 0.5) / widest
     }
 }
 
@@ -128,13 +148,14 @@ extension View {
     /// without it the text takes the font's own height, the model's `normal`. `webKitLine` takes the line
     /// in whole points, rounded down, as the prototype's WebKit does (`LineHeightMetrics.roundsDown`), also
     /// for the `normal` line: only in the screens measured against the prototype since the base list.
+    /// `shrink` makes the text that much smaller at the text size of the moment (`SystemFont.shrinkToFitWords`).
     @ViewBuilder
-    func scaledFont(_ size: CGFloat, weight: Font.Weight = .regular, lineHeight: CGFloat? = nil, webKitLine: Bool = false) -> some View {
+    func scaledFont(_ size: CGFloat, weight: Font.Weight = .regular, lineHeight: CGFloat? = nil, webKitLine: Bool = false, shrink: CGFloat = 1) -> some View {
         if lineHeight != nil || webKitLine {
-            modifier(ScaledFont(size: size, weight: weight))
-                .modifier(ScaledLineHeight(size: size, weight: weight, lineHeight: lineHeight, roundsDown: webKitLine))
+            modifier(ScaledFont(size: size, weight: weight, shrink: shrink))
+                .modifier(ScaledLineHeight(size: size, weight: weight, lineHeight: lineHeight, roundsDown: webKitLine, shrink: shrink))
         } else {
-            modifier(ScaledFont(size: size, weight: weight))
+            modifier(ScaledFont(size: size, weight: weight, shrink: shrink))
         }
     }
 }

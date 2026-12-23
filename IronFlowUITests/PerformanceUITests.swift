@@ -2,15 +2,16 @@ import XCTest
 
 /// The app with 3 years of training (`training-years:3`: 624 sessions and 14 560 sets, and a body
 /// weight a week) on a store on disk: its opening, the Início and the Histórico from their tabs, the
-/// scrolling of both, the Histórico filtered, the calendar's year, and the ✓ and the typing in a session. The same moments are measured on a store
-/// without sessions (`-ui-perf-empty`), so what the 3 years add is told apart from what the simulator and
-/// the build take by themselves, on the same machine: the openings alternate, five of each, one without
-/// data and one with the 3 years in turn, and the last of each goes on through the other moments. The app
-/// measures each moment itself and, launched with `-ui-perf`, writes it to its log (`PerformanceTrace`); the
-/// CI job "Desempenho com 3 anos" builds it optimized, reads the log, shows the numbers and fails when what
-/// the 3 years add is above twice the limits (`ci/performance.py`). This test only goes through the
-/// moments, as a person would, and checks that each screen shows its data. It runs only in that job,
-/// never in the parts of the interface tests.
+/// scrolling of both, the Histórico filtered, the calendar's year, and the ✓ and the typing in a session.
+/// The same moments are measured on a store without sessions (`-ui-perf-empty`), so what the 3 years add is
+/// told apart from what the simulator and the build take by themselves, on the same machine: the openings
+/// alternate, five of each, one without data and one with the 3 years in turn. The Início is scrolled 6 times
+/// in each of them, so a machine that stops for a moment spoils one measure of five and not the only one; the
+/// last of each goes on through the other moments. The app measures each moment itself and, launched with
+/// `-ui-perf`, writes it to its log (`PerformanceTrace`); the CI job "Desempenho com 3 anos" builds it
+/// optimized, reads the log, shows the numbers and fails when what the 3 years add is above twice the limits
+/// (`ci/performance.py`). This test only goes through the moments, as a person would, and checks that each
+/// screen shows its data. It runs only in that job, never in the parts of the interface tests.
 final class PerformanceUITests: IronFlowUITestCase, CountsByPeriod {
     /// The workout of the session, with exercises of the 3 years, so the column ÚLTIMA has values.
     private let push = "workout:Push:Supino Reto (Barra)|Supino Inclinado (Halter)|Tríceps Corda (Polia)"
@@ -36,11 +37,13 @@ final class PerformanceUITests: IronFlowUITestCase, CountsByPeriod {
         let arguments = ["-ui-testing", "-ui-store", store, "-ui-perf"] + periodNowArguments
         for opening in 1...openings {
             open(withoutData, with: emptyArguments)
+            scrollTheHome(of: withoutData)
             if opening == openings {
                 goThroughTheMoments(of: withoutData, hasSessions: false)
             }
             withoutData.terminate()
             open(app, with: arguments)
+            scrollTheHome(of: app)
             if opening == openings {
                 goThroughTheMoments(of: app, hasSessions: true)
             }
@@ -57,8 +60,20 @@ final class PerformanceUITests: IronFlowUITestCase, CountsByPeriod {
         XCTAssertTrue(element("home.metric.bodyWeight", in: app).waitForExistence(timeout: 10), "Indicators not shown")
     }
 
-    /// The Início and the Histórico from their tabs 5 times each, the scrolling of the Início and of the
-    /// Histórico (with sessions, three months open), and the typing and the ✓ in a session of Push.
+    /// Six scrollings of the Início: three down its content and three back. `ci/performance.py` compares each
+    /// one with the same one of the other openings.
+    @MainActor
+    private func scrollTheHome(of app: XCUIApplication) {
+        for _ in 0..<3 {
+            app.swipeUp()
+        }
+        for _ in 0..<3 {
+            app.swipeDown()
+        }
+    }
+
+    /// The Início and the Histórico from their tabs 5 times each, the scrolling of the Histórico (with sessions,
+    /// three months open), and the typing and the ✓ in a session of Push.
     @MainActor
     private func goThroughTheMoments(of app: XCUIApplication, hasSessions: Bool) {
         let months = app.buttons.matching(identifier: "history.month")
@@ -72,12 +87,6 @@ final class PerformanceUITests: IronFlowUITestCase, CountsByPeriod {
             XCTAssertTrue(element("home.header", in: app).waitForExistence(timeout: 10), "Início not shown")
         }
 
-        for _ in 0..<3 {
-            app.swipeUp()
-        }
-        for _ in 0..<3 {
-            app.swipeDown()
-        }
         openTab("Histórico", in: app)
         if hasSessions {
             XCTAssertTrue(months.firstMatch.waitForExistence(timeout: 10), "Histórico without its months")
