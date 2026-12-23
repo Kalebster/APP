@@ -24,8 +24,9 @@ The scrolling is measured so that a machine that stops for a moment does not dec
 got slower does. The Início is scrolled 6 times in each of the 5 openings (30 measures with the 3 years
 and 30 without data): each of the 6 scrollings, always over the same part of the screen, counts the median
 of the 5 openings, and the frames late per second are those of the 6 medians together. An opening is one
-process of the app in the log. The Histórico is scrolled 10 times, in the last opening: its frames late per
-second are the median of its scrollings. Every measure of the Início is shown, one by one.
+process of the app in the log; one without exactly 6 scrollings (a swipe that stopped and went on, or two
+that became one) would compare different parts of the screen, so it does not count. The Histórico is
+scrolled 10 times, in the last opening: its frames late per second are the median of its scrollings. Every measure of the Início is shown, one by one.
 
 --check-samples reads the logs kept in ci/performance-samples (only the lines of the scrolling, with
 nothing but the process number and the measure) and fails unless those named "passa" pass and those named
@@ -68,7 +69,8 @@ SCROLL_LIMIT = 5
 SCROLL_SCREENS = ["Início", "Histórico"]
 # Scrolled the same way in every opening: each scrolling is compared with the same one of the others.
 REPEATED_SCREEN = "Início"
-# Fewer openings than this, and their median could be that of the one the machine spoiled.
+SCROLLS_PER_OPENING = 6
+# Fewer complete openings than this, and their median could be that of the one the machine spoiled.
 MIN_OPENINGS = 3
 SAMPLES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "performance-samples")
 FAIL_FACTOR = 2
@@ -134,23 +136,21 @@ def openings(entries):
 
 
 def typical_scrollings(entries):
-    """Each scrolling of the screen, in order, with the median of the openings: [(late, duration)]. A scrolling
-    measured in fewer than MIN_OPENINGS openings is None."""
-    measured = openings(entries)
-    typical = []
-    for position in range(max((len(opening) for opening in measured), default=0)):
-        same = [opening[position] for opening in measured if len(opening) > position]
-        if len(same) < MIN_OPENINGS:
-            typical.append(None)
-        else:
-            typical.append((statistics.median(late for late, _ in same), statistics.median(duration for _, duration in same)))
-    return typical
+    """Each of the SCROLLS_PER_OPENING scrollings of the screen, in order, with the median of the complete
+    openings: [(late, duration)]. Empty with fewer than MIN_OPENINGS of them."""
+    complete = [opening for opening in openings(entries) if len(opening) == SCROLLS_PER_OPENING]
+    if len(complete) < MIN_OPENINGS:
+        return []
+    return [
+        (statistics.median(late for late, _ in same), statistics.median(duration for _, duration in same))
+        for same in zip(*complete)
+    ]
 
 
 def late_per_second(screen, entries):
-    """The frames late of a screen, in milliseconds per second scrolled; None without any scrolling."""
+    """The frames late of a screen, in milliseconds per second scrolled; None without enough scrollings."""
     if screen == REPEATED_SCREEN:
-        typical = [scrolling for scrolling in typical_scrollings(entries) if scrolling]
+        typical = typical_scrollings(entries)
         duration = sum(milliseconds for _, milliseconds in typical)
         return sum(late for late, _ in typical) / (duration / 1000) if duration > 0 else None
     ratios = [late / (duration / 1000) for _, late, duration in entries if duration > 0]
@@ -165,10 +165,11 @@ def scroll_report(scrolls):
         ratio, empty = late_per_second(screen, entries), late_per_second(screen, empty_entries)
         count = f"{len(entries)} + {len(empty_entries)}"
         empty_text = f"{number(empty)} ms/s" if empty is not None else "—"
-        spoiled = screen == REPEATED_SCREEN and None in typical_scrollings(entries) + typical_scrollings(empty_entries)
-        if ratio is None or spoiled:
+        # The Início scrolls without sessions too: without that side there is nothing to compare it with.
+        if ratio is None or (screen == REPEATED_SCREEN and empty is None):
             problems.append(
-                f"Rolagem do {screen}: " + ("nenhuma medida no log." if not entries else f"uma rolagem foi medida em menos de {MIN_OPENINGS} aberturas.")
+                f"Rolagem do {screen}: "
+                + ("nenhuma medida no log." if not entries else f"menos de {MIN_OPENINGS} aberturas com as {SCROLLS_PER_OPENING} rolagens.")
             )
             rows.append(f"| {screen} | {count} | — | {empty_text} | — | {SCROLL_LIMIT} ms/s | não medido (falha) |")
             continue
@@ -185,7 +186,7 @@ def scroll_report(scrolls):
 def measures_of_the_repeated_screen(scrolls):
     """A table with every scrolling of the Início: a line for each opening, and the medians that count."""
     def cell(scrolling):
-        return f"{number(scrolling[0])} / {number(scrolling[1])}" if scrolling else "—"
+        return f"{number(scrolling[0])} / {number(scrolling[1])}"
 
     sides = [("Com 3 anos", REPEATED_SCREEN), ("Sem dados", REPEATED_SCREEN + EMPTY)]
     width = max((len(opening) for _, name in sides for opening in openings(scrolls.get(name, []))), default=0)
@@ -199,7 +200,10 @@ def measures_of_the_repeated_screen(scrolls):
     ]
     for side, name in sides:
         entries = scrolls.get(name, [])
-        rows = [(f"{side}, {index}ª", opening) for index, opening in enumerate(openings(entries), 1)]
+        rows = [
+            (f"{side}, {index}ª" + ("" if len(opening) == SCROLLS_PER_OPENING else " (incompleta, não conta)"), opening)
+            for index, opening in enumerate(openings(entries), 1)
+        ]
         rows.append((f"**{side}, mediana**", typical_scrollings(entries)))
         for title, scrollings in rows:
             cells = [cell(scrolling) for scrolling in scrollings] + ["—"] * (width - len(scrollings))
