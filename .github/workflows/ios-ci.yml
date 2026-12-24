@@ -25,6 +25,15 @@ on:
         required: false
         type: string
         default: ""
+      aparelho:
+        description: "Rodada curta: o iPhone do simulador."
+        required: false
+        type: choice
+        default: iPhone 17
+        options:
+          - iPhone 17
+          - iPhone 13 mini
+          - iPhone 16 Plus
 
 permissions:
   contents: read
@@ -42,6 +51,7 @@ env:
   XCODE_PATH: /Applications/Xcode_26.6.app
   XCODE_VERSION: "26.6"
   XCODE_BUILD: 17F113
+  IOS_VERSION: "26.5"
   SIMULATOR_DESTINATION: "platform=iOS Simulator,arch=arm64,name=iPhone 17,OS=26.5"
   DERIVED_DATA_PATH: build/DerivedData
   # Interface tests (screenshots are exported from this bundle) and unit tests have separate results.
@@ -57,7 +67,7 @@ jobs:
   # build, boot and results. Started by hand with tests typed, this job is instead the short diagnostic
   # run: one machine runs only those tests, and the other jobs do not run.
   ui-tests:
-    name: ${{ matrix.part == 'diagnostico' && 'Diagnóstico — rodada curta (não vale como CI da etapa)' || format('UI tests {0}/3 (Xcode 26.6, iPhone 17, iOS 26.5)', matrix.part) }}
+    name: ${{ matrix.part == 'diagnostico' && 'Diagnóstico — rodada curta (não vale como CI da etapa)' || format('UI tests {0}/3 (iPhone 17)', matrix.part) }}
     runs-on: macos-26
     # A part took 23 to 28 minutes in its first runs and about 54 minutes green by the end of the Histórico's
     # part 2, past 60 when a test failed (with the 5 minutes of the simulator log). 75, as the job of the
@@ -105,6 +115,13 @@ jobs:
         run: |
           set -euo pipefail
           xcodebuild -list -project IronFlow.xcodeproj
+      # The short run may use another iPhone: "aparelho" (a list of fixed names) when it was started.
+      - name: Choose the iPhone of the short run
+        if: ${{ matrix.part == 'diagnostico' && inputs.aparelho != 'iPhone 17' }}
+        env:
+          DEVICE_NAME: ${{ inputs.aparelho }}
+        run: ci/create-simulator.sh
+
       - name: Build for testing
         id: build_for_testing
         run: ci/build-for-testing.sh
@@ -152,6 +169,14 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee build/ui-test.log
 
+      # The touches that reached the app beside the gestures of the tests: when a test fails for a tap that did
+      # nothing, they say whether it was lost before the app or in it. Only a report (ci/touches.py).
+      - name: Show the touches that reached the app
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: ci/show-touches.sh
+
       # Which tests ran here, with result and time, for the job that checks every part.
       - name: List executed tests
         if: ${{ !cancelled() }}
@@ -178,6 +203,17 @@ jobs:
       - name: Export screenshots
         if: always()
         run: ci/export-screenshots.sh
+
+      # The screens that changed since the last main, each beside main and the prototype (ci/compare_screenshots.swift).
+      # Only a report: it never fails the job.
+      - name: Compare with the screenshots of main
+        id: comparison
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.part != 'diagnostico' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ci/compare-screenshots.sh
 
       - name: Upload logs
         if: always()
@@ -207,6 +243,16 @@ jobs:
           name: screenshots-ui-${{ matrix.part }}
           path: |
             build/screenshots
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload comparison
+        if: ${{ !cancelled() && steps.comparison.outcome == 'success' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: comparison-ui-${{ matrix.part }}
+          path: |
+            build/comparison
           if-no-files-found: warn
           retention-days: 7
 
@@ -245,7 +291,7 @@ jobs:
   # GitHub's free plan runs at most 5 macOS jobs at once: these two start once unit-and-release has ended
   # (whatever its result), so the 3 parts, the longest jobs, start first.
   ui-widths:
-    name: ${{ inputs.testes && format('UI tests {0} pt (não roda na rodada curta)', matrix.width) || format('UI tests {0} pt (Xcode 26.6, {1}, iOS 26.5)', matrix.width, matrix.device) }}
+    name: ${{ inputs.testes && format('UI tests {0} pt (não roda na rodada curta)', matrix.width) || format('UI tests {0} pt ({1})', matrix.width, matrix.device) }}
     needs: unit-and-release
     if: ${{ !cancelled() && !inputs.testes }}
     runs-on: macos-26
@@ -258,12 +304,8 @@ jobs:
         include:
           - width: 375
             device: iPhone 13 mini
-            device_type: com.apple.CoreSimulator.SimDeviceType.iPhone-13-mini
           - width: 430
             device: iPhone 16 Plus
-            device_type: com.apple.CoreSimulator.SimDeviceType.iPhone-16-Plus
-    env:
-      SIMULATOR_DESTINATION: "platform=iOS Simulator,arch=arm64,name=${{ matrix.device }},OS=26.5"
 
     steps:
       - name: Check out repository
@@ -278,31 +320,7 @@ jobs:
       - name: Create simulator if missing
         env:
           DEVICE_NAME: ${{ matrix.device }}
-          DEVICE_TYPE: ${{ matrix.device_type }}
-        run: |
-          set -euo pipefail
-          mkdir -p build/diagnostics
-          runtime="$(xcrun simctl list runtimes --json | python3 -c '
-          import json, os, sys
-          version = dict(part.split("=", 1) for part in os.environ["SIMULATOR_DESTINATION"].split(","))["OS"]
-          runtimes = [r for r in json.load(sys.stdin)["runtimes"] if r.get("isAvailable") and r.get("version") == version and r.get("name", "").startswith("iOS ")]
-          print(runtimes[0]["identifier"] if len(runtimes) == 1 else "")
-          ')"
-          if [ -z "$runtime" ]; then
-            echo "::error::Expected exactly one available iOS runtime for $SIMULATOR_DESTINATION."
-            exit 1
-          fi
-          existing="$(xcrun simctl list devices available --json | python3 -c '
-          import json, os, sys
-          devices = json.load(sys.stdin)["devices"].get(sys.argv[1], [])
-          print(sum(1 for d in devices if d.get("name") == os.environ["DEVICE_NAME"]))
-          ' "$runtime")"
-          if [ "$existing" = "0" ]; then
-            echo "Creating $DEVICE_NAME on $runtime"
-            xcrun simctl create "$DEVICE_NAME" "$DEVICE_TYPE" "$runtime"
-          else
-            echo "$DEVICE_NAME already on $runtime ($existing)"
-          fi
+        run: ci/create-simulator.sh
 
       - name: Build for testing
         id: build_for_testing
@@ -371,6 +389,13 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee build/ui-test.log
 
+      # As in ui-tests.
+      - name: Show the touches that reached the app
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: ci/show-touches.sh
+
       - name: Summarize build warnings
         if: always()
         run: ci/build-warnings.sh
@@ -378,6 +403,16 @@ jobs:
       - name: Export screenshots
         if: always()
         run: ci/export-screenshots.sh
+
+      # As in ui-tests.
+      - name: Compare with the screenshots of main
+        id: comparison
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ci/compare-screenshots.sh
 
       - name: Upload logs
         if: always()
@@ -409,6 +444,16 @@ jobs:
           name: screenshots-ui-width-${{ matrix.width }}
           path: |
             build/screenshots
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload comparison
+        if: ${{ !cancelled() && steps.comparison.outcome == 'success' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: comparison-ui-width-${{ matrix.width }}
+          path: |
+            build/comparison
           if-no-files-found: warn
           retention-days: 7
 
@@ -490,6 +535,13 @@ jobs:
             -only-testing:IronFlowUITests/PerformanceUITests \
             CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee build/ui-test.log
+
+      # As in ui-tests.
+      - name: Show the touches that reached the app
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: ci/show-touches.sh
 
       # The migration of a version 8 store with 3 years to version 9 (MigrationTests), in this optimized
       # build: the test prints its time, shown below with the numbers. Also when the test above failed.
@@ -578,7 +630,7 @@ jobs:
   # In the short run this job is skipped; its name changes there, so the skipped check never stands for
   # the result of the full run on the same commit.
   unit-and-release:
-    name: ${{ inputs.testes && 'Unit tests and Release (não roda na rodada curta)' || 'Unit tests and Release (Xcode 26.6, iPhone 17, iOS 26.5)' }}
+    name: ${{ inputs.testes && 'Unit tests and Release (não roda na rodada curta)' || 'Unit tests and Release' }}
     if: ${{ !inputs.testes }}
     runs-on: macos-26
     # Green runs of these steps took 8 to 14 minutes on one machine.
@@ -740,7 +792,7 @@ jobs:
           for marker in "-simulate-persistence-failure" "-ui-testing" "-ui-seed" "-ui-store" "-ui-store-new" \
             "-ui-notifications" "-ui-notification-answer" "-ui-rest-ready-seconds" "-ui-tap-shield-seconds" "-ui-toast-seconds" "-ui-now" \
             "-ui-perf-empty" "-ui-perf" \
-            "-ui-delete-tapped-session" "br.com.fiolift.app.ui-testing" "UI test seed failed" "UITestSeed" \
+            "-ui-delete-tapped-session" "interface-test-touches" "br.com.fiolift.app.ui-testing" "UI test seed failed" "UITestSeed" \
             "The test hook could not delete the session"; do
             in_debug=não
             in_release=não
@@ -859,89 +911,67 @@ jobs:
       - name: Check every interface test ran once and passed
         run: python3 ci/ui_tests.py complete --executed executed --enumerated enumerated/ui-tests-enumerated.json
 
-  # Publishes the screenshots of a green push run to the "ci-screenshots" branch,
-  # so they can be viewed in the GitHub app without downloading artifacts.
-  # That branch holds only images and is overwritten on every publish; no code lives there.
+  # Publishes the screenshots of a green push run, and the screens that changed since main, to the "ci-screenshots"
+  # branch, so they can be viewed in the GitHub app without downloading artifacts: main/ keeps those of the last
+  # main, <branch>/ those of the branch, and comparacao/ inside each the screens that changed (ci/screenshots.py).
+  # That branch holds only images and has a single commit, replaced on every publish; no code lives there.
   publish-screenshots:
     name: Publish screenshots to ci-screenshots branch
     needs: [ui-tests, ui-widths, unit-and-release, ui-tests-complete]
     if: github.event_name == 'push' && needs.ui-tests.result == 'success' && needs.ui-widths.result == 'success' && needs.unit-and-release.result == 'success' && needs.ui-tests-complete.result == 'success'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: write
 
     steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Download screenshots
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           pattern: screenshots-ui-*
           path: screenshot-parts
 
-      # The screenshots of every part in one folder, with the names they were exported with. Two parts
-      # with the same name would mean a test ran twice, so that fails instead of keeping one.
-      - name: Join the screenshots of every part
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          mkdir screenshots
-          for part in screenshot-parts/*/; do
-            pngs=("$part"*.png)
-            echo "$(basename "$part"): ${#pngs[@]} screenshots"
-            for file in "${pngs[@]}"; do
-              name="$(basename "$file")"
-              if [ -e "screenshots/$name" ]; then
-                echo "::error::Screenshot $name came from more than one part."
-                exit 1
-              fi
-              cp "$file" "screenshots/$name"
-            done
-          done
+      # A job whose comparison failed has none; its screens are then published without it.
+      - name: Download comparisons
+        continue-on-error: true
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: comparison-ui-*
+          path: comparison-parts
 
+      # The push is refused when another run published meanwhile; then it starts again from what is there.
       - name: Publish to ci-screenshots branch
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          shopt -s nullglob
-          pngs=(screenshots/*.png)
-          if [ "${#pngs[@]}" -eq 0 ]; then
-            echo "::error::No screenshots found to publish."
-            exit 1
-          fi
-
-          mkdir publish
-          # Short names: "1-tab.home_0_<id>.root.png" becomes "1-home.png".
-          for file in "${pngs[@]}"; do
-            name="$(basename "$file")"
-            short="$(echo "$name" | sed -E 's/^([0-9]+)-tab\.([a-z]+)_.*\.png$/\1-\2.png/')"
-            if [ -e "publish/$short" ]; then
-              short="$name"
+          url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git ls-remote --heads "$url" | sed 's#.*refs/heads/##' > branches.txt
+          for attempt in 1 2 3; do
+            rm -rf publish
+            git clone -q --depth 1 --branch ci-screenshots "$url" publish
+            published="$(git -C publish rev-parse HEAD)"
+            python3 ci/screenshots.py publish \
+              --screenshots screenshot-parts --comparisons comparison-parts \
+              --branch-copy publish --branches branches.txt \
+              --branch "$GITHUB_REF_NAME" --commit "$GITHUB_SHA" \
+              --run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+              --date "$(date -u '+%Y-%m-%d %H:%M')" --xcode "$XCODE_VERSION" --ios "$IOS_VERSION" > publish.log
+            git -C publish checkout -q --orphan next
+            git -C publish add -A
+            git -C publish -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "Screenshots from ${GITHUB_SHA:0:7} ($GITHUB_REF_NAME)"
+            if git -C publish push -q --force-with-lease="ci-screenshots:$published" origin next:ci-screenshots; then
+              tee -a "$GITHUB_STEP_SUMMARY" < publish.log
+              exit 0
             fi
-            cp "$file" "publish/$short"
+            echo "Attempt $attempt refused."
           done
-
-          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          {
-            echo "# Screenshots do CI"
-            echo
-            echo "- Branch: \`$GITHUB_REF_NAME\`"
-            echo "- Commit: \`$GITHUB_SHA\`"
-            echo "- Execução: $run_url"
-            echo "- Data (UTC): $(date -u '+%Y-%m-%d %H:%M')"
-            for image in $(cd publish && ls *.png | sort); do
-              echo
-              echo "## ${image%.png}"
-              echo
-              echo "![${image%.png}]($image)"
-            done
-          } > publish/README.md
-
-          cd publish
-          git init -q -b ci-screenshots
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -q -m "Screenshots from ${GITHUB_SHA:0:7} ($GITHUB_REF_NAME)"
-          git push --force -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-screenshots
-          echo "Published $(ls *.png | wc -l) screenshots to branch ci-screenshots."
+          echo "::error::The screenshots could not be published."
+          exit 1

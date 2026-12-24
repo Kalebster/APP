@@ -1,0 +1,21 @@
+{
+  "about": [
+    "O que muda sozinho nas telas, para a comparação do CI (ci/compare_screenshots.swift). Tudo em pontos.",
+    "statusBars: a altura da área segura de cima de cada tamanho de tela (a barra de status), que nunca é comparada.",
+    "masks: áreas que não são comparadas nas telas cujo nome combina com 'screens' (expressão regular). 'x' é [início, fim]; 'fromTop' conta do fim da barra de status para baixo e 'fromBottom' do fim da tela para cima.",
+    "scrolls: telas em que o teste rola a lista e ela para em lugares um pouco diferentes a cada rodada: vão numa lista à parte, para olhar à mão, e não contam como mudança.",
+    "Medido com duas rodadas do mesmo código: 51280774264 (6c0f6a1) e 51409382231 (95ef42c)."
+  ],
+  "statusBars": { "402x874": 62, "375x812": 50, "430x932": 59, "375x667": 20, "440x956": 62 },
+  "masks": [
+    { "why": "tempo do treino", "screens": "^\\d+-(session|rest|swap-session|long-name-session|exercise-detail-from-session)", "x": [54, 114], "fromTop": [30, 50] },
+    { "why": "tempo do treino, no texto maior", "screens": "^(66|67|165)-", "x": [36, 128], "fromTop": [90, 130] },
+    { "why": "tempo do descanso", "screens": "^\\d+-(session|rest|swap-session|long-name-session)", "x": [16, 126], "fromBottom": [104, 60] },
+    { "why": "tempo na barra do treino em andamento", "screens": "^(26|103)-", "x": [26, 132], "fromBottom": [124, 98] },
+    { "why": "data e hora da tela bloqueada de exemplo", "screens": "^97-", "x": [90, 312], "fromBottom": [344, 228] },
+    { "why": "aviso que está saindo", "screens": "^39-", "x": [108, 300], "fromTop": [0, 52] },
+    { "why": "cursor do campo de texto", "screens": "^(48|94)-", "x": [34, 40], "fromTop": [268, 322] },
+    { "why": "cursor da busca", "screens": "^72-", "x": [116, 123], "fromTop": [84, 112] }
+  ],
+  "scrolls": ["^81-", "^158-", "^187-"]
+}
