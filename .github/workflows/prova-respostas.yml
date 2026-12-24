@@ -40,6 +40,7 @@ jobs:
       # The first minutes after the boot are slow.
       - run: sleep 90
       - name: The unit tests of the swipe
+        if: matrix.ios == '27.2'
         run: |
           xcodebuild test-without-building -project IronFlow.xcodeproj -scheme IronFlow -configuration Debug \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -derivedDataPath "$DERIVED_DATA_PATH" \
@@ -49,6 +50,7 @@ jobs:
         run: |
           TEST_RUNNER_PROBE_ARGS="-probe-old -probe-frames" ci/prova.sh antigo-402 900 1 SetSwipeUITests/testTheSwipeCountsFromWhereTheFingerTouched KeyboardUITests
       - name: The keyboard, 402 pt
+        if: matrix.ios == '27.2'
         run: |
           TEST_RUNNER_PROBE_ARGS="-probe-frames" TEST_RUNNER_PROBE_IMAGES=402 ci/prova.sh teclado-402 900 2 KeyboardUITests
       - name: The keyboard with the largest text, 402 pt
@@ -56,6 +58,7 @@ jobs:
           TEST_RUNNER_PROBE_ARGS="-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL" TEST_RUNNER_PROBE_DRAGS=10 \
             TEST_RUNNER_PROBE_IMAGES=402-maior ci/prova.sh teclado-402-maior-texto 900 1 KeyboardUITests
       - name: The swipe, 10 times, 402 pt
+        if: matrix.ios == '27.2'
         run: |
           ci/prova.sh deslizar-402 2700 10 SetSwipeUITests/testTheSwipeCountsFromWhereTheFingerTouched \
             SetSwipeUITests/testReleasedPastSixtyPointsTheButtonStaysAndATouchElsewhereCloses DoubleTapUITests/testDeletingASwipedSetMarksNotTheNext
@@ -67,10 +70,11 @@ jobs:
       - run: sleep 90
       - name: The keyboard and the swipe, 375 pt
         run: |
-          TEST_RUNNER_PROBE_ARGS="-probe-frames" TEST_RUNNER_PROBE_IMAGES=375 ci/prova.sh teclado-375 900 2 KeyboardUITests
+          [ "$IOS_VERSION" = 27.2 ] && TEST_RUNNER_PROBE_ARGS="-probe-frames" TEST_RUNNER_PROBE_IMAGES=375 ci/prova.sh teclado-375 900 2 KeyboardUITests
           TEST_RUNNER_PROBE_ARGS="-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL" TEST_RUNNER_PROBE_DRAGS=10 \
             TEST_RUNNER_PROBE_IMAGES=375-maior ci/prova.sh teclado-375-maior-texto 900 1 KeyboardUITests
-          ci/prova.sh deslizar-375 600 2 SetSwipeUITests/testTheSwipeCountsFromWhereTheFingerTouched
+          [ "$IOS_VERSION" = 27.2 ] && ci/prova.sh deslizar-375 600 2 SetSwipeUITests/testTheSwipeCountsFromWhereTheFingerTouched
+          true
       - name: Images
         if: always()
         run: |

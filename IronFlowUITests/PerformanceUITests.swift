@@ -37,6 +37,9 @@ final class PerformanceUITests: IronFlowUITestCase, CountsByPeriod {
         let arguments = ["-ui-testing", "-ui-store", store, "-ui-perf"] + periodNowArguments
         for opening in 1...openings {
             open(withoutData, with: emptyArguments)
+            if opening == 1 {
+                try checkThatAButtonIsFound(in: withoutData)
+            }
             try scrollTheHome(of: withoutData)
             if opening == openings, probe["PROBE_SCROLL_ONLY"] == nil {
                 goThroughTheMoments(of: withoutData, hasSessions: false)
@@ -99,6 +102,15 @@ final class PerformanceUITests: IronFlowUITestCase, CountsByPeriod {
     @MainActor
     private static func buttons(in element: any XCUIElementSnapshot) -> [any XCUIElementSnapshot] {
         (element.elementType == .button ? [element] : []) + element.children.flatMap { buttons(in: $0) }
+    }
+
+    /// The reading of the screen finds "Treino livre" where it is: if it found no button at all, the check of
+    /// `swipeTheHome` would say nothing.
+    @MainActor
+    private func checkThatAButtonIsFound(in app: XCUIApplication) throws {
+        let frame = app.buttons["home.startFree"].frame
+        let found = Self.button(at: CGPoint(x: frame.midX, y: frame.midY), in: try app.snapshot())
+        XCTAssertEqual(found?.identifier, "home.startFree", "The reading of the screen does not find its buttons")
     }
 
     /// The button of the screen that has `point`, if any.
