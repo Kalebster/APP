@@ -140,7 +140,7 @@ struct WorkoutEditorView: View {
             if focusedField != nil {
                 // While typing, a margin above the keyboard, as in the session.
                 Color.clear
-                    .frame(height: 16)
+                    .frame(height: KeyboardProbe.margin)
                     .allowsHitTesting(false)
             }
         }

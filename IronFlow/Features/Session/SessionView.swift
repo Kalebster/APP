@@ -218,7 +218,7 @@ struct SessionView: View {
                     // While typing, a margin above the keyboard: the list brings the field just above
                     // the keyboard, where the OK of the keyboard's bar would touch its lower edge.
                     Color.clear
-                        .frame(height: 16)
+                        .frame(height: KeyboardProbe.margin)
                         .allowsHitTesting(false)
                 } else if rest.timer.isRunning(for: session.id) || readyRest != nil {
                     RestTimerBar(
