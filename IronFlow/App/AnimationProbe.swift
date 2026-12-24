@@ -56,6 +56,7 @@ final class ProbeSwitch {
             Task { @MainActor in ProbeSwitch.dump() }
         }, "br.com.fiolift.probe.dump" as CFString, nil, .deliverImmediately)
         watchAnimators()
+        IdleCountProbe.watch()
     }
 
     private static func watchAnimators() {
@@ -75,17 +76,21 @@ final class ProbeSwitch {
     }
 
     private static var text = ""
-    private static func put(_ line: String) { text += String(line.prefix(900)).replacingOccurrences(of: "\n", with: " ") + "\n" }
+    private static func put(_ line: String) { text += String(line.prefix(1800)).replacingOccurrences(of: "\n", with: " ") + "\n" }
 
     private static func dump() {
         text = ""
         put("=== RETRATO \(getpid()) \(Date())")
+        // The first portraits of a stuck run list the events; the others, only the count.
+        let isStuck = FileManager.default.fileExists(atPath: "/tmp/iron-stuck") && detailed < 2
+        if isStuck { detailed += 1 }
+        IdleCountProbe.text(isStuck: isStuck, ivars: { ivars(of: $0, depth: 0) }, put: { put($0) })
         for item in animators {
             guard let animator = item.animator.value else { continue }
             put("ANIMADOR \(animator) state \(animator.state.rawValue) running \(animator.isRunning) fração \(animator.fractionComplete) de \(item.from)")
         }
-        for name in ["UIViewInProcessAnimationManager", "_UIViewInProcessAnimationManager", "UIViewInProcessAnimationState"] {
-            guard let found = NSClassFromString(name) else { put("CLASSE \(name): não existe"); continue }
+        for name in ["UIViewInProcessAnimationManager"] {
+            guard let found = NSClassFromString(name) else { continue }
             for shared in ["sharedManager", "_sharedManager", "shared"] {
                 let selector = NSSelectorFromString(shared)
                 guard class_getClassMethod(found, selector) != nil,
@@ -97,7 +102,6 @@ final class ProbeSwitch {
         for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
             for window in scene.windows {
                 put("JANELA \(type(of: window)) \(window.isKeyWindow) \(window.rootViewController.map { "\(type(of: $0))" } ?? "-")")
-                hosts(in: window)
             }
         }
         if !hasListedClasses {
@@ -109,7 +113,7 @@ final class ProbeSwitch {
                 guard let classes = objc_copyClassNamesForImage(names[index], &classCount) else { continue }
                 for position in 0..<Int(classCount) {
                     let name = String(cString: classes[position])
-                    guard name.contains("Idle") || name.contains("Animation"), let found = NSClassFromString(name) else { continue }
+                    guard name.contains("AnimationsIdle"), let found = NSClassFromString(name) else { continue }
                     put("XCTEST \(name): " + methods(of: found).joined(separator: " "))
                 }
             }
@@ -120,6 +124,7 @@ final class ProbeSwitch {
         }
     }
     private static var hasListedClasses = false
+    private static var detailed = 0
 
     private static func methods(of type: AnyClass) -> [String] {
         [type, object_getClass(type)].compactMap { $0 }.flatMap { found -> [String] in
@@ -166,28 +171,6 @@ final class ProbeSwitch {
             free(list)
             type = class_getSuperclass(current)
         }
-    }
-
-    /// The SwiftUI hosting views and what their variables say about the next frame.
-    private static func hosts(in view: UIView) {
-        if String(describing: type(of: view)).contains("HostingView") {
-            put("HOSPEDEIRA \(String(describing: type(of: view)).prefix(220)) \(view.convert(view.bounds, to: nil)) janela \(view.window != nil)")
-            var mirror: Mirror? = Mirror(reflecting: view)
-            while let current = mirror {
-                for child in current.children {
-                    guard let label = child.label else { continue }
-                    let lower = label.lowercased()
-                    if ["link", "update", "render", "timer", "anim", "frame"].contains(where: lower.contains) {
-                        put("    \(label) = \(String(describing: child.value).prefix(300))")
-                        for inner in Mirror(reflecting: child.value).children.prefix(20) {
-                            put("        \(inner.label ?? "-") = \(String(describing: inner.value).prefix(200))")
-                        }
-                    }
-                }
-                mirror = current.superclassMirror
-            }
-        }
-        for subview in view.subviews { hosts(in: subview) }
     }
 }
 #endif
