@@ -28,7 +28,6 @@ jobs:
         include:
           - { test: testCreatingFromTheSessionKeepsTheSession, machine: 1 }
           - { test: testCreatingFromTheSessionKeepsTheSession, machine: 2 }
-          - { test: testCreatingFromTheSessionKeepsTheSession, machine: 3 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,7 +59,7 @@ jobs:
               open("/tmp/iron-dump.txt", "a").write(f"### {time.strftime('%H:%M:%S')} {why}\n")
               subprocess.run(["xcrun", "simctl", "spawn", udid, "notifyutil", "-p", "br.com.fiolift.probe.dump"])
           # First, how it is in a good run, to compare.
-          while "started." not in open("build/test.log", errors="replace").read(): time.sleep(1)
+          while "' started" not in open("build/test.log", errors="replace").read(): time.sleep(1)
           for _ in range(6):
               time.sleep(7); dump("rodada boa")
           last, since, count = -1, time.time(), 0
@@ -87,10 +86,11 @@ jobs:
           kill "$watcher" 2>/dev/null
           echo "PROVA $TEST: $(grep -c "' passed (" build/test.log) passaram, $(grep -c "' failed (" build/test.log) falharam, $(grep -c 'animations complete notification not received' build/test.log) esperas de 60 s"
           grep -E "error: -\[" build/test.log | cut -c1-300
+          echo "ÚLTIMA RODADA"; tac build/test.log | awk '{print} /'"'"' started/{exit}' | tac | cut -c1-200 | grep -vE "Checking (existence|\`)|Get all|Snapshotting" | tail -150
           ls -la build/samples
       - name: The result
         if: always()
         run: |
           cat build/samples/result.txt || echo "nenhuma parada"
-          wc /tmp/iron-dump.txt
+          wc /tmp/iron-dump.txt || exit 0
           xcrun swift-demangle -compact < /tmp/iron-dump.txt | head -c 400000
