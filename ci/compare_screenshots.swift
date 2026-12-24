@@ -145,7 +145,7 @@ private func changedAreas(_ old: Picture, _ new: Picture, masked: [(Range<Int>, 
     old.bytes.withUnsafeBufferPointer { before in
         new.bytes.withUnsafeBufferPointer { after in
             for row in 0..<new.height {
-                let hidden = masked.filter { $0.1.contains(row) }.map(\.0)
+                let hidden = masked.filter { $0.1.contains(row) }.map { $0.0 }
                 if hidden.contains(where: { $0.count == width }) { continue }
                 var first = -1, last = -1
                 let start = row * width * 4
@@ -199,7 +199,7 @@ private func draw(_ parts: [(title: String, picture: Picture?)], areas: [Area], 
     func write(_ text: String, x: Double, y: Double) {
         let attributes: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: 20, weight: .semibold),
-            .foregroundColor: NSColor.white,
+            NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 1, alpha: 1),
         ]
         context.textPosition = CGPoint(x: x, y: y)
         CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes)), context)
