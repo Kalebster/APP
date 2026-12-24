@@ -113,8 +113,8 @@ struct SetSwipeRow<Content: View>: View {
             }
             .clipped()
             // Its frame is read only while it moves or is open, so scrolling the list costs the rows nothing.
-            .onGeometryChange(for: CGRect?.self) { proxy in
-                isDragging || layerSide != nil ? proxy.frame(in: .global) : nil
+            .onGeometryChange(for: CGRect?.self) { [isOut = isDragging || layerSide != nil] proxy in
+                isOut ? proxy.frame(in: .global) : nil
             } action: { newFrame in
                 guard let newFrame else { return }
                 frame = newFrame

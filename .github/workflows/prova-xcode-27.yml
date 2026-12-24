@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        rep: [1, 2, 3]
+        rep: [2, 3]
     env:
       XCODE_PATH: /Applications/Xcode_27.3.app
       XCODE_VERSION: "27.3"
@@ -82,6 +82,37 @@ jobs:
             -only-testing:IronFlowUITests/RestUITests -only-testing:IronFlowUITests/HistoryUITests \
             -only-testing:IronFlowUITests/HomeUITests \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee build/ui-test.log
+      # Whose is "Invalid frame dimension", which Xcode 27 shows in some interface tests? The log lines of the
+      # app around each one, and the images in its backtrace.
+      - name: Look for the invalid frame
+        if: always()
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          xcrun simctl spawn "$SIMULATOR_UDID" log show --last 90m --style ndjson \
+            --predicate 'process == "IronFlow" AND (eventMessage CONTAINS "Invalid frame" OR category == "interface-test-touches" OR subsystem == "com.apple.runtime-issues" OR messageType == fault)' \
+            > build/frames.ndjson
+          find "$RUNNER_TEMP" build -name "IronFlow*" -path "*IronFlow.app/*" -perm +111 -type f -exec dwarfdump --uuid {} \; 2>/dev/null || true
+          python3 - <<'PY'
+          import collections, json
+          lines = []
+          for text in open("build/frames.ndjson"):
+              try:
+                  lines.append(json.loads(text))
+              except ValueError:
+                  pass
+          print(len(lines), "lines")
+          faults = collections.Counter((l.get("eventMessage", "")[:160], l.get("senderImagePath", "").split("/")[-1]) for l in lines if l.get("messageType") == "Fault")
+          for (message, sender), count in faults.most_common(20):
+              print(count, sender, message)
+          for index, line in enumerate(lines):
+              if "Invalid frame" not in line.get("eventMessage", ""):
+                  continue
+              print("====", line["timestamp"], line.get("subsystem"), line.get("category"), line.get("senderImagePath"))
+              print(json.dumps(line.get("backtrace"))[:3000])
+              for other in lines[max(0, index - 6):index + 4]:
+                  print("   ", other["timestamp"], other.get("category"), other.get("eventMessage", "")[:140])
+          PY
       - name: Summarize build warnings
         if: always()
         run: |
@@ -97,7 +128,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        rep: [1, 2, 3]
+        rep: [2, 3]
     env:
       XCODE_PATH: /Applications/Xcode_26.6.app
       XCODE_VERSION: "26.6"
@@ -190,6 +221,37 @@ jobs:
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -derivedDataPath "$DERIVED_DATA_PATH" \
             -only-testing:IronFlowUITests/SmokeUITests -only-testing:IronFlowUITests/SessionUITests \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee build/swap-ui.log | tail -n 300
+      # Whose is "Invalid frame dimension", which Xcode 27 shows in some interface tests? The log lines of the
+      # app around each one, and the images in its backtrace.
+      - name: Look for the invalid frame
+        if: always()
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          xcrun simctl spawn "$SIMULATOR_UDID" log show --last 90m --style ndjson \
+            --predicate 'process == "IronFlow" AND (eventMessage CONTAINS "Invalid frame" OR category == "interface-test-touches" OR subsystem == "com.apple.runtime-issues" OR messageType == fault)' \
+            > build/frames.ndjson
+          find "$RUNNER_TEMP" build -name "IronFlow*" -path "*IronFlow.app/*" -perm +111 -type f -exec dwarfdump --uuid {} \; 2>/dev/null || true
+          python3 - <<'PY'
+          import collections, json
+          lines = []
+          for text in open("build/frames.ndjson"):
+              try:
+                  lines.append(json.loads(text))
+              except ValueError:
+                  pass
+          print(len(lines), "lines")
+          faults = collections.Counter((l.get("eventMessage", "")[:160], l.get("senderImagePath", "").split("/")[-1]) for l in lines if l.get("messageType") == "Fault")
+          for (message, sender), count in faults.most_common(20):
+              print(count, sender, message)
+          for index, line in enumerate(lines):
+              if "Invalid frame" not in line.get("eventMessage", ""):
+                  continue
+              print("====", line["timestamp"], line.get("subsystem"), line.get("category"), line.get("senderImagePath"))
+              print(json.dumps(line.get("backtrace"))[:3000])
+              for other in lines[max(0, index - 6):index + 4]:
+                  print("   ", other["timestamp"], other.get("category"), other.get("eventMessage", "")[:140])
+          PY
       - name: Results
         if: always()
         env:

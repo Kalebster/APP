@@ -44,13 +44,15 @@ struct SaveOrRollbackTests {
         #expect(try storeCounts(in: services.context) == before)
         #expect(workout.orderedExercises.map { $0.exercise?.name } == ["Supino", "Rosca"])
 
-        // Found by this test: SwiftData's rollback does not put back the values changed in the
-        // objects that stay in memory. The renamed workout still shows the new name and the
+        // Found by this test: on iOS 26, SwiftData's rollback does not put back the values changed in
+        // the objects that stay in memory. The renamed workout still shows the new name and the
         // renumbered exercise its new position, although neither was written (the store, read
-        // below, has neither).
+        // below, has neither). iOS 27 puts them back.
         withKnownIssue("ModelContext.rollback() keeps the changed values in the objects in memory") {
             #expect(workout.name == "Push")
             #expect(workout.orderedExercises.map(\.sortIndex) == [0, 1])
+        } when: {
+            if #available(iOS 27.0, *) { false } else { true }
         }
 
         // The stored data, read with a new context, is exactly as before.
