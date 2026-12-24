@@ -381,7 +381,11 @@ final class ExerciseBaseUITests: IronFlowUITestCase {
     @MainActor
     func testCreatingFromTheSessionKeepsTheSession() throws {
         continueAfterFailure = false
-        let app = launchOnTab("Treinos", seed: [workouts[0]], extraArguments: longToastArguments)
+        // On iOS 27.2, about once in 30 runs, XCTest's own count of the animations in the app does not go back to
+        // zero when the name sheet opens over these two screens: every animation has ended and the app answers, but
+        // each step waits the 60 s XCTest allows ("App animations complete notification not received"). With the
+        // 15 s of the other tests the notice was gone by then, so here it stays longer than that wait.
+        let app = launchOnTab("Treinos", seed: [workouts[0]], extraArguments: ["-ui-toast-seconds", "120"])
         startWorkout(named: "Push", in: app)
         app.buttons.matching(identifier: "session.exercise.menu").element(boundBy: 0).tap()
         let show = app.buttons["Ver exercício"]

@@ -9,8 +9,9 @@ In every interface test the app writes to the simulator's log each touch that re
 and xcodebuild's log says when the test made each gesture ("Synthesize event") and which ("Tap ..."). For
 each test that failed, this script shows its last gestures with what arrived for each one: a tap that did
 not arrive was lost before the app (the simulator or XCTest); one that arrived with nothing happening after it
-is a defect of the app. It also counts, in every test, the gestures that did not arrive. It only reports, in
-the job's log and in its summary: it never changes the result.
+is a defect of the app. It also counts, in every test, the gestures that did not arrive and the times XCTest waited
+60 s for the end of the animations. It only reports, in the job's log and in its summary: it never changes the
+result.
 
 Only the standard library is used.
 """
@@ -26,6 +27,8 @@ CASE = re.compile(r"Test Case '-\[(\w+)\.(\w+) (\w+)\]' (started|passed|failed|s
 START = re.compile(r"Start Test at (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d+)")
 ACTIVITY = re.compile(r"^\s*t =\s+([\d.]+)s(\s+)(.*?)\s*$")
 FAILURE = re.compile(r"\.swift:\d+(?::\d+)?: error: ")
+# Written by XCTest after 60 s waiting for the app's animations to end; it then goes on with the test.
+STALL = "App animations complete notification not received"
 # The gestures shown for each failed test, the last ones; and the failed tests shown.
 SHOWN_GESTURES = 10
 SHOWN_TESTS = 20
@@ -35,14 +38,14 @@ MARGIN = timedelta(seconds=0.1)
 
 
 def finished_tests(path):
-    """The tests that ended: [{name, failed, error, gestures: [(time, seconds from the start, what)], end}]."""
+    """The tests that ended: [{name, failed, error, gestures: [(time, seconds from the start, what)], end, stalls}]."""
     finished, current = [], None
     with open(path, errors="replace") as f:
         for line in f:
             case = CASE.search(line)
             if case:
                 if case.group(4) == "started":
-                    current = {"name": f"{case.group(2)}.{case.group(3)}", "error": None, "start": None, "gestures": [], "end": None}
+                    current = {"name": f"{case.group(2)}.{case.group(3)}", "error": None, "start": None, "gestures": [], "end": None, "stalls": 0}
                 elif current is not None and current["name"].endswith(f".{case.group(3)}"):
                     finished.append({**current, "failed": case.group(4) == "failed"})
                     current = None
@@ -56,6 +59,10 @@ def finished_tests(path):
             if not activity:
                 continue
             seconds, indent, text = float(activity.group(1)), len(activity.group(2)), activity.group(3)
+            # Written with no indentation in the middle of a gesture: it is not the gesture.
+            if text.startswith(STALL):
+                current["stalls"] += 1
+                continue
             start = START.match(text)
             if start:
                 current["start"] = datetime.strptime(start.group(1), "%Y-%m-%d %H:%M:%S.%f").astimezone()
@@ -118,9 +125,18 @@ def describe(what, touches):
     return "**não chegou**"
 
 
+def stalled(finished):
+    """The tests in which XCTest gave up waiting for the end of the animations, so a slow test is not a mystery."""
+    found = [test for test in finished if test["stalls"]]
+    if not found:
+        return []
+    names = "; ".join(f"`{test['name']}` ({test['stalls']}×)" for test in found[:SHOWN_TESTS])
+    return [f"Esperas de 60 s da ferramenta de teste, que não recebeu o fim das animações do app: {names}.", ""]
+
+
 def report(finished, touches):
     failed = [test for test in finished if test["failed"]]
-    lines = ["## Toques dos testes e toques que chegaram ao app", ""]
+    lines = ["## Toques dos testes e toques que chegaram ao app", "", *stalled(finished)]
     if touches is None:
         return "\n".join(lines + ["Indisponível: o registro dos toques não foi lido do simulador.", ""])
     made = [

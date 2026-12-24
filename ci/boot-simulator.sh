@@ -47,4 +47,14 @@ echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
 # Only the boot is timed: from here until the simulator has completely booted.
 source ci/record-step.sh simulator_boot || true
 xcrun simctl bootstatus "$udid" -b
+# From iOS 27 on, about 18 minutes after its first boot the simulator draws the previews of every wallpaper, for
+# almost 3 minutes and with the whole machine: in run 51512675750 a query of a test ran out of time meanwhile.
+# dasd schedules it. apsd, with no Apple server to reach, writes some 100 thousand lines a minute in the log. The
+# app uses neither; both stay stopped until the simulator is shut down.
+if [ "${IOS_VERSION%%.*}" -ge 27 ]; then
+  for service in com.apple.dasd com.apple.apsd; do
+    xcrun simctl spawn "$udid" launchctl bootout "system/$service" \
+      || echo "::warning::$service was not stopped: the simulator may get slow about 18 minutes after its boot."
+  done
+fi
 xcrun simctl list devices booted | tee build/diagnostics/booted-devices.txt

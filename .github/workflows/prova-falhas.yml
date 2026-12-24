@@ -43,56 +43,14 @@ jobs:
           for service in com.apple.dasd com.apple.apsd; do
             xcrun simctl spawn "$SIMULATOR_UDID" launchctl bootout "system/$service"
           done
-          mkdir -p build/samples; : > build/test.log; rm -f /tmp/iron-dump.txt
-          rm -f /tmp/iron-stuck
-          # When the log stops for 10 s in "Wait for ... to idle", the test tool still counts something as moving: a portrait is taken.
-          python3 -u - <<'PY' &
-          import os, subprocess, time
-          udid = os.environ["SIMULATOR_UDID"]
-          def size(): return os.path.getsize("build/test.log")
-          def note(text): open("build/samples/result.txt", "a").write(time.strftime("%H:%M:%S ") + text + "\n")
-          def freed(limit):
-              start, before = time.time(), size()
-              while time.time() - start < limit:
-                  if size() != before: return time.time() - start
-                  time.sleep(0.2)
-          def dump(why):
-              open("/tmp/iron-dump.txt", "a").write(f"### {time.strftime('%H:%M:%S')} {why}\n")
-              subprocess.run(["xcrun", "simctl", "spawn", udid, "notifyutil", "-p", "br.com.fiolift.probe.dump"])
-          # First, how it is in a good run, to compare.
-          while "' started" not in open("build/test.log", errors="replace").read(): time.sleep(1)
-          for _ in range(6):
-              time.sleep(7); dump("rodada boa")
-          last, since, count = -1, time.time(), 0
-          while True:
-              time.sleep(0.5)
-              now = size()
-              if now != last:
-                  last, since = now, time.time(); continue
-              if time.time() - since < 10: continue
-              tail = open("build/test.log", errors="replace").read()[-400:].strip().splitlines()
-              if not tail or "to idle" not in tail[-1]: continue
-              count += 1
-              note(f"parado há {time.time() - since:.0f} s: {tail[-1].strip()}")
-              open("/tmp/iron-stuck", "w").close()
-              dump("parado")
-              time.sleep(3)
-              since = time.time()
-          PY
-          watcher=$!
+          mkdir -p build
           perl -e 'alarm shift; exec @ARGV' 4800 xcodebuild test-without-building \
             -project IronFlow.xcodeproj -scheme IronFlow -configuration Debug \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -derivedDataPath "$DERIVED_DATA_PATH" \
             -only-testing:IronFlowUITests/ExerciseBaseUITests/$TEST \
             -test-iterations 90 CODE_SIGNING_ALLOWED=NO > build/test.log 2>&1
-          kill "$watcher" 2>/dev/null
           echo "PROVA $TEST: $(grep -c "' passed (" build/test.log) passaram, $(grep -c "' failed (" build/test.log) falharam, $(grep -c 'animations complete notification not received' build/test.log) esperas de 60 s"
           grep -E "error: -\[" build/test.log | cut -c1-300
           echo "ÚLTIMA RODADA"; tail -r build/test.log | awk '{print} /started \(Iteration/{exit}' | tail -r | cut -c1-200 | grep -vE "Checking (existence|\`)|Get all|Snapshotting" | tail -150
-          ls -la build/samples
-      - name: The result
-        if: always()
-        run: |
-          cat build/samples/result.txt || echo "nenhuma parada"
-          wc /tmp/iron-dump.txt || exit 0
-          xcrun swift-demangle -compact < /tmp/iron-dump.txt | head -c 400000
+          python3 -B ci/touches.py build/test.log /dev/null | cut -c1-400 | head -6
+          grep -E "' (passed|failed) \(" build/test.log | awk -F"[(]" '{print $NF}' | sort -t" " -k1 -n | tail -5
