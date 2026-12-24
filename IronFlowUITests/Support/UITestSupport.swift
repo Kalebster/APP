@@ -379,7 +379,7 @@ extension XCTestCase {
             if cancel.exists {
                 cancel.tap()
             } else {
-                tapOutside(confirm, in: app)
+                self.tapOutside(confirm, in: app)
             }
         }
         close()

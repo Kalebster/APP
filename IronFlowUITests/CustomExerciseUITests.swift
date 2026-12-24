@@ -161,7 +161,7 @@ final class CustomExerciseUITests: IronFlowUITestCase {
             if keep.exists {
                 keep.tap()
             } else {
-                tapOutside(discard, in: app)
+                self.tapOutside(discard, in: app)
             }
         }
         close()
