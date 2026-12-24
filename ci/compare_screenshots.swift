@@ -87,13 +87,10 @@ private let pixelTolerance = 20
 /// Rows that changed this close, in points, are one area.
 private let areaGap = 4
 
-/// "22-home" from "22-home_0_<id>.png", and "1-home" from "1-tab.home_0_<id>.root.png".
+/// "22-home" from "22-home_0_<id>.png".
 private func screenName(_ file: String) -> String {
     var name = file
     if name.hasSuffix(".png") { name.removeLast(4) }
-    if let tab = name.firstMatch(of: #/^(\d+)-tab\.([a-z]+)_.*$/#) {
-        return "\(tab.1)-\(tab.2)"
-    }
     return name.replacing(#/_\d+_[0-9A-Fa-f-]{36}/#, with: "")
 }
 

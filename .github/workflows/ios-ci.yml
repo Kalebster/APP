@@ -48,11 +48,11 @@ concurrency:
 # ci/build-for-testing.sh and ci/boot-simulator.sh). Updating them must be a deliberate, reviewed change:
 # edit these values, never rely on runner defaults.
 env:
-  XCODE_PATH: /Applications/Xcode_26.6.app
-  XCODE_VERSION: "26.6"
-  XCODE_BUILD: 17F113
-  IOS_VERSION: "26.5"
-  SIMULATOR_DESTINATION: "platform=iOS Simulator,arch=arm64,name=iPhone 17,OS=26.5"
+  XCODE_PATH: /Applications/Xcode_27.3.app
+  XCODE_VERSION: "27.3"
+  XCODE_BUILD: 27C47
+  IOS_VERSION: "27.2"
+  SIMULATOR_DESTINATION: "platform=iOS Simulator,arch=arm64,name=iPhone 17,OS=27.2"
   DERIVED_DATA_PATH: build/DerivedData
   # Interface tests (screenshots are exported from this bundle) and unit tests have separate results.
   RESULT_BUNDLE_PATH: build/TestResults.xcresult
@@ -68,7 +68,7 @@ jobs:
   # run: one machine runs only those tests, and the other jobs do not run.
   ui-tests:
     name: ${{ matrix.part == 'diagnostico' && 'Diagnóstico — rodada curta (não vale como CI da etapa)' || format('UI tests {0}/3 (iPhone 17)', matrix.part) }}
-    runs-on: macos-26
+    runs-on: xcode-27
     # A part took 23 to 28 minutes in its first runs and about 54 minutes green by the end of the Histórico's
     # part 2, past 60 when a test failed (with the 5 minutes of the simulator log). 75, as the job of the
     # screen widths, leave room for a slow machine plus the log, so the results are still uploaded. The
@@ -110,11 +110,11 @@ jobs:
           xcrun simctl list runtimes
           xcrun simctl list devices available
 
-
       - name: Validate project
         run: |
           set -euo pipefail
           xcodebuild -list -project IronFlow.xcodeproj
+
       # The short run may use another iPhone: "aparelho" (a list of fixed names) when it was started.
       - name: Choose the iPhone of the short run
         if: ${{ matrix.part == 'diagnostico' && inputs.aparelho != 'iPhone 17' }}
@@ -288,18 +288,18 @@ jobs:
   # screenshots carry the width in the name ("143-exercises-muscles-375"), and they go to ci-screenshots
   # with the others. The machine may not have these simulators: the one of the job is then created, on the
   # same iOS as the other jobs. Its tests are not counted by ui-tests-complete, which checks the parts.
-  # GitHub's free plan runs at most 5 macOS jobs at once: these two start once unit-and-release has ended
-  # (whatever its result), so the 3 parts, the longest jobs, start first.
+  # GitHub's free plan runs at most 5 macOS jobs at once: one width at a time, so the first starts with the 3
+  # parts and unit-and-release, and ios-26, which waits for the app of that one, still finds a machine.
   ui-widths:
     name: ${{ inputs.testes && format('UI tests {0} pt (não roda na rodada curta)', matrix.width) || format('UI tests {0} pt ({1})', matrix.width, matrix.device) }}
-    needs: unit-and-release
-    if: ${{ !cancelled() && !inputs.testes }}
-    runs-on: macos-26
+    if: ${{ !inputs.testes }}
+    runs-on: xcode-27
     # Build, simulator, 3 to 10 minutes of warm-up and about 24 minutes of tests: some 50 minutes; 75
     # leave room for a slow machine.
     timeout-minutes: 75
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         include:
           - width: 375
@@ -464,10 +464,13 @@ jobs:
   # above twice the limits of the stage (the simulator and the Debug build are slower than an iPhone with
   # the app from the App Store), or when a moment was not measured. Its test is under "separate" in
   # ci/ui-test-shards.json: it runs in no part, and ui-tests-complete does not count it.
+  # The shortest of the jobs that are left, it starts when the parts end (whatever their result), so it never
+  # takes the machine of a longer one.
   performance:
     name: ${{ inputs.testes && 'Desempenho com 3 anos (não roda na rodada curta)' || 'Desempenho com 3 anos (iPhone 17)' }}
-    if: ${{ !inputs.testes }}
-    runs-on: macos-26
+    needs: ui-tests
+    if: ${{ !cancelled() && !inputs.testes }}
+    runs-on: xcode-27
     # Build, simulator, the 3 years written at the first launch, the test and the migration: about 30
     # minutes with the optimized build; 60 leave room for a slow machine.
     timeout-minutes: 60
@@ -632,7 +635,7 @@ jobs:
   unit-and-release:
     name: ${{ inputs.testes && 'Unit tests and Release (não roda na rodada curta)' || 'Unit tests and Release' }}
     if: ${{ !inputs.testes }}
-    runs-on: macos-26
+    runs-on: xcode-27
     # Green runs of these steps took 8 to 14 minutes on one machine.
     timeout-minutes: 45
 
@@ -653,14 +656,30 @@ jobs:
           xcrun simctl list runtimes
           xcrun simctl list devices available
 
-
       - name: Validate project
         run: |
           set -euo pipefail
           xcodebuild -list -project IronFlow.xcodeproj
+
       - name: Build for testing
         id: build_for_testing
         run: ci/build-for-testing.sh
+
+      # The app and the tests as they were built here, for the job ios-26, which runs them on iOS 26.
+      - name: Package the app and the tests
+        id: package
+        run: |
+          set -euo pipefail
+          tar -czf build/products.tgz -C "$DERIVED_DATA_PATH/Build" Products
+          ls -la build/products.tgz
+
+      - name: Upload the app and the tests
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: products
+          path: build/products.tgz
+          compression-level: 0
+          retention-days: 1
 
       - name: Boot simulator
         id: simulator
@@ -876,6 +895,178 @@ jobs:
           RELEASE_OUTCOME: ${{ steps.build_release.outcome }}
         run: python3 ci/ci_diagnostics.py
 
+  # The oldest iOS the app runs on, which the image of Xcode 27 does not have: on the image of iOS 26.5, the same
+  # app and tests that unit-and-release built with Xcode 27 (the app people install), run by the Xcode of that
+  # image. Every unit test, the migration among them, and the interface tests listed under "ios26" in
+  # ci/ui-test-shards.json: sheets, menus, keyboard, starting and finishing a workout, the rest and the Histórico.
+  # Their screenshots carry "-ios26" in the name. ui-tests-complete does not count them.
+  ios-26:
+    name: ${{ inputs.testes && 'iOS 26.5 (não roda na rodada curta)' || 'iOS 26.5, com o app do Xcode 27 (iPhone 17)' }}
+    needs: unit-and-release
+    if: ${{ !cancelled() && !inputs.testes }}
+    runs-on: macos-26
+    # Download, simulator, about 5 minutes of unit tests and 32 of interface tests: some 50 minutes.
+    timeout-minutes: 75
+    env:
+      XCODE_PATH: /Applications/Xcode_26.6.app
+      XCODE_VERSION: "26.6"
+      XCODE_BUILD: 17F113
+      IOS_VERSION: "26.5"
+      SIMULATOR_DESTINATION: "platform=iOS Simulator,arch=arm64,name=iPhone 17,OS=26.5"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Choose tests
+        run: |
+          set -euo pipefail
+          mkdir -p build/diagnostics
+          python3 ci/ui_tests.py arguments --part ios26 --output build/diagnostics/test-arguments.txt
+
+      - name: Select and verify pinned Xcode
+        run: ci/select-xcode.sh
+
+      - name: Download the app and the tests
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: products
+          path: build/package
+
+      # Fails unless the app came from Xcode 27 and still asks for iOS 26.0.
+      - name: Unpack and check the app
+        id: package
+        run: |
+          set -euo pipefail
+          mkdir -p "$DERIVED_DATA_PATH/Build"
+          tar -xzf build/package/products.tgz -C "$DERIVED_DATA_PATH/Build"
+          rm build/package/products.tgz
+          info="$DERIVED_DATA_PATH/Build/Products/Debug-iphonesimulator/IronFlow.app/Info.plist"
+          sdk="$(plutil -extract DTSDKName raw "$info")"
+          minimum="$(plutil -extract MinimumOSVersion raw "$info")"
+          echo "SDK $sdk, minimum iOS $minimum"
+          if [[ "$sdk" != iphonesimulator27* ]] || [ "$minimum" != "26.0" ]; then
+            echo "::error::Expected an app of the iOS 27 SDK that asks for iOS 26.0."
+            exit 1
+          fi
+          runs=("$DERIVED_DATA_PATH"/Build/Products/*.xctestrun)
+          if [ "${#runs[@]}" -ne 1 ] || [ ! -f "${runs[0]}" ]; then
+            echo "::error::Expected one .xctestrun in the package, found: ${runs[*]}"
+            exit 1
+          fi
+          echo "XCTESTRUN=${runs[0]}" >> "$GITHUB_ENV"
+
+      - name: Boot simulator
+        id: simulator
+        run: ci/boot-simulator.sh
+
+      - name: Run unit tests
+        id: unit_tests
+        run: |
+          set -euo pipefail
+          source ci/record-step.sh unit_tests || true
+          xcodebuild test-without-building \
+            -xctestrun "$XCTESTRUN" \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -resultBundlePath "$UNIT_RESULT_BUNDLE_PATH" \
+            -skip-testing:IronFlowUITests \
+            2>&1 | tee build/unit-test.log
+
+      # The unit tests, which run inside the app, already opened it on this simulator. Runs even when one of
+      # them fails, so the results of both are always reported.
+      - name: Run UI tests
+        id: ui_tests
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          source ci/record-step.sh ui_tests || true
+          test_arguments=()
+          while IFS= read -r argument; do
+            test_arguments+=("$argument")
+          done < build/diagnostics/test-arguments.txt
+          xcodebuild test-without-building \
+            -xctestrun "$XCTESTRUN" \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -resultBundlePath "$RESULT_BUNDLE_PATH" \
+            "${test_arguments[@]}" \
+            2>&1 | tee build/ui-test.log
+
+      # As in ui-tests.
+      - name: Show the touches that reached the app
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: ci/show-touches.sh
+
+      # As in ui-tests: only when tests fail, and bounded.
+      - name: Collect simulator log
+        if: ${{ !cancelled() && (steps.unit_tests.outcome == 'failure' || steps.ui_tests.outcome == 'failure') }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          xcrun simctl spawn "$SIMULATOR_UDID" log show --last 60m --style compact \
+            > build/diagnostics/simulator-system.log 2>&1
+          ls -la build/diagnostics/simulator-system.log
+
+      - name: Export screenshots
+        if: always()
+        run: ci/export-screenshots.sh
+
+      # As in ui-tests.
+      - name: Compare with the screenshots of main
+        id: comparison
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ci/compare-screenshots.sh
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: build-logs-ios26
+          path: |
+            build/*.log
+            build/diagnostics/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: test-results-ios26
+          path: |
+            ${{ env.RESULT_BUNDLE_PATH }}
+            ${{ env.UNIT_RESULT_BUNDLE_PATH }}
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: screenshots-ui-ios26
+          path: |
+            build/screenshots
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload comparison
+        if: ${{ !cancelled() && steps.comparison.outcome == 'success' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: comparison-ui-ios26
+          path: |
+            build/comparison
+          if-no-files-found: warn
+          retention-days: 7
+
   # Every interface test of the built bundle must have run exactly once, in its own part, and passed. A
   # test in no part or in two, a part that did not finish and a test that ran twice all fail here. Runs
   # even when a part failed, to say which tests ran. Like unit-and-release, its name changes in the short
@@ -917,8 +1108,8 @@ jobs:
   # That branch holds only images and has a single commit, replaced on every publish; no code lives there.
   publish-screenshots:
     name: Publish screenshots to ci-screenshots branch
-    needs: [ui-tests, ui-widths, unit-and-release, ui-tests-complete]
-    if: github.event_name == 'push' && needs.ui-tests.result == 'success' && needs.ui-widths.result == 'success' && needs.unit-and-release.result == 'success' && needs.ui-tests-complete.result == 'success'
+    needs: [ui-tests, ui-widths, ios-26, unit-and-release, ui-tests-complete]
+    if: github.event_name == 'push' && needs.ui-tests.result == 'success' && needs.ui-widths.result == 'success' && needs.ios-26.result == 'success' && needs.unit-and-release.result == 'success' && needs.ui-tests-complete.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

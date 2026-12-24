@@ -35,10 +35,8 @@ SECTIONS = [
 
 
 def screen_name(file):
-    """"22-home" from "22-home_0_<id>.png", and "1-home" from "1-tab.home_0_<id>.root.png"."""
-    name = file.removesuffix(".png")
-    tab = re.match(r"^(\d+)-tab\.([a-z]+)_.*$", name)
-    return f"{tab.group(1)}-{tab.group(2)}" if tab else re.sub(r"_\d+_[0-9A-Fa-f-]{36}", "", name)
+    """"22-home" from "22-home_0_<id>.png"."""
+    return re.sub(r"_\d+_[0-9A-Fa-f-]{36}", "", file.removesuffix(".png"))
 
 
 def order(name):
