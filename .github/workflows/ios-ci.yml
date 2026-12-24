@@ -415,7 +415,7 @@ jobs:
   # The app with 3 years of training (PerformanceUITests: 624 sessions on a store on disk), on a machine of
   # its own while the other jobs run: its opening, the Início and the Histórico from their tabs, their
   # scrolling, and the ✓ and the typing in a session. Launched with -ui-perf, the app measures each moment
-  # and writes it to the simulator's log; ci/performance.py shows the numbers and fails when a median is
+  # and writes it to the simulator's log; ci/performance.py shows the numbers and fails when one is
   # above twice the limits of the stage (the simulator and the Debug build are slower than an iPhone with
   # the app from the App Store), or when a moment was not measured. Its test is under "separate" in
   # ci/ui-test-shards.json: it runs in no part, and ui-tests-complete does not count it.

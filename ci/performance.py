@@ -22,15 +22,19 @@ it is compared with the Histórico without data, from its tab (BASELINES).
 
 The scrolling is measured so that a machine that stops for a moment does not decide it, and a screen that
 got slower does. The Início is scrolled 6 times in each of the 5 openings (30 measures with the 3 years
-and 30 without data): each of the 6 scrollings, always over the same part of the screen, counts the median
-of the 5 openings, and the frames late per second are those of the 6 medians together. An opening is one
-process of the app in the log; one without exactly 6 scrollings (a swipe that stopped and went on, or two
-that became one) would compare different parts of the screen, so it does not count. The Histórico is
-scrolled 10 times, in the last opening: its frames late per second are the median of its scrollings. Every measure of the Início is shown, one by one.
+and 30 without data): each of the 6 scrollings, always over the same part of the screen, counts the second
+least late of the 5 openings, and the frames late per second are those of the 6 together. A slower screen is
+late in all 5; a machine that stops spoils one, two or even three. An opening is one process of the app in
+the log; one without exactly 6 scrollings (a swipe that stopped and went on, or two that became one) would
+compare different parts of the screen, so it does not count. The Histórico is scrolled 10 times, in the last
+opening, over different parts of it: its frames late per second are those of all 10 together, so a part that
+got slower is never left out. Every measure of the Início is shown, one by one.
 
 --check-samples reads the logs kept in ci/performance-samples (only the lines of the scrolling, with
 nothing but the process number and the measure) and fails unless those named "passa" pass and those named
-"falha" fail: so the check itself never stops noticing a screen that got slower.
+"falha" fail: so the check itself never stops noticing a screen that got slower. The two of the Início are
+logs of the CI; "falha-historico-4-de-10" is the one that passes, with 4 of the 10 scrollings of the Histórico
+made as late as 4 of the Início in the one that fails.
 
 This script reads the simulator's log of the run (log show --style ndjson) and, with --migration-log,
 the log of the unit test that migrates a version 8 store with 3 years (MigrationTests), which prints
@@ -70,7 +74,9 @@ SCROLL_SCREENS = ["Início", "Histórico"]
 # Scrolled the same way in every opening: each scrolling is compared with the same one of the others.
 REPEATED_SCREEN = "Início"
 SCROLLS_PER_OPENING = 6
-# Fewer complete openings than this, and their median could be that of the one the machine spoiled.
+# Which of the openings counts, from the least late: the second.
+COUNTED_OPENING = 2
+# Fewer complete openings than this, and the one that counts could be the one the machine spoiled.
 MIN_OPENINGS = 3
 SAMPLES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "performance-samples")
 FAIL_FACTOR = 2
@@ -136,13 +142,13 @@ def openings(entries):
 
 
 def typical_scrollings(entries):
-    """Each of the SCROLLS_PER_OPENING scrollings of the screen, in order, with the median of the complete
-    openings: [(late, duration)]. Empty with fewer than MIN_OPENINGS of them."""
+    """Each of the SCROLLS_PER_OPENING scrollings of the screen, in order, as in the second least late of the
+    complete openings: [(late, duration)]. Empty with fewer than MIN_OPENINGS of them."""
     complete = [opening for opening in openings(entries) if len(opening) == SCROLLS_PER_OPENING]
     if len(complete) < MIN_OPENINGS:
         return []
     return [
-        (statistics.median(late for late, _ in same), statistics.median(duration for _, duration in same))
+        sorted(same, key=lambda scrolling: scrolling[0] / scrolling[1] if scrolling[1] > 0 else 0)[COUNTED_OPENING - 1]
         for same in zip(*complete)
     ]
 
@@ -150,11 +156,11 @@ def typical_scrollings(entries):
 def late_per_second(screen, entries):
     """The frames late of a screen, in milliseconds per second scrolled; None without enough scrollings."""
     if screen == REPEATED_SCREEN:
-        typical = typical_scrollings(entries)
-        duration = sum(milliseconds for _, milliseconds in typical)
-        return sum(late for late, _ in typical) / (duration / 1000) if duration > 0 else None
-    ratios = [late / (duration / 1000) for _, late, duration in entries if duration > 0]
-    return statistics.median(ratios) if ratios else None
+        scrollings = typical_scrollings(entries)
+    else:
+        scrollings = [(late, duration) for _, late, duration in entries]
+    duration = sum(milliseconds for _, milliseconds in scrollings)
+    return sum(late for late, _ in scrollings) / (duration / 1000) if duration > 0 else None
 
 
 def scroll_report(scrolls):
@@ -184,7 +190,7 @@ def scroll_report(scrolls):
 
 
 def measures_of_the_repeated_screen(scrolls):
-    """A table with every scrolling of the Início: a line for each opening, and the medians that count."""
+    """A table with every scrolling of the Início: a line for each opening, and the ones that count."""
     def cell(scrolling):
         return f"{number(scrolling[0])} / {number(scrolling[1])}"
 
@@ -193,7 +199,7 @@ def measures_of_the_repeated_screen(scrolls):
     if width == 0:
         return []
     lines = [
-        f"Cada rolagem do {REPEATED_SCREEN}, em ms atrasados / ms rolados; vale a mediana das aberturas:",
+        f"Cada rolagem do {REPEATED_SCREEN}, em ms atrasados / ms rolados; de cada uma vale a 2ª menos atrasada das aberturas:",
         "",
         "| Abertura | " + " | ".join(f"{position}ª" for position in range(1, width + 1)) + " |",
         "|---|" + "---|" * width,
@@ -204,7 +210,7 @@ def measures_of_the_repeated_screen(scrolls):
             (f"{side}, {index}ª" + ("" if len(opening) == SCROLLS_PER_OPENING else " (incompleta, não conta)"), opening)
             for index, opening in enumerate(openings(entries), 1)
         ]
-        rows.append((f"**{side}, mediana**", typical_scrollings(entries)))
+        rows.append((f"**{side}, a 2ª menor**", typical_scrollings(entries)))
         for title, scrollings in rows:
             cells = [cell(scrolling) for scrolling in scrollings] + ["—"] * (width - len(scrollings))
             lines.append(f"| {title} | " + " | ".join(cells) + " |")
