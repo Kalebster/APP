@@ -29,44 +29,17 @@ jobs:
       - run: ci/select-xcode.sh
       - run: ci/build-for-testing.sh
       - run: ci/boot-simulator.sh
+      # The first minutes after the boot are slow: a query timed out in run 51554990274.
+      - run: sleep 120
       - name: The probe
         run: |
           set +e
           perl -e 'alarm shift; exec @ARGV' 2400 xcodebuild test-without-building \
             -project IronFlow.xcodeproj -scheme IronFlow -configuration Debug \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -derivedDataPath "$DERIVED_DATA_PATH" \
-            -only-testing:IronFlowUITests/KeyboardProbeUITests/testCorrection -test-iterations 2 CODE_SIGNING_ALLOWED=NO > build/probe.log 2>&1
+            -only-testing:IronFlowUITests/KeyboardProbeUITests/testCorrection -test-iterations 3 CODE_SIGNING_ALLOWED=NO > build/probe.log 2>&1
           grep -E "TECLADO\||' (passed|failed) \(|error: -\[" build/probe.log | cut -c1-400
           xcrun simctl spawn "$SIMULATOR_UDID" log show --last 20m --style compact --predicate 'subsystem == "br.com.fiolift.app" AND category == "interface-test-touches"' | grep -E "began|ended|cancelled" | tail -n 60 | cut -c1-200
-          echo "=== imagens"
-          grep "IMAGEM|" build/probe.log
-          echo "=== fim"
-
-  ios26:
-    name: iOS 26.5
-    runs-on: macos-26
-    env:
-      XCODE_PATH: /Applications/Xcode_26.6.app
-      XCODE_VERSION: "26.6"
-      XCODE_BUILD: 17F113
-      IOS_VERSION: "26.5"
-      SIMULATOR_DESTINATION: "platform=iOS Simulator,arch=arm64,name=iPhone 17,OS=26.5"
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: ci/select-xcode.sh
-      - run: ci/build-for-testing.sh
-      - run: ci/boot-simulator.sh
-      - name: The probe
-        run: |
-          set +e
-          perl -e 'alarm shift; exec @ARGV' 2400 xcodebuild test-without-building \
-            -project IronFlow.xcodeproj -scheme IronFlow -configuration Debug \
-            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -derivedDataPath "$DERIVED_DATA_PATH" \
-            -only-testing:IronFlowUITests/KeyboardProbeUITests/testEditor16 -only-testing:IronFlowUITests/KeyboardProbeUITests/testEditor50 CODE_SIGNING_ALLOWED=NO > build/probe.log 2>&1
-          grep -E "TECLADO\||' (passed|failed) \(|error: -\[" build/probe.log | cut -c1-400
           echo "=== imagens"
           grep "IMAGEM|" build/probe.log
           echo "=== fim"
