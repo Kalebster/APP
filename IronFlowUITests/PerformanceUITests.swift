@@ -33,20 +33,15 @@ final class PerformanceUITests: IronFlowUITestCase, CountsByPeriod {
         XCTAssertTrue(element("home.header", in: app).waitForExistence(timeout: 180), "Início not shown after writing the 3 years")
         app.terminate()
 
-        let emptyArguments = ["-ui-testing", "-ui-store", empty, "-ui-perf", "-ui-perf-empty"] + periodNowArguments
-        let arguments = ["-ui-testing", "-ui-store", store, "-ui-perf"] + periodNowArguments
+        let probe = ProcessInfo.processInfo.environment["PROBE_NO_TOUCHES"] == "1" ? ["-probe-no-touches"] : []
+        let emptyArguments = ["-ui-testing", "-ui-store", empty, "-ui-perf", "-ui-perf-empty"] + probe + periodNowArguments
+        let arguments = ["-ui-testing", "-ui-store", store, "-ui-perf"] + probe + periodNowArguments
         for opening in 1...openings {
             open(withoutData, with: emptyArguments)
             scrollTheHome(of: withoutData)
-            if opening == openings {
-                goThroughTheMoments(of: withoutData, hasSessions: false)
-            }
             withoutData.terminate()
             open(app, with: arguments)
             scrollTheHome(of: app)
-            if opening == openings {
-                goThroughTheMoments(of: app, hasSessions: true)
-            }
             app.terminate()
         }
     }

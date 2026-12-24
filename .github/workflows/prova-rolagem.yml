@@ -1,0 +1,58 @@
+name: Prova da rolagem do Início no iOS 27.2
+
+# Temporary, only on the branch prova-rolagem-27, never merged: what the app does in the frames of the Início that
+# come about 100 ms late on iOS 27.2, with and without the record of the touches.
+on:
+  push:
+    branches: [prova-rolagem-27]
+
+permissions:
+  contents: read
+
+env:
+  XCODE_PATH: /Applications/Xcode_27.3.app
+  XCODE_VERSION: "27.3"
+  XCODE_BUILD: 27C47
+  IOS_VERSION: "27.2"
+  SIMULATOR_DESTINATION: "platform=iOS Simulator,arch=arm64,name=iPhone 17,OS=27.2"
+  DERIVED_DATA_PATH: build/DerivedData
+
+jobs:
+  rolagem:
+    name: Quadros atrasados do Início
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ci/select-xcode.sh
+      - run: mkdir -p build/diagnostics && xcrun simctl list devices available > /dev/null
+      - run: ci/build-for-testing.sh SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule
+      - run: ci/boot-simulator.sh
+      - name: With and without the record of the touches
+        run: |
+          set +e
+          for without in 0 1; do
+            rm -f /tmp/iron-stalls.txt
+            TEST_RUNNER_PROBE_NO_TOUCHES=$without perl -e 'alarm shift; exec @ARGV' 1200 xcodebuild test-without-building \
+              -project IronFlow.xcodeproj -scheme IronFlow -configuration Debug \
+              -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -derivedDataPath "$DERIVED_DATA_PATH" \
+              -only-testing:IronFlowUITests/PerformanceUITests CODE_SIGNING_ALLOWED=NO > "build/test-$without.log" 2>&1
+            echo "PROVA sem registro dos toques=$without: $(grep -c "' passed (" "build/test-$without.log") passou, $(grep -c "' failed (" "build/test-$without.log") falhou"
+            grep -E "error: -\[" "build/test-$without.log" | cut -c1-300
+            cp /tmp/iron-stalls.txt "build/stalls-$without.txt"
+          done
+      - name: The frames that came late
+        if: always()
+        run: |
+          set +e
+          for without in 0 1; do
+            echo "======== sem registro dos toques=$without"
+            grep -vE '^  AMOSTRA' "build/stalls-$without.txt"
+          done
+          for without in 0 1; do
+            echo "======== o que o app fazia, sem registro dos toques=$without"
+            xcrun swift-demangle -compact < "build/stalls-$without.txt" > build/named.txt
+            python3 -I ci/stall-tree.py build/named.txt
+          done

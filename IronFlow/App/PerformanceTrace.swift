@@ -142,10 +142,16 @@ enum PerformanceTrace {
         if old == .idle, new != .idle {
             scrolling?.stop()
             let watch = ScrollWatch()
+            #if DEBUG
+            StallProbe.shared.begin()
+            #endif
             watch.start()
             scrolling = watch
         } else if new == .idle, let watch = scrolling {
             scrolling = nil
+            #if DEBUG
+            StallProbe.shared.end()
+            #endif
             guard let result = watch.stop() else { return }
             report("Rolagem|\(screen)\(nameSuffix)|\(milliseconds(result.late))|\(milliseconds(result.duration))")
         }
@@ -263,6 +269,9 @@ private final class ScrollWatch {
             if delta > link.duration * 1.5 {
                 late += delta - link.duration
             }
+            #if DEBUG
+            StallProbe.shared.tick(late: delta > link.duration * 1.5 ? delta - link.duration : 0)
+            #endif
         } else {
             first = link.timestamp
         }

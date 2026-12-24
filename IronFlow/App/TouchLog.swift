@@ -19,7 +19,7 @@ final class TouchLog: NSObject {
 
     /// Watches each window from the moment it becomes the key one, before it can be touched.
     static func startIfTesting(arguments: [String] = ProcessInfo.processInfo.arguments) {
-        guard arguments.contains("-ui-testing") else { return }
+        guard arguments.contains("-ui-testing"), !arguments.contains("-probe-no-touches") else { return }
         NotificationCenter.default.addObserver(
             shared, selector: #selector(windowBecameKey), name: UIWindow.didBecomeKeyNotification, object: nil
         )

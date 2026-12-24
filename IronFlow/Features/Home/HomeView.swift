@@ -154,6 +154,11 @@ struct HomeView: View {
             WeeklyPlanView(backTitle: "Início")
         }
         .updatingCurrentDate($now)
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, new in
+            #if DEBUG
+            StallProbe.shared.offset = Double(new)
+            #endif
+        }
         .onScrollPhaseChange { old, new in
             PerformanceTrace.scrollPhaseChanged(on: "Início", from: old, to: new)
         }
