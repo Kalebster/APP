@@ -23,7 +23,7 @@ enum AnimationProbe {
             }
         }
         logger.notice("Animacao|total|\(lines.count, privacy: .public)")
-        for line in lines.prefix(12) {
+        for line in lines.sorted(by: { !$0.contains("|match-") && $1.contains("|match-") }).prefix(14) {
             logger.notice("Animacao|\(line, privacy: .public)")
         }
     }
