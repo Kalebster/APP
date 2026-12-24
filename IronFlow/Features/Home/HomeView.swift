@@ -33,6 +33,7 @@ struct HomeView: View {
     /// Grows each time the Início appears, so the summary reads its values again after the history
     /// was changed in another tab.
     @State private var appearances = 0
+    @State private var slowSum = 0.0
     @State private var isChoosingWorkout = false
     /// Workout chosen in the sheet, started once the sheet is dismissed.
     @State private var chosenWorkout: Workout?
@@ -117,6 +118,12 @@ struct HomeView: View {
             .padding(.horizontal, Theme.Metrics.screenPadding)
             .padding(.top, 21)
             .padding(.bottom, Theme.Metrics.screenPadding)
+        }
+        // The slow Início of the branch prova-piora-rolagem: reads every session at each 50 points scrolled.
+        .onScrollGeometryChange(for: Int.self) { Int($0.contentOffset.y / 50) } action: { _, _ in
+            guard Probe.isSlowHome else { return }
+            let sessions = (try? context.fetch(FetchDescriptor<Session>())) ?? []
+            slowSum = sessions.reduce(0) { $0 + $1.startedAt.timeIntervalSinceReferenceDate }
         }
         .statusBarBackground()
         .screenBackground()

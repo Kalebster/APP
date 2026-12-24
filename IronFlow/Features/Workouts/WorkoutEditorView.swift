@@ -138,10 +138,7 @@ struct WorkoutEditorView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if focusedField != nil {
-                // While typing, a margin above the keyboard, as in the session.
-                Color.clear
-                    .frame(height: 16)
-                    .allowsHitTesting(false)
+                KeyboardMargin()
             }
         }
         .screenBackground()

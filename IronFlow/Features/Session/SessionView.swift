@@ -215,11 +215,7 @@ struct SessionView: View {
             // while a value is typed, leaving the keyboard's room to the field; the rest goes on.
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if focusedField != nil {
-                    // While typing, a margin above the keyboard: the list brings the field just above
-                    // the keyboard, where the OK of the keyboard's bar would touch its lower edge.
-                    Color.clear
-                        .frame(height: 16)
-                        .allowsHitTesting(false)
+                    KeyboardMargin()
                 } else if rest.timer.isRunning(for: session.id) || readyRest != nil {
                     RestTimerBar(
                         timer: rest.timer,

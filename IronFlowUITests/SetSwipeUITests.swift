@@ -2,7 +2,7 @@ import XCTest
 
 /// Swiping a set of the session in progress, as in the approved model: to the left "Apagar", to the right
 /// "Copiar"; released past 60 points the row stays open with its 84-point button, past half its width it
-/// acts at once; then "Desfazer" at the top. Deleting the set that started the rest ends the rest, and
+/// acts at once; then "Desfazer" at the top. The points count from where the finger touched the row. Deleting the set that started the rest ends the rest, and
 /// "Desfazer" brings both back. An exercise keeps at least 1 set. "Copiar série" is also in the set's type
 /// sheet, which is how VoiceOver reaches it besides the row's own actions (which an interface test cannot
 /// trigger).
@@ -51,12 +51,12 @@ final class SetSwipeUITests: IronFlowUITestCase {
     }
 
     /// Drags a set row sideways by `distance` points (to the left when negative) from the middle of the
-    /// row, slowly, as a finger that holds on at the end: past 60 points the row stays open, past half its
-    /// width it acts.
+    /// row, slowly unless `velocity` is given, as a finger that holds on at the end: past 60 points the row
+    /// stays open, past half its width it acts.
     @MainActor
-    private func drag(_ row: XCUIElement, by distance: CGFloat) {
+    private func drag(_ row: XCUIElement, by distance: CGFloat, velocity: XCUIGestureVelocity = 500) {
         let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: distance, dy: 0)), withVelocity: 500, thenHoldForDuration: 0.1)
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: distance, dy: 0)), withVelocity: velocity, thenHoldForDuration: 0.1)
     }
 
     /// Drags a set row past half its width (to the left when `toTheLeft`), by 24 points more, so it acts on
@@ -216,6 +216,57 @@ final class SetSwipeUITests: IronFlowUITestCase {
         XCTAssertTrue(waitForSets(14, in: app), "Apagar did not delete the set")
         XCTAssertTrue(waitForUndo("Série 3 apagada", in: app), "No Desfazer after Apagar")
         attachScreenshot(named: "163-session-set-deleted-undo", of: app)
+    }
+
+    /// The row counts from where the finger touched it, not from where the system recognized the drag, some 10
+    /// points later, or more when the finger is quick or the app is busy: it opens with 61 points of finger and
+    /// closes with 59, from the closed row and from each open one, both ways.
+    @MainActor
+    func testTheSwipeCountsFromWhereTheFingerTouched() throws {
+        continueAfterFailure = false
+        let app = launchOnTab("Treinos", seed: [pull])
+        startWorkout(named: "Pull", in: app)
+        XCTAssertTrue(waitForSets(6, in: app), "The session should have 6 sets")
+        let row = rows(in: app).element(boundBy: 1)
+        let delete = app.buttons["session.set.swipe.delete"]
+        let copy = app.buttons["session.set.swipe.copy"]
+
+        // From the closed row.
+        drag(row, by: -59)
+        XCTAssertTrue(delete.waitForNonExistence(timeout: 5), "59 points opened the row")
+        drag(row, by: -61)
+        XCTAssertTrue(waitUntilSettled(delete), "61 points did not open Apagar")
+
+        // From "Apagar" open, at 84: back to 61 it stays, back to 59 it closes, and across to 61 of the other
+        // side it opens "Copiar".
+        drag(row, by: 23)
+        XCTAssertTrue(waitUntilSettled(delete), "Apagar closed at 61 points")
+        drag(row, by: 25)
+        XCTAssertTrue(delete.waitForNonExistence(timeout: 5), "Apagar stayed open at 59 points")
+        drag(row, by: -61)
+        XCTAssertTrue(waitUntilSettled(delete), "61 points did not open Apagar")
+        drag(row, by: 145)
+        XCTAssertTrue(waitUntilSettled(copy), "61 points past the middle did not open Copiar")
+        XCTAssertFalse(delete.exists, "Both sides are open")
+
+        // The same from "Copiar" open.
+        drag(row, by: -23)
+        XCTAssertTrue(waitUntilSettled(copy), "Copiar closed at 61 points")
+        drag(row, by: -25)
+        XCTAssertTrue(copy.waitForNonExistence(timeout: 5), "Copiar stayed open at 59 points")
+        drag(row, by: 59)
+        XCTAssertTrue(copy.waitForNonExistence(timeout: 5), "59 points opened the row")
+        drag(row, by: 61)
+        XCTAssertTrue(waitUntilSettled(copy), "61 points did not open Copiar")
+        drag(row, by: -145)
+        XCTAssertTrue(waitUntilSettled(delete), "61 points past the middle did not open Apagar")
+        drag(row, by: 84)
+        XCTAssertTrue(delete.waitForNonExistence(timeout: 5), "Apagar stayed open")
+
+        // A quick finger is already far when the system recognizes the drag: every point counts.
+        drag(row, by: -70, velocity: 2000)
+        XCTAssertTrue(waitUntilSettled(delete), "A quick swipe of 70 points did not open Apagar")
+        XCTAssertTrue(hasSets(6, in: app), "Opening and closing the row changed the sets")
     }
 
     @MainActor

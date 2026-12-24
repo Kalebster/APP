@@ -68,6 +68,10 @@ func pixelsDiffer(_ first: [UInt8], _ second: [UInt8]) -> Bool {
 /// without it is taken after `waitForToastToLeave`, so no screenshot changes.
 let longToastArguments = ["-ui-toast-seconds", "15"]
 
+/// Temporary (branch prova-respostas): the arguments and choices of each round of the proof.
+let probe = ProcessInfo.processInfo.environment
+let probeArguments = (probe["PROBE_ARGS"] ?? "").split(separator: " ").map(String.init)
+
 /// The moment the tests that count by day, week or month start from (`AppClock`, a test hook of Debug
 /// builds): the prototype's today (Friday, 16 October 2026), so their screenshots show the day of the
 /// references, at noon, so no test crosses midnight, a Monday or the first of a month while it runs,
@@ -128,7 +132,7 @@ extension XCTestCase {
         if self is CountsByPeriod, !extraArguments.contains("-ui-now") {
             arguments += periodNowArguments
         }
-        app.launchArguments = arguments + extraArguments
+        app.launchArguments = arguments + extraArguments + probeArguments
         app.launch()
         return app
     }
@@ -814,6 +818,7 @@ extension XCTestCase {
     /// starts with "Medição", so a measurement can be read even when the test passes.
     @MainActor
     func recordMeasurement(_ name: String, _ text: String) {
+        print("MEDIDA|\(name)|\(text)")
         let attachment = XCTAttachment(string: text)
         attachment.name = name
         attachment.lifetime = .keepAlways

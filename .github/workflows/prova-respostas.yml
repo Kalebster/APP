@@ -1,0 +1,137 @@
+name: Prova das respostas
+
+# Temporary, only on the branch prova-respostas, never merged: the swipe of a set and the keyboard's margin before and
+# after the corrections, on iOS 27.2 and 26.5, and the scrolling of the Início from between the cards.
+on:
+  push:
+    branches: [prova-respostas]
+
+permissions:
+  contents: read
+
+env:
+  DERIVED_DATA_PATH: build/DerivedData
+
+jobs:
+  telas:
+    name: Deslizar e teclado, iOS ${{ matrix.ios }}
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {ios: "27.2", image: xcode-27, xcode: "27.3", build: 27C47}
+          - {ios: "26.5", image: macos-26, xcode: "26.6", build: 17F113}
+    env:
+      XCODE_PATH: /Applications/Xcode_${{ matrix.xcode }}.app
+      XCODE_VERSION: ${{ matrix.xcode }}
+      XCODE_BUILD: ${{ matrix.build }}
+      IOS_VERSION: ${{ matrix.ios }}
+      SIMULATOR_DESTINATION: "platform=iOS Simulator,arch=arm64,name=iPhone 17,OS=${{ matrix.ios }}"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ci/select-xcode.sh
+      - run: xcrun simctl list devices available > /dev/null
+      - run: ci/build-for-testing.sh
+      - run: ci/boot-simulator.sh
+      # The first minutes after the boot are slow.
+      - run: sleep 90
+      - name: The unit tests of the swipe
+        run: |
+          xcodebuild test-without-building -project IronFlow.xcodeproj -scheme IronFlow -configuration Debug \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -derivedDataPath "$DERIVED_DATA_PATH" \
+            -only-testing:IronFlowTests/SetSwipeTests CODE_SIGNING_ALLOWED=NO > build/unit.log 2>&1 || true
+          grep -E "✔|✘|Test run with|error:" build/unit.log | cut -c1-200 | tail -n 20
+      - name: Before the corrections, 402 pt
+        run: |
+          TEST_RUNNER_PROBE_ARGS="-probe-old -probe-frames" ci/prova.sh antigo-402 900 1 SetSwipeUITests/testTheSwipeCountsFromWhereTheFingerTouched KeyboardUITests
+      - name: The keyboard, 402 pt
+        run: |
+          TEST_RUNNER_PROBE_ARGS="-probe-frames" TEST_RUNNER_PROBE_IMAGES=402 ci/prova.sh teclado-402 900 2 KeyboardUITests
+      - name: The keyboard with the largest text, 402 pt
+        run: |
+          TEST_RUNNER_PROBE_ARGS="-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL" TEST_RUNNER_PROBE_DRAGS=10 \
+            TEST_RUNNER_PROBE_IMAGES=402-maior ci/prova.sh teclado-402-maior-texto 900 1 KeyboardUITests
+      - name: The swipe, 10 times, 402 pt
+        run: |
+          ci/prova.sh deslizar-402 2700 10 SetSwipeUITests/testTheSwipeCountsFromWhereTheFingerTouched \
+            SetSwipeUITests/testReleasedPastSixtyPointsTheButtonStaysAndATouchElsewhereCloses DoubleTapUITests/testDeletingASwipedSetMarksNotTheNext
+      - run: xcrun simctl shutdown "$SIMULATOR_UDID"
+      - run: ci/create-simulator.sh
+        env:
+          DEVICE_NAME: iPhone 13 mini
+      - run: ci/boot-simulator.sh
+      - run: sleep 90
+      - name: The keyboard and the swipe, 375 pt
+        run: |
+          TEST_RUNNER_PROBE_ARGS="-probe-frames" TEST_RUNNER_PROBE_IMAGES=375 ci/prova.sh teclado-375 900 2 KeyboardUITests
+          TEST_RUNNER_PROBE_ARGS="-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL" TEST_RUNNER_PROBE_DRAGS=10 \
+            TEST_RUNNER_PROBE_IMAGES=375-maior ci/prova.sh teclado-375-maior-texto 900 1 KeyboardUITests
+          ci/prova.sh deslizar-375 600 2 SetSwipeUITests/testTheSwipeCountsFromWhereTheFingerTouched
+      - name: Images
+        if: always()
+        run: |
+          echo "=== imagens"
+          cat build/imagens.txt || true
+          echo "=== fim"
+
+  rolagem:
+    name: Rolagem do Início, hoje e com a piora
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      XCODE_PATH: /Applications/Xcode_27.3.app
+      XCODE_VERSION: "27.3"
+      XCODE_BUILD: 27C47
+      IOS_VERSION: "27.2"
+      SIMULATOR_DESTINATION: "platform=iOS Simulator,arch=arm64,name=iPhone 17,OS=27.2"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ci/select-xcode.sh
+      - run: xcrun simctl list devices available > /dev/null
+      - run: ci/build-for-testing.sh SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule
+      - run: ci/boot-simulator.sh
+      - run: sleep 90
+      # How long swipeUp and swipeDown keep the finger on the screen, and the velocity of a drag that takes as long.
+      - name: The pace
+        run: |
+          set +e
+          TEST_RUNNER_PROBE_ARGS="-probe-pace" ci/prova.sh ritmo 600 1 PaceProbeUITests
+          python3 - <<'PY'
+          import os, re, statistics
+          paces, name, steps = {}, None, {}
+          for line in open("/tmp/iron-gestures.txt"):
+              kind, *rest = line.rstrip("\n").split("|")
+              if kind == "RITMO":
+                  name = rest[0]
+              elif kind == "GESTO" and name:
+                  paces.setdefault(name, []).append((int(rest[0]), int(rest[1])))
+                  steps[name] = rest[2]
+          for name, values in paces.items():
+              print("RITMO", name, "ms e leituras:", values)
+              print("   último:", steps[name][:600])
+          swipe = statistics.median(v[0] for n in ("swipeUp", "swipeDown") for v in paces[n])
+          drags = {int(n.split()[1]): statistics.median(v[0] for v in values) for n, values in paces.items() if n.startswith("arrasto")}
+          best = 0 if abs(drags[0] - swipe) <= swipe * 0.05 else min(drags, key=lambda v: abs(drags[v] - swipe))
+          print("ESCOLHA: swipe", swipe, "arrastos", drags, "->", best or "default")
+          if best:
+              with open(os.environ["GITHUB_ENV"], "a") as f:
+                  f.write(f"TEST_RUNNER_PROBE_VELOCITY={best}\n")
+          PY
+      - name: Today and slowed on purpose, in turn
+        run: |
+          set +e
+          python3 ci/performance.py --check-samples | tail -n 3
+          for round in hoje-1 piora-1 hoje-2 piora-2 hoje-3 piora-3; do
+            start="$(date '+%Y-%m-%d %H:%M:%S')"
+            arguments=""; [[ "$round" == piora* ]] && arguments="-probe-slow-home"
+            TEST_RUNNER_PROBE_SCROLL_ONLY=1 TEST_RUNNER_PROBE_ARGS="$arguments" ci/prova.sh "$round" 1200 1 PerformanceUITests
+            xcrun simctl spawn "$SIMULATOR_UDID" log show --start "$start" --style ndjson \
+              --predicate 'subsystem == "br.com.fiolift.app" AND category == "performance"' > "build/$round.ndjson"
+            python3 ci/performance.py "build/$round.ndjson" --output "build/$round.json" | grep -E "Rolagem|rolagem|^\| (Início|Com 3|Sem dados)" | cut -c1-300
+          done

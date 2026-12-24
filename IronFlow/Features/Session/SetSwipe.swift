@@ -233,7 +233,7 @@ struct SetSwipeRow<Content: View>: View {
 
 /// A horizontal drag of one finger, which starts only when the finger moves more sideways than up or
 /// down, so the list still scrolls; the list's scrolling waits for it to fail. The translation is in
-/// points from where it started.
+/// points from where the finger touched the row (`HorizontalPanRecognizer.travel`).
 private struct HorizontalPanGesture: UIGestureRecognizerRepresentable {
     let onBegin: @MainActor () -> Void
     let onChange: @MainActor (CGFloat) -> Void
@@ -244,25 +244,26 @@ private struct HorizontalPanGesture: UIGestureRecognizerRepresentable {
         Coordinator()
     }
 
-    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
-        let recognizer = UIPanGestureRecognizer()
+    func makeUIGestureRecognizer(context: Context) -> HorizontalPanRecognizer {
+        let recognizer = HorizontalPanRecognizer()
         recognizer.maximumNumberOfTouches = 1
         recognizer.delegate = context.coordinator
         return recognizer
     }
 
-    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
-        let translation = recognizer.translation(in: recognizer.view).x
+    func handleUIGestureRecognizerAction(_ recognizer: HorizontalPanRecognizer, context: Context) {
+        let travel = recognizer.travel
         switch recognizer.state {
         case .began:
             onBegin()
-            onChange(translation)
+            onChange(travel)
         case .changed:
-            onChange(translation)
+            onChange(travel)
         case .ended:
-            onEnd(translation, false)
+            Probe.write(String(format: "DESLIZAR|dedo %.1f|sistema %.1f", recognizer.finger, recognizer.translation(in: recognizer.view).x), to: "swipes")
+            onEnd(travel, false)
         case .cancelled, .failed:
-            onEnd(translation, true)
+            onEnd(travel, true)
         default:
             break
         }
@@ -287,6 +288,36 @@ private struct HorizontalPanGesture: UIGestureRecognizerRepresentable {
         ) -> Bool {
             otherGestureRecognizer.view is UIScrollView
         }
+    }
+}
+
+/// The system's pan, which also knows where its finger touched the screen. The system counts its translation
+/// only from the moment it recognizes the drag, some 10 points after the touch, and more when the app was
+/// busy meanwhile: a finger that went 90 points was counted as 38, and the row did not open.
+final class HorizontalPanRecognizer: UIPanGestureRecognizer {
+    /// Where the finger touched, in the window; `nil` between touches.
+    private var start: CGPoint?
+
+    /// How far sideways the finger is from where it touched, in points, to the right when positive.
+    var travel: CGFloat {
+        if Probe.isOld { return translation(in: view).x }
+        guard let start else { return 0 }
+        return location(in: nil).x - start.x
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        // Only the first finger: another one does not move the row.
+        if start == nil {
+            start = touches.first?.location(in: nil)
+        }
+        super.touchesBegan(touches, with: event)
+    }
+
+    var finger: CGFloat { location(in: nil).x - (start?.x ?? 0) }
+
+    override func reset() {
+        super.reset()
+        start = nil
     }
 }
 

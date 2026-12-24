@@ -61,11 +61,29 @@ final class TouchRecorder: UIGestureRecognizer {
     override func shouldRequireFailure(of otherGestureRecognizer: UIGestureRecognizer) -> Bool { false }
     override func shouldBeRequiredToFail(by otherGestureRecognizer: UIGestureRecognizer) -> Bool { false }
 
+    private var path: [(Double, CGPoint)] = []
+
+    private func pace(_ touches: Set<UITouch>, ended: Bool = false) {
+        guard let touch = touches.first else { return }
+        path.append((touch.timestamp, touch.location(in: nil)))
+        guard ended, let first = path.first else { return }
+        let steps = path.map { String(format: "%.0f:%.0f,%.0f", ($0.0 - first.0) * 1000, $0.1.x, $0.1.y) }.joined(separator: " ")
+        Probe.write(String(format: "GESTO|%.0f|%d|", (touch.timestamp - first.0) * 1000, path.count) + steps, to: "gestures")
+        path = []
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        pace(touches)
+    }
+
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        path = []
+        pace(touches)
         write(touches, phase: "began")
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        pace(touches, ended: true)
         write(touches, phase: "ended")
         endWhenOver(event)
     }

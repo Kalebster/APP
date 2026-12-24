@@ -16,6 +16,7 @@ struct IronFlowApp: App {
         #if DEBUG
         // Test hook: the touches that reach the window go to the log in the interface tests (`-ui-testing`).
         TouchLog.startIfTesting()
+        FrameProbe.startIfAsked()
         #endif
         _store = State(initialValue: Self.loadStore())
     }

@@ -35,6 +35,34 @@ struct SetSwipeTests {
         #expect(SetSwipe.release(offset: -100, width: 0) == .open(.delete))
     }
 
+    /// What the row does when the finger that touched it with the row at `base` leaves `translation` points away.
+    private func released(from base: CGFloat, by translation: CGFloat) -> SetSwipe.Release {
+        SetSwipe.release(offset: SetSwipe.offset(base: base, translation: translation, width: width), width: width)
+    }
+
+    @Test("From a closed row, 59 points close it and 61 open it")
+    func releasedFromClosed() {
+        #expect(released(from: 0, by: -59) == .close)
+        #expect(released(from: 0, by: 59) == .close)
+        #expect(released(from: 0, by: -61) == .open(.delete))
+        #expect(released(from: 0, by: 61) == .open(.copy))
+    }
+
+    @Test("From an open row, the drag counts from where it rests, both ways", arguments: [SetSwipe.Side.delete, .copy])
+    func releasedFromOpen(side: SetSwipe.Side) {
+        let base = SetSwipe.openOffset(side)
+        // Towards the middle of the row, whichever side is open.
+        let back: CGFloat = side == .delete ? 1 : -1
+        let other: SetSwipe.Side = side == .delete ? .copy : .delete
+        #expect(released(from: base, by: back * 23) == .open(side))
+        #expect(released(from: base, by: back * 25) == .close)
+        #expect(released(from: base, by: back * 143) == .close)
+        #expect(released(from: base, by: back * 145) == .open(other))
+        // Further the way it is open: past half the width it acts.
+        #expect(released(from: base, by: back * -85) == .open(side))
+        #expect(released(from: base, by: back * -86) == .act(side))
+    }
+
     @Test("A drag the system cancels only closes the row, wherever it was")
     func cancelledRelease() {
         #expect(SetSwipe.release(offset: -170, width: width, isCancelled: true) == .close)
