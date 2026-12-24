@@ -52,13 +52,24 @@ jobs:
         run: |
           set -euo pipefail
           ls -la "$DERIVED_DATA_PATH/Build/Products" "$DERIVED_DATA_PATH/Build/Products/Debug-iphonesimulator" "$DERIVED_DATA_PATH/Build/Products/Debug-iphonesimulator/IronFlow.app"
+          # The unit tests need the Testing framework of the Xcode that built them: beside them, it is found
+          # before the one of the Xcode that runs them.
+          developer="$XCODE_PATH/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer"
+          ls "$developer/Library/Frameworks" "$developer/usr/lib"
+          mkdir -p "$RUNNER_TEMP/testing"
+          ditto "$developer/Library/Frameworks/Testing.framework" "$RUNNER_TEMP/testing/Testing.framework"
+          cp "$developer"/usr/lib/lib_Testing*.dylib "$RUNNER_TEMP/testing/" || true
+          tar -czf "$RUNNER_TEMP/testing.tgz" -C "$RUNNER_TEMP" testing
+          otool -L "$developer/Library/Frameworks/Testing.framework/Testing" | head -n 30
           tar -czf "$RUNNER_TEMP/products.tgz" -C "$DERIVED_DATA_PATH/Build" Products
           ls -la "$RUNNER_TEMP/products.tgz"
           cat "$DERIVED_DATA_PATH"/Build/Products/*.xctestrun
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: products-${{ matrix.rep }}
-          path: ${{ runner.temp }}/products.tgz
+          path: |
+            ${{ runner.temp }}/products.tgz
+            ${{ runner.temp }}/testing.tgz
           retention-days: 3
       - name: Boot simulator
         id: boot
@@ -156,6 +167,21 @@ jobs:
           set -euo pipefail
           xcrun simctl list runtimes
           ci/boot-simulator.sh
+      # The whole package again, with the Testing framework of Xcode 27.3 beside it.
+      - name: Whole package with its Testing, unit tests
+        id: testing_unit
+        if: ${{ !cancelled() && steps.boot.outcome == 'success' }}
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          tar -xzf "$RUNNER_TEMP/pacote/testing.tgz" -C "$RUNNER_TEMP"
+          ditto "$RUNNER_TEMP/x27" "$RUNNER_TEMP/x27t"
+          cp -R "$RUNNER_TEMP"/testing/* "$RUNNER_TEMP/x27t/Products/Debug-iphonesimulator/"
+          run="$(ls "$RUNNER_TEMP"/x27t/Products/*.xctestrun)"
+          xcodebuild test-without-building -xctestrun "$run" \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -skip-testing:IronFlowUITests 2>&1 | tee build/testing-unit.log | tail -n 60
       # The whole package built by Xcode 27.3 (app, unit tests, interface tests), run by Xcode 26.6.
       - name: Whole package, unit tests
         id: whole_unit
@@ -255,10 +281,10 @@ jobs:
       - name: Results
         if: always()
         env:
-          RESULTADO: "pacote inteiro: unidade ${{ steps.whole_unit.outcome }}, interface ${{ steps.whole_ui.outcome }}; app trocado: unidade ${{ steps.swap_unit.outcome }}, interface ${{ steps.swap_ui.outcome }}"
+          RESULTADO: "pacote com o Testing: unidade ${{ steps.testing_unit.outcome }}; pacote inteiro: unidade ${{ steps.whole_unit.outcome }}, interface ${{ steps.whole_ui.outcome }}; app trocado: unidade ${{ steps.swap_unit.outcome }}, interface ${{ steps.swap_ui.outcome }}"
         run: |
           echo "PROVA: $RESULTADO"
-          for log in build/whole-unit.log build/whole-ui.log build/swap-unit.log build/swap-ui.log; do
+          for log in build/testing-unit.log build/whole-unit.log build/whole-ui.log build/swap-unit.log build/swap-ui.log; do
             if [ -f "$log" ]; then
               echo "=== $log"
               grep -E "Test run with|TEST (EXECUTE )?(SUCCEEDED|FAILED)|Executed [0-9]+ test|error:|dyld|Symbol not found|Testing failed" "$log" | sort | uniq -c | head -n 40

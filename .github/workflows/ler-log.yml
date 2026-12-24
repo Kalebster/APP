@@ -1,0 +1,64 @@
+name: Ler o log de um CI
+
+# Temporary, only on the branch prova-xcode-27, never merged: prints parts of the logs that a CI run kept, to
+# find why two interface tests failed with the record of the touches on (run 51474294618).
+on:
+  push:
+    branches: [prova-xcode-27]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  ler:
+    name: Ler o log
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - artifact: build-logs-ui-2
+            from: "01:02:13"
+            to: "01:02:17"
+          - artifact: build-logs-ui-3
+            from: "01:37:24"
+            to: "01:38:01"
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: ${{ matrix.artifact }}
+          run-id: "51474294618"
+          github-token: ${{ github.token }}
+          path: logs
+      - env:
+          FROM: ${{ matrix.from }}
+          TO: ${{ matrix.to }}
+        run: |
+          set -uo pipefail
+          find logs -type f | xargs ls -la
+          python3 - <<'PY'
+          import glob, json, os, re
+          start, end = os.environ["FROM"], os.environ["TO"]
+          print("=== touches")
+          for path in glob.glob("logs/**/touches.ndjson", recursive=True):
+              for text in open(path):
+                  try:
+                      line = json.loads(text)
+                  except ValueError:
+                      continue
+                  time = line.get("timestamp", "")[11:]
+                  if start <= time[:8] <= end:
+                      print(time, line.get("eventMessage"))
+          print("=== app")
+          count = 0
+          for path in glob.glob("logs/**/simulator-system.log", recursive=True):
+              for text in open(path, errors="replace"):
+                  match = re.match(r"\d{4}-\d\d-\d\d (\d\d:\d\d:\d\d)", text)
+                  if match and start <= match.group(1) <= end and re.search(r"IronFlow\[", text):
+                      print(text.rstrip()[11:330])
+                      count += 1
+                      if count > 700:
+                          raise SystemExit
+          PY
