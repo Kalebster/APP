@@ -1,4 +1,5 @@
 #if DEBUG
+import Observation
 import OSLog
 import UIKit
 
@@ -10,6 +11,7 @@ enum AnimationProbe {
 
     static func start() {
         guard ProcessInfo.processInfo.arguments.contains("-ui-testing") else { return }
+        ProbeSwitch.listen()
         timer = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { _ in
             MainActor.assumeIsolated { write() }
         }
@@ -39,6 +41,26 @@ enum AnimationProbe {
         }
         for sublayer in layer.sublayers ?? [] {
             walk(sublayer, window: window, path: here, lines: &lines)
+        }
+    }
+}
+
+/// Turned on from outside, with the test stuck, one at a time: what stops the endless drawing is its cause.
+@MainActor @Observable
+final class ProbeSwitch {
+    static let shared = ProbeSwitch()
+    var stillDot = false
+    var noBar = false
+
+    static func listen() {
+        let center = CFNotificationCenterGetDarwinNotifyCenter()
+        for name in ["br.com.fiolift.probe.dot", "br.com.fiolift.probe.bar"] {
+            CFNotificationCenterAddObserver(center, nil, { _, _, name, _, _ in
+                let isBar = (name?.rawValue as String?)?.hasSuffix("bar") ?? false
+                Task { @MainActor in
+                    if isBar { ProbeSwitch.shared.noBar = true } else { ProbeSwitch.shared.stillDot = true }
+                }
+            }, name as CFString, nil, .deliverImmediately)
         }
     }
 }

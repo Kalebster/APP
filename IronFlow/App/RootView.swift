@@ -308,7 +308,7 @@ private struct ActiveSessionBarHost: View {
     let onOpen: @MainActor () -> Void
 
     var body: some View {
-        if !session.isDeleted, session.modelContext != nil {
+        if !session.isDeleted, session.modelContext != nil, !ProbeSwitch.shared.noBar {
             ActiveSessionBar(
                 status: ActiveSessionBar.Status(
                     name: SessionFormatting.name(session.workoutNameSnapshot),

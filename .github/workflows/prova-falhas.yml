@@ -21,14 +21,14 @@ jobs:
   animacao:
     name: O que desenha sem parar (${{ matrix.test }}, ${{ matrix.machine }})
     runs-on: xcode-27
-    timeout-minutes: 100
+    timeout-minutes: 110
     strategy:
       fail-fast: false
       matrix:
         include:
           - { test: testCreatingFromTheSessionKeepsTheSession, machine: 1 }
           - { test: testCreatingFromTheSessionKeepsTheSession, machine: 2 }
-          - { test: testCreatingFromTheSessionStillDot, machine: 1 }
+          - { test: testCreatingFromTheSessionKeepsTheSession, machine: 3 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,41 +47,43 @@ jobs:
           mkdir -p build/samples; : > build/test.log
           # When the log stops for 12 s in "Wait for ... to idle", the app is drawing without end: its calls are sampled.
           python3 -u - <<'PY' &
-          import os, re, subprocess, time
-          size, since, taken = -1, time.time(), 0
-          while taken < 3:
-              time.sleep(1)
-              now = os.path.getsize("build/test.log")
-              if now != size:
-                  size, since = now, time.time(); continue
-              if time.time() - since < 12: continue
+          import os, subprocess, time
+          udid = os.environ["SIMULATOR_UDID"]
+          def size(): return os.path.getsize("build/test.log")
+          def note(text): open("build/samples/result.txt", "a").write(time.strftime("%H:%M:%S ") + text + "\n")
+          def freed(limit):
+              start, before = time.time(), size()
+              while time.time() - start < limit:
+                  if size() != before: return time.time() - start
+                  time.sleep(0.2)
+          last, since, count = -1, time.time(), 0
+          while True:
+              time.sleep(0.5)
+              now = size()
+              if now != last:
+                  last, since = now, time.time(); continue
+              if time.time() - since < 10: continue
               tail = open("build/test.log", errors="replace").read()[-400:].strip().splitlines()
               if not tail or "to idle" not in tail[-1]: continue
-              pid = subprocess.run(["pgrep", "-x", "IronFlow"], capture_output=True, text=True).stdout.split()
-              if not pid: continue
-              taken += 1
-              subprocess.run(["sample", pid[-1], "3", "-file", f"build/samples/{taken}.txt"], capture_output=True)
-              since = time.time() + 20
+              count += 1
+              note(f"parado há {time.time() - since:.0f} s: {tail[-1].strip()}")
+              for name in ("dot", "bar"):
+                  subprocess.run(["xcrun", "simctl", "spawn", udid, "notifyutil", "-p", f"br.com.fiolift.probe.{name}"])
+                  took = freed(15)
+                  note(f"  {name}: " + (f"o teste seguiu em {took:.1f} s" if took is not None else "continuou parado"))
+                  if took is not None: break
+              since = time.time()
           PY
           watcher=$!
-          perl -e 'alarm shift; exec @ARGV' 4200 xcodebuild test-without-building \
+          perl -e 'alarm shift; exec @ARGV' 4800 xcodebuild test-without-building \
             -project IronFlow.xcodeproj -scheme IronFlow -configuration Debug \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -derivedDataPath "$DERIVED_DATA_PATH" \
             -only-testing:IronFlowUITests/ExerciseBaseUITests/$TEST \
-            -test-iterations 60 CODE_SIGNING_ALLOWED=NO > build/test.log 2>&1
+            -test-iterations 90 CODE_SIGNING_ALLOWED=NO > build/test.log 2>&1
           kill "$watcher" 2>/dev/null
           echo "PROVA $TEST: $(grep -c "' passed (" build/test.log) passaram, $(grep -c "' failed (" build/test.log) falharam, $(grep -c 'animations complete notification not received' build/test.log) esperas de 60 s"
           grep -E "error: -\[" build/test.log | cut -c1-300
           ls -la build/samples
-      - name: The samples
+      - name: The result
         if: always()
-        run: |
-          set +e
-          for file in build/samples/*.txt; do
-            [ -f "$file" ] || continue
-            echo "=== $file"
-            grep -n "Thread_.*main-thread\|com.apple.main-thread" "$file" | head -2
-            sed -n '/Call graph/,/Total number in stack/p' "$file" | sed -n '1,/^    [0-9]* Thread_.*[^d]$/p' | cut -c1-210 | head -420
-            echo "=== as chamadas mais comuns"
-            grep -oE "[A-Za-z_][^+]{10,120}  \(in (SwiftUI|SwiftUICore|IronFlow|IronFlow.debug.dylib|UIKitCore|QuartzCore|AttributeGraph)\)" "$file" | sort | uniq -c | sort -rn | head -60
-          done
+        run: cat build/samples/result.txt || echo "nenhuma parada"
