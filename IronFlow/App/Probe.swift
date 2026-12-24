@@ -6,6 +6,7 @@ import UIKit
 enum Probe {
     static let arguments = ProcessInfo.processInfo.arguments
     static let isOld = arguments.contains("-probe-old")
+    static let isMarginAtOnce = isOld || arguments.contains("-probe-margin-at-once")
     static let isSlowHome = arguments.contains("-probe-slow-home")
 
     static func write(_ line: String, to file: String) {

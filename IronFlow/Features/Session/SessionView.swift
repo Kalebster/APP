@@ -211,12 +211,11 @@ struct SessionView: View {
                 )
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
+            .keyboardMargin(isTyping: focusedField != nil)
             // The list ends above the rest bar, so the bar never covers its last rows. It steps aside
             // while a value is typed, leaving the keyboard's room to the field; the rest goes on.
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if focusedField != nil {
-                    KeyboardMargin()
-                } else if rest.timer.isRunning(for: session.id) || readyRest != nil {
+                if focusedField == nil, rest.timer.isRunning(for: session.id) || readyRest != nil {
                     RestTimerBar(
                         timer: rest.timer,
                         isReady: !rest.timer.isRunning(for: session.id),

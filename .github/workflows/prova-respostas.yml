@@ -29,8 +29,8 @@ jobs:
       XCODE_BUILD: ${{ matrix.build }}
       IOS_VERSION: ${{ matrix.ios }}
       SIMULATOR_DESTINATION: "platform=iOS Simulator,arch=arm64,name=iPhone 17,OS=${{ matrix.ios }}"
+      KEYBOARD: KeyboardUITests
       # On iOS 26.5, only what runs 51658734982 and 51664823092 did not measure.
-      KEYBOARD: ${{ matrix.ios == '27.2' && 'KeyboardUITests' || 'KeyboardUITests/testTheOKStaysBelowTheFieldInTheSession' }}
       KEYBOARD_LARGE: ${{ matrix.ios == '27.2' && 'KeyboardUITests' || 'KeyboardUITests/testTheOKStaysBelowTheFieldInTheSession KeyboardUITests/testTheOKStaysBelowTheFieldInTheEditor' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,8 +54,10 @@ jobs:
           TEST_RUNNER_PROBE_ARGS="-probe-old -probe-frames" ci/prova.sh antigo-402 900 1 SetSwipeUITests/testTheSwipeCountsFromWhereTheFingerTouched $KEYBOARD
       - name: The keyboard, 402 pt
         run: |
+          TEST_RUNNER_PROBE_ARGS="-probe-margin-at-once -probe-frames" ci/prova.sh sem-animar-402 600 2 KeyboardUITests/testTheOKStaysBelowTheFieldInCorrigir
           TEST_RUNNER_PROBE_ARGS="-probe-frames" TEST_RUNNER_PROBE_IMAGES=402 ci/prova.sh teclado-402 900 2 $KEYBOARD
       - name: The keyboard with the largest text, 402 pt
+        if: matrix.ios == '27.2'
         run: |
           TEST_RUNNER_PROBE_ARGS="-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL" TEST_RUNNER_PROBE_DRAGS=10 \
             TEST_RUNNER_PROBE_IMAGES=402-maior ci/prova.sh teclado-402-maior-texto 900 1 $KEYBOARD

@@ -10,7 +10,7 @@ final class KeyboardUITests: IronFlowUITestCase {
     /// The prototype's exercise of the user's own, in its last 6 "Pull".
     private let ownExercise = "own-exercise:Puxada na Máquina Articulada:back:machine:lever:lats:biceps|upperBack"
 
-    /// The least room between the field and the OK: `KeyboardMargin` leaves 9 points or more.
+    /// The least room between the field and the OK: `keyboardMargin` leaves 9 points or more.
     private let leastGap: CGFloat = 8
 
     /// Drags the list up from above its end to near its top, away from the header and the bars at the bottom.
