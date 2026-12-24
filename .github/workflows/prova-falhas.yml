@@ -1,0 +1,74 @@
+name: Prova das falhas no iOS 27.2
+
+# Temporary, only on the branch prova-falhas-27, never merged: what keeps animating in
+# testCreatingFromTheSessionKeepsTheSession, and whether the simulator stays quiet without its background work.
+on:
+  push:
+    branches: [prova-falhas-27]
+
+permissions:
+  contents: read
+
+env:
+  XCODE_PATH: /Applications/Xcode_27.3.app
+  XCODE_VERSION: "27.3"
+  XCODE_BUILD: 27C47
+  IOS_VERSION: "27.2"
+  SIMULATOR_DESTINATION: "platform=iOS Simulator,arch=arm64,name=iPhone 17,OS=27.2"
+  DERIVED_DATA_PATH: build/DerivedData
+
+jobs:
+  animacao:
+    name: O que fica animando
+    runs-on: xcode-27
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ci/select-xcode.sh
+      - run: xcrun simctl list devices available | tail -n 40
+      - run: ci/build-for-testing.sh
+      - run: ci/boot-simulator.sh
+      # The background work of the simulator: which jobs there are, and whether they can be stopped.
+      - name: The background work
+        run: |
+          set -uo pipefail
+          spawn() { xcrun simctl spawn "$SIMULATOR_UDID" "$@"; }
+          spawn launchctl list | grep -iE "dasd|apsd|poster" || true
+          spawn launchctl print system 2>&1 | grep -iE "com.apple.(dasd|apsd)|PosterBoard" | head
+          for job in com.apple.dasd com.apple.apsd; do
+            for domain in system user/foreground "user/$(id -u)"; do
+              echo "== $domain/$job"; spawn launchctl bootout "$domain/$job"; echo "saída $?"
+            done
+          done
+          sleep 5
+          spawn launchctl list | grep -iE "dasd|apsd|poster" || true
+      - name: The test
+        run: |
+          set -uo pipefail
+          run() {
+            perl -e 'alarm shift; exec @ARGV' 1500 xcodebuild test-without-building \
+              -project IronFlow.xcodeproj -scheme IronFlow -configuration Debug \
+              -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -derivedDataPath "$DERIVED_DATA_PATH" \
+              -only-testing:IronFlowUITests/ExerciseBaseUITests/$1 \
+              -test-iterations "$2" CODE_SIGNING_ALLOWED=NO 2>&1 | tee "build/$1.log" \
+              | grep --line-buffered -E "' (passed|failed) \(|error: -\[|Start Test at" | cut -c1-300 || true
+            echo "PROVA $1: $(grep -c "' passed (" "build/$1.log") passaram, $(grep -c "' failed (" "build/$1.log") falharam, $(grep -c 'animations complete notification not received' "build/$1.log") esperas de 60 s"
+          }
+          run testCreatingFromTheSessionKeepsTheSession 3
+          run testCreatingFromTheSessionStillDot 3
+      - name: What was animating
+        if: always()
+        run: |
+          set -uo pipefail
+          xcrun simctl spawn "$SIMULATOR_UDID" log show --last 60m --style compact \
+            --predicate 'subsystem == "br.com.fiolift.app" AND (category == "animation-probe" OR category == "interface-test-touches")' \
+            | grep -E "Animacao\||Toque\|began" | sed -E 's/IronFlow\[([0-9]+):[0-9a-f]+\] \[[^]]*\]/\1/' | cut -c12-420
+      - name: How busy the simulator was
+        if: always()
+        run: |
+          set -uo pipefail
+          top -l 2 -n 25 -o cpu -stats pid,command,cpu | tail -n 26
+          xcrun simctl spawn "$SIMULATOR_UDID" log show --last 40m --style compact --predicate 'process == "PosterBoard" OR process == "dasd"' \
+            | awk '{print substr($2,1,5), $4}' | sed 's/\[.*//' | sort | uniq -c | sort -k2 | tail -n 60

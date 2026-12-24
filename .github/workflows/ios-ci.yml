@@ -7,12 +7,6 @@ name: iOS CI
 # on every merge. Started by hand, it is the full CI too, unless tests are typed: then it is the short
 # diagnostic run (see the job ui-tests), which never counts as the green CI of a stage.
 on:
-  push:
-    branches-ignore:
-      - ci-screenshots
-      - ci-prototipo
-    paths-ignore:
-      - "**.md"
   workflow_dispatch:
     inputs:
       testes:
