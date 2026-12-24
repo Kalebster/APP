@@ -1,4 +1,5 @@
 import QuartzCore
+import SwiftUI
 import UIKit
 
 /// Temporary, only on the branch prova-respostas, never merged: the app as it was before the corrections, the Início made
@@ -7,9 +8,11 @@ enum Probe {
     static let arguments = ProcessInfo.processInfo.arguments
     static let isOld = arguments.contains("-probe-old")
     static let isMarginAtOnce = isOld || arguments.contains("-probe-margin-at-once")
-    static let isMarginFrameByFrame = arguments.contains("-probe-margin-frames")
+    static let isMarginFrameByFrame = !arguments.contains("-probe-margin-state")
     static let marginHeight: CGFloat = isOld ? 16 : 50
     static let isSlowHome = arguments.contains("-probe-slow-home")
+
+    static func has(_ name: String) -> Bool { arguments.contains("-probe-" + name) }
 
     static func write(_ line: String, to file: String) {
         guard let handle = fopen("/tmp/iron-\(file).txt", "a") else { return }
@@ -63,5 +66,17 @@ final class FrameProbe: NSObject {
         }
         if let list = view as? UIScrollView, list.bounds.height > 400, list.bounds.width > 300 { return list }
         return nil
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func probeIf<Changed: View>(_ name: String, _ change: (Self) -> Changed) -> some View {
+        if Probe.has(name) { change(self) } else { self }
+    }
+
+    @ViewBuilder
+    func probeUnless<Changed: View>(_ name: String, _ change: (Self) -> Changed) -> some View {
+        if Probe.has(name) { self } else { change(self) }
     }
 }

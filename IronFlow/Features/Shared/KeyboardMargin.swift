@@ -62,6 +62,15 @@ private struct MarginByState: ViewModifier {
     }
 }
 
+struct ProbeMarginRoom: View {
+    let isTyping: Bool
+
+    var body: some View {
+        MarginRoom(height: isTyping ? Probe.marginHeight : 0)
+            .animation(isTyping ? nil : .smooth(duration: 0.35), value: isTyping)
+    }
+}
+
 extension View {
     @ViewBuilder
     func keyboardMargin(isTyping: Bool) -> some View {

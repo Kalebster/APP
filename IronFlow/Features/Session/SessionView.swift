@@ -190,10 +190,15 @@ struct SessionView: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .environment(\.defaultMinListRowHeight, 0)
-            .scrollDismissesKeyboard(.interactively)
+            .scrollDismissesKeyboard(Probe.has("interactive") ? .never : .interactively)
+            .probeIf("group") { $0.geometryGroup() }
+            .probeIf("notrans") { list in list.transaction { $0.animation = nil } }
             // Right below the header, which keeps "Concluir" in sight.
-            .toast($toast, top: 8)
-            .undoToast($undoMessage, top: 8, onUndo: undoLast)
+            .probeUnless("toasts") { list in
+                list
+                    .toast($toast, top: 8)
+                    .undoToast($undoMessage, top: 8, onUndo: undoLast)
+            }
             // The header and the rest bar stay in place, so, like the system's bars, they stop growing at
             // the first accessibility text size: with the largest ones they would leave the sets no room.
             .safeAreaInset(edge: .top, spacing: 0) {
@@ -211,20 +216,27 @@ struct SessionView: View {
                 )
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
-            .keyboardMargin(isTyping: focusedField != nil)
+            .probeUnless("one") { $0.keyboardMargin(isTyping: focusedField != nil) }
             // The list ends above the rest bar, so the bar never covers its last rows. It steps aside
             // while a value is typed, leaving the keyboard's room to the field; the rest goes on.
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if focusedField == nil, rest.timer.isRunning(for: session.id) || readyRest != nil {
-                    RestTimerBar(
-                        timer: rest.timer,
-                        isReady: !rest.timer.isRunning(for: session.id),
-                        onAdd: addRest,
-                        onSkip: skipRest
-                    )
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("session.rest")
+            .probeUnless("rest") { list in
+                list.safeAreaInset(edge: .bottom, spacing: 0) {
+                    VStack(spacing: 0) {
+                        if Probe.has("one") {
+                            ProbeMarginRoom(isTyping: focusedField != nil)
+                        }
+                        if focusedField == nil, rest.timer.isRunning(for: session.id) || readyRest != nil {
+                            RestTimerBar(
+                                timer: rest.timer,
+                                isReady: !rest.timer.isRunning(for: session.id),
+                                onAdd: addRest,
+                                onSkip: skipRest
+                            )
+                            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                            .accessibilityElement(children: .contain)
+                            .accessibilityIdentifier("session.rest")
+                        }
+                    }
                 }
             }
             // While a set row is open, a touch anywhere else closes it, over the header and the rest bar too.
@@ -237,6 +249,7 @@ struct SessionView: View {
                 }
             }
             .screenBackground()
+            .probeIf("tab") { $0.toolbar(.hidden, for: .tabBar) }
             .toolbar(.hidden, for: .navigationBar)
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) {
@@ -247,7 +260,7 @@ struct SessionView: View {
                 }
             }
             .onChange(of: focusedField) { previous, _ in
-                if let previous {
+                if let previous, !Probe.has("commit") {
                     commit(previous.logID)
                 }
             }
