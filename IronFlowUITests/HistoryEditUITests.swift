@@ -169,7 +169,7 @@ final class HistoryEditUITests: IronFlowUITestCase {
         XCTAssertFalse(save.isEnabled, "Salvar on with a field in red")
         let weight = app.textFields.matching(identifier: "history.correct.weight").element(boundBy: 1)
         replace(weight, with: "1001")
-        XCTAssertEqual(weight.value as? String, "1001, inválido")
+        XCTAssertTrue(weight.waitForValue("1001, inválido"), "Weight: \(String(describing: weight.value))")
         app.buttons["OK"].tap()
         attachScreenshot(named: "179-history-correct-invalid", of: app)
 
