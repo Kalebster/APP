@@ -44,7 +44,7 @@ jobs:
           for service in com.apple.dasd com.apple.apsd; do
             xcrun simctl spawn "$SIMULATOR_UDID" launchctl bootout "system/$service"
           done
-          mkdir -p build/samples; : > build/test.log
+          mkdir -p build/samples; : > build/test.log; rm -f /tmp/iron-dump.txt
           # When the log stops for 12 s in "Wait for ... to idle", the app is drawing without end: its calls are sampled.
           python3 -u - <<'PY' &
           import os, subprocess, time
@@ -56,6 +56,13 @@ jobs:
               while time.time() - start < limit:
                   if size() != before: return time.time() - start
                   time.sleep(0.2)
+          def dump(why):
+              open("/tmp/iron-dump.txt", "a").write(f"### {time.strftime('%H:%M:%S')} {why}\n")
+              subprocess.run(["xcrun", "simctl", "spawn", udid, "notifyutil", "-p", "br.com.fiolift.probe.dump"])
+          # First, how it is in a good run, to compare.
+          while "started." not in open("build/test.log", errors="replace").read(): time.sleep(1)
+          for _ in range(6):
+              time.sleep(7); dump("rodada boa")
           last, since, count = -1, time.time(), 0
           while True:
               time.sleep(0.5)
@@ -67,11 +74,8 @@ jobs:
               if not tail or "to idle" not in tail[-1]: continue
               count += 1
               note(f"parado há {time.time() - since:.0f} s: {tail[-1].strip()}")
-              for name in ("dot", "bar"):
-                  subprocess.run(["xcrun", "simctl", "spawn", udid, "notifyutil", "-p", f"br.com.fiolift.probe.{name}"])
-                  took = freed(15)
-                  note(f"  {name}: " + (f"o teste seguiu em {took:.1f} s" if took is not None else "continuou parado"))
-                  if took is not None: break
+              dump("parado")
+              time.sleep(3)
               since = time.time()
           PY
           watcher=$!
@@ -86,4 +90,7 @@ jobs:
           ls -la build/samples
       - name: The result
         if: always()
-        run: cat build/samples/result.txt || echo "nenhuma parada"
+        run: |
+          cat build/samples/result.txt || echo "nenhuma parada"
+          wc /tmp/iron-dump.txt
+          xcrun swift-demangle -compact < /tmp/iron-dump.txt | head -c 400000

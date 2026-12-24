@@ -29,7 +29,7 @@ struct ActiveSessionBar: View {
         TimelineView(.periodic(from: AppClock.realDate(of: status.startedAt), by: 1)) { timeline in
             Button(action: onOpen) {
                 HStack(spacing: 10) {
-                    PulsingDot(isAnimated: !reduceMotion && !ProbeSwitch.shared.stillDot)
+                    PulsingDot(isAnimated: !reduceMotion)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(verbatim: status.name)
                             .scaledFont(14, weight: .heavy)
