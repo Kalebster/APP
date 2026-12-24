@@ -30,23 +30,9 @@ jobs:
       - run: xcrun simctl list devices available | tail -n 40
       - run: ci/build-for-testing.sh
       - run: ci/boot-simulator.sh
-      # The background work of the simulator: which jobs there are, and whether they can be stopped.
-      - name: The background work
-        run: |
-          set -uo pipefail
-          spawn() { xcrun simctl spawn "$SIMULATOR_UDID" "$@"; }
-          spawn launchctl list | grep -iE "dasd|apsd|poster" || true
-          spawn launchctl print system 2>&1 | grep -iE "com.apple.(dasd|apsd)|PosterBoard" | head
-          for job in com.apple.dasd com.apple.apsd; do
-            for domain in system user/foreground "user/$(id -u)"; do
-              echo "== $domain/$job"; spawn launchctl bootout "$domain/$job"; echo "saída $?"
-            done
-          done
-          sleep 5
-          spawn launchctl list | grep -iE "dasd|apsd|poster" || true
       - name: The test
         run: |
-          set -uo pipefail
+          set +e
           run() {
             perl -e 'alarm shift; exec @ARGV' 1500 xcodebuild test-without-building \
               -project IronFlow.xcodeproj -scheme IronFlow -configuration Debug \
@@ -61,14 +47,43 @@ jobs:
       - name: What was animating
         if: always()
         run: |
-          set -uo pipefail
+          set +e
           xcrun simctl spawn "$SIMULATOR_UDID" log show --last 60m --style compact \
             --predicate 'subsystem == "br.com.fiolift.app" AND (category == "animation-probe" OR category == "interface-test-touches")' \
             | grep -E "Animacao\||Toque\|began" | sed -E 's/IronFlow\[([0-9]+):[0-9a-f]+\] \[[^]]*\]/\1/' | cut -c12-420
-      - name: How busy the simulator was
-        if: always()
+
+  fundo:
+    name: Simulador sem o trabalho de fundo
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ci/select-xcode.sh
+      - run: xcrun simctl list devices available | tail -n 40
+      - run: ci/boot-simulator.sh
+      - name: Stop it, and wait past the 18 minutes
         run: |
-          set -uo pipefail
-          top -l 2 -n 25 -o cpu -stats pid,command,cpu | tail -n 26
-          xcrun simctl spawn "$SIMULATOR_UDID" log show --last 40m --style compact --predicate 'process == "PosterBoard" OR process == "dasd"' \
-            | awk '{print substr($2,1,5), $4}' | sed 's/\[.*//' | sort | uniq -c | sort -k2 | tail -n 60
+          set +e
+          spawn() { xcrun simctl spawn "$SIMULATOR_UDID" "$@"; }
+          spawn launchctl list | grep -iE "dasd|apsd|poster"
+          spawn launchctl print system 2>&1 | head -5
+          spawn launchctl print user/foreground 2>&1 | head -5
+          stop() {
+            for domain in system user/foreground "user/$(id -u)" "gui/$(id -u)"; do
+              spawn launchctl bootout "$domain/$1"; code=$?; echo "bootout $domain/$1: $code"
+              [ "$code" = 0 ] && return
+            done
+            spawn launchctl remove "$1"; echo "remove $1: $?"
+          }
+          stop com.apple.dasd
+          stop com.apple.apsd
+          for _ in $(seq 1 15); do
+            sleep 120
+            date -u '+%H:%M:%S'
+            spawn launchctl list | grep -iE "com.apple.(dasd|apsd|PosterBoard)$" | tr '\n' ' '; echo
+            top -l 2 -n 6 -o cpu -stats command,cpu | tail -n 6 | tr '\n' ';'; echo
+          done
+          spawn log show --last 34m --style compact --predicate 'process CONTAINS "oster" OR process == "dasd" OR process == "apsd"' \
+            | awk '{print substr($2,1,5), $4}' | sed 's/\[.*//' | sort | uniq -c | sort -k2
