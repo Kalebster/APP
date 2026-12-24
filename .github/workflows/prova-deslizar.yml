@@ -10,22 +10,25 @@ on:
 permissions:
   contents: read
 
-env:
-  XCODE_PATH: /Applications/Xcode_26.6.app
-  XCODE_VERSION: "26.6"
-  XCODE_BUILD: 17F113
-  SIMULATOR_DESTINATION: "platform=iOS Simulator,arch=arm64,name=iPhone 17,OS=26.5"
-  DERIVED_DATA_PATH: build/DerivedData
-
 jobs:
   deslizar:
-    name: Deslizar ${{ matrix.registro }} registro
-    runs-on: macos-26
+    name: Deslizar ${{ matrix.registro }} registro, iOS ${{ matrix.ios }}
+    runs-on: ${{ matrix.image }}
     timeout-minutes: 80
     strategy:
       fail-fast: false
       matrix:
         registro: [com, sem]
+        ios: ["26.5", "27.2"]
+        include:
+          - {ios: "26.5", image: macos-26, xcode: "26.6", build: 17F113}
+          - {ios: "27.2", image: xcode-27, xcode: "27.3", build: 27C47}
+    env:
+      XCODE_PATH: /Applications/Xcode_${{ matrix.xcode }}.app
+      XCODE_VERSION: ${{ matrix.xcode }}
+      XCODE_BUILD: ${{ matrix.build }}
+      SIMULATOR_DESTINATION: "platform=iOS Simulator,arch=arm64,name=iPhone 17,OS=${{ matrix.ios }}"
+      DERIVED_DATA_PATH: build/DerivedData
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
