@@ -466,7 +466,9 @@ extension XCTestCase {
             } else {
                 frames.removeAll()
             }
-        } while Date() < deadline
+            // On a slow machine one reading alone took 14 s (run 51474294618): past the deadline, an element that
+            // was in place in every reading so far still gets the readings that are missing.
+        } while Date() < deadline || ((1..<3).contains(frames.count) && frames.allSatisfy { $0 == frames[0] })
         return false
     }
 

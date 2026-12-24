@@ -142,7 +142,7 @@ def report(finished, touches):
     lines += [
         f"De cada teste que falhou, os últimos {SHOWN_GESTURES} gestos e o que chegou à janela do app. "
         "Um toque que não chegou se perdeu antes do app; um que chegou sem nada acontecer depois é defeito do app. "
-        "As teclas do teclado ficam fora da janela e não são registradas.",
+        "O teclado (as teclas e o OK acima dele) e os avisos do iPhone ficam em outra janela: não são registrados.",
         "",
     ]
     for test in failed[:SHOWN_TESTS]:
