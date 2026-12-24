@@ -25,8 +25,16 @@ final class KeyboardProbeUITests: IronFlowUITestCase {
             }
             let target = try XCTUnwrap(found, "No field")
             let before = target.frame
-            target.tap()
-            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "No keyboard")
+            if round == 1 { image(name + " antes", in: app) }
+            var taps = 0
+            while taps < 3, !app.keyboards.firstMatch.exists {
+                taps += 1
+                target.tap()
+                _ = app.keyboards.firstMatch.waitForExistence(timeout: 8)
+                print("TECLADO|\(name)|\(round)|toque \(taps) em \(before)|teclado \(app.keyboards.firstMatch.exists)|agora \(target.frame)")
+                if !app.keyboards.firstMatch.exists { image(name + " sem teclado \(taps)", in: app) }
+            }
+            XCTAssertTrue(app.keyboards.firstMatch.exists, "No keyboard")
             let field = app.textFields.matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
             XCTAssertTrue(field.waitForExistence(timeout: 10), "No focus")
             func write(_ moment: String) {
