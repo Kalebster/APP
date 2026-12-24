@@ -38,27 +38,28 @@ jobs:
           sed -i '' 's/        TouchLog.startIfTesting()/        _ = TouchLog.category/' IronFlow/App/IronFlowApp.swift
           git diff --stat
           grep -c "_ = TouchLog.category" IronFlow/App/IronFlowApp.swift
+      # The simulators may take a while to show up on a machine that has just started.
+      - run: xcrun simctl list devices available | tail -n 40
       - run: ci/build-for-testing.sh
       - run: ci/boot-simulator.sh
-      - name: The test, 15 times on a free machine and 35 on a busy one
+      # Each round has a time limit, and what it did is printed as it goes: a round cut short still counts.
+      - name: The test, on a free machine and on a busy one
         run: |
           set -uo pipefail
           run() {
-            xcodebuild test-without-building -project IronFlow.xcodeproj -scheme IronFlow -configuration Debug \
+            perl -e 'alarm shift; exec @ARGV' "$3" xcodebuild test-without-building \
+              -project IronFlow.xcodeproj -scheme IronFlow -configuration Debug \
               -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -derivedDataPath "$DERIVED_DATA_PATH" \
               -only-testing:IronFlowUITests/DoubleTapUITests/testDeletingASwipedSetMarksNotTheNext \
-              -test-iterations "$1" CODE_SIGNING_ALLOWED=NO > "build/$2.log" 2>&1
+              -test-iterations "$1" CODE_SIGNING_ALLOWED=NO 2>&1 | tee "build/$2.log" \
+              | grep --line-buffered -E "' (passed|failed) \(|error: -\[" | cut -c1-300
+            echo "PROVA $2: $(grep -c "' passed (" "build/$2.log") passaram, $(grep -c "' failed (" "build/$2.log") falharam"
           }
           sysctl -n hw.ncpu
-          run 15 livre
+          run 10 livre 1020
           for _ in 1 2 3; do yes > /dev/null & done
-          run 35 ocupada
+          run 25 ocupada 2400
           kill $(jobs -p) || true
-          for name in livre ocupada; do
-            echo "PROVA $name: $(grep -c "' passed (" "build/$name.log") passaram, $(grep -c "' failed (" "build/$name.log") falharam"
-            grep -hE "error: -\[" "build/$name.log" | cut -c1-300 | sort | uniq -c || true
-            grep -hE "' (passed|failed) \(" "build/$name.log" | sed 's/.*Next\]. //' | tr '\n' ' '; echo
-          done
       - name: What each drag did
         if: always()
         run: |
