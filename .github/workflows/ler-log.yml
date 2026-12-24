@@ -1,0 +1,37 @@
+name: Ler o log de um CI
+
+# Temporary, only on the branch prova-deslizar, never merged: prints what a CI run kept about two interface
+# tests that failed with the record of the touches on (run 51474294618).
+on:
+  workflow_dispatch:
+  push:
+    branches: [prova-deslizar]
+    paths: [".github/workflows/ler-log.yml"]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  ler:
+    name: Ler o log
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        artifact: [screenshots-ui-2, screenshots-ui-3]
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: ${{ matrix.artifact }}
+          run-id: "51474294618"
+          github-token: ${{ github.token }}
+          path: shots
+      - run: |
+          set -uo pipefail
+          ls shots | grep -v -E '^[0-9]+-' || true
+          for file in shots/App*; do
+            echo "=== $file"
+            cut -c1-230 "$file" | head -n 260
+          done

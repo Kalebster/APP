@@ -1,0 +1,68 @@
+name: Prova do deslizar
+
+# Temporary, only on the branch prova-deslizar, never merged: does the record of the touches (TouchLog) keep a
+# set's swipe from staying open? The same test, many times, with and without it, on a machine kept busy.
+on:
+  push:
+    branches: [prova-deslizar]
+    paths-ignore: [".github/workflows/ler-log.yml"]
+
+permissions:
+  contents: read
+
+env:
+  XCODE_PATH: /Applications/Xcode_26.6.app
+  XCODE_VERSION: "26.6"
+  XCODE_BUILD: 17F113
+  SIMULATOR_DESTINATION: "platform=iOS Simulator,arch=arm64,name=iPhone 17,OS=26.5"
+  DERIVED_DATA_PATH: build/DerivedData
+
+jobs:
+  deslizar:
+    name: Deslizar ${{ matrix.registro }} registro
+    runs-on: macos-26
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        registro: [com, sem]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ci/select-xcode.sh
+      - name: Without the record
+        if: matrix.registro == 'sem'
+        run: |
+          set -euo pipefail
+          sed -i '' 's/        TouchLog.startIfTesting()/        _ = TouchLog.category/' IronFlow/App/IronFlowApp.swift
+          git diff --stat
+          grep -c "_ = TouchLog.category" IronFlow/App/IronFlowApp.swift
+      - run: ci/build-for-testing.sh
+      - run: ci/boot-simulator.sh
+      - name: The test, 15 times on a free machine and 35 on a busy one
+        run: |
+          set -uo pipefail
+          run() {
+            xcodebuild test-without-building -project IronFlow.xcodeproj -scheme IronFlow -configuration Debug \
+              -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -derivedDataPath "$DERIVED_DATA_PATH" \
+              -only-testing:IronFlowUITests/DoubleTapUITests/testDeletingASwipedSetMarksNotTheNext \
+              -test-iterations "$1" CODE_SIGNING_ALLOWED=NO > "build/$2.log" 2>&1
+          }
+          sysctl -n hw.ncpu
+          run 15 livre
+          for _ in 1 2 3; do yes > /dev/null & done
+          run 35 ocupada
+          kill $(jobs -p) || true
+          for name in livre ocupada; do
+            echo "PROVA $name: $(grep -c "' passed (" "build/$name.log") passaram, $(grep -c "' failed (" "build/$name.log") falharam"
+            grep -hE "error: -\[" "build/$name.log" | cut -c1-300 | sort | uniq -c || true
+            grep -hE "' (passed|failed) \(" "build/$name.log" | sed 's/.*Next\]. //' | tr '\n' ' '; echo
+          done
+      - name: What each drag did
+        if: always()
+        run: |
+          set -uo pipefail
+          xcrun simctl spawn "$SIMULATOR_UDID" log show --last 80m --style compact \
+            --predicate 'subsystem == "br.com.fiolift.app" AND (category == "swipe-proof" OR category == "interface-test-touches")' \
+            | grep -E "Deslizar\||Toque\|" | sed -E 's/IronFlow\[([0-9]+):[0-9a-f]+\] \[[^]]*\]/\1/' | cut -c12-260

@@ -697,11 +697,13 @@ struct SessionView: View {
 
     /// A set row started moving: the keyboard goes, saving what was typed, and another open row closes.
     private func beginSwipe() {
+        SwipeProof.log("screen: begin")
         focusedField = nil
         openSwipe = nil
     }
 
     private func swipeOpenChanged(_ log: SetLog, frame: CGRect?) {
+        SwipeProof.log("screen: open changed to \(String(describing: frame))")
         if let frame {
             openSwipe = OpenSwipe(setID: log.id, frame: frame)
         } else if openSwipe?.setID == log.id {

@@ -1,5 +1,14 @@
+import OSLog
 import SwiftUI
 import UIKit
+
+/// Temporary, only on the branch prova-deslizar: what the row did with a drag.
+enum SwipeProof {
+    private static let logger = Logger(subsystem: AppLog.subsystem, category: "swipe-proof")
+    static func log(_ text: String) {
+        logger.notice("Deslizar|\(text, privacy: .public)")
+    }
+}
 
 /// Swiping a set of the session in progress, as in the model: to the left, "Apagar" (red); to the right,
 /// "Copiar" (blue). Released past 60 points, the row stays open with the button in view (84 points);
@@ -178,6 +187,7 @@ struct SetSwipeRow<Content: View>: View {
         guard isDragging else { return }
         isDragging = false
         let position = SetSwipe.offset(base: base, translation: translation, width: width)
+        SwipeProof.log("release \(SetSwipe.release(offset: position, width: width, isCancelled: isCancelled)) position \(position) base \(base) width \(width) frame \(frame)")
         switch SetSwipe.release(offset: position, width: width, isCancelled: isCancelled) {
         case .act(let side):
             // The row goes all the way out, and then acts.
@@ -212,6 +222,7 @@ struct SetSwipeRow<Content: View>: View {
 
     /// The row slides back; the layer goes once it is covered.
     private func close() {
+        SwipeProof.log("close, offset \(offset)")
         withAnimation(.easeOut(duration: 0.22)) {
             offset = 0
         } completion: {
@@ -255,13 +266,16 @@ private struct HorizontalPanGesture: UIGestureRecognizerRepresentable {
         let translation = recognizer.translation(in: recognizer.view).x
         switch recognizer.state {
         case .began:
+            SwipeProof.log("began \(translation) v \(recognizer.velocity(in: recognizer.view).x)")
             onBegin()
             onChange(translation)
         case .changed:
             onChange(translation)
         case .ended:
+            SwipeProof.log("ended \(translation)")
             onEnd(translation, false)
         case .cancelled, .failed:
+            SwipeProof.log("cancelled or failed \(translation) state \(recognizer.state.rawValue)")
             onEnd(translation, true)
         default:
             break
@@ -306,7 +320,10 @@ struct SetSwipeDismissLayer: View {
             .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { origin = $0 }
             .gesture(
                 DragGesture(minimumDistance: 0)
-                    .onChanged { _ in onClose() }
+                    .onChanged { value in
+                        SwipeProof.log("layer closed it at \(value.location), started at \(value.startLocation), hole \(hole)")
+                        onClose()
+                    }
             )
             .accessibilityHidden(true)
     }
