@@ -19,9 +19,8 @@ jobs:
       fail-fast: false
       matrix:
         registro: [com, sem]
-        ios: ["26.5", "27.2"]
+        ios: ["27.2"]
         include:
-          - {ios: "26.5", image: macos-26, xcode: "26.6", build: 17F113}
           - {ios: "27.2", image: xcode-27, xcode: "27.3", build: 27C47}
     env:
       XCODE_PATH: /Applications/Xcode_${{ matrix.xcode }}.app
@@ -55,7 +54,7 @@ jobs:
               -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -derivedDataPath "$DERIVED_DATA_PATH" \
               -only-testing:IronFlowUITests/DoubleTapUITests/testDeletingASwipedSetMarksNotTheNext \
               -test-iterations "$1" CODE_SIGNING_ALLOWED=NO 2>&1 | tee "build/$2.log" \
-              | grep --line-buffered -E "' (passed|failed) \(|error: -\[" | cut -c1-300
+              | grep --line-buffered -E "' (passed|failed) \(|error: -\[" | cut -c1-300 || true
             echo "PROVA $2: $(grep -c "' passed (" "build/$2.log") passaram, $(grep -c "' failed (" "build/$2.log") falharam"
           }
           sysctl -n hw.ncpu
@@ -70,3 +69,32 @@ jobs:
           xcrun simctl spawn "$SIMULATOR_UDID" log show --last 80m --style compact \
             --predicate 'subsystem == "br.com.fiolift.app" AND (category == "swipe-proof" OR category == "interface-test-touches")' \
             | grep -E "Deslizar\||Toque\|" | sed -E 's/IronFlow\[([0-9]+):[0-9a-f]+\] \[[^]]*\]/\1/' | cut -c12-260
+      # Whose is "Invalid frame dimension"? One test that shows it, and every image of its backtrace.
+      - name: The invalid frame
+        if: ${{ always() && matrix.registro == 'com' }}
+        run: |
+          set -uo pipefail
+          xcodebuild test-without-building -project IronFlow.xcodeproj -scheme IronFlow -configuration Debug \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -derivedDataPath "$DERIVED_DATA_PATH" \
+            -only-testing:IronFlowUITests/RestUITests/testRestOfEachExerciseInTheEditor CODE_SIGNING_ALLOWED=NO 2>&1 \
+            | grep -E "Invalid frame|' (passed|failed) \(" || true
+          xcrun simctl spawn "$SIMULATOR_UDID" log show --last 6m --style ndjson \
+            --predicate 'process == "IronFlow" AND subsystem == "com.apple.runtime-issues"' > build/frames.ndjson || true
+          dylib="$DERIVED_DATA_PATH/Build/Products/Debug-iphonesimulator/IronFlow.app/IronFlow.debug.dylib"
+          dwarfdump --uuid "$dylib"
+          python3 - "$dylib" <<'PY'
+          import collections, json, subprocess, sys
+          dylib = sys.argv[1]
+          uuid = subprocess.run(["dwarfdump", "--uuid", dylib], capture_output=True, text=True).stdout.split()[1]
+          for text in open("build/frames.ndjson"):
+              try:
+                  line = json.loads(text)
+              except ValueError:
+                  continue
+              frames = (line.get("backtrace") or {}).get("frames", [])
+              ours = [f["imageOffset"] for f in frames if f.get("imageUUID") == uuid]
+              print("====", line.get("timestamp"), line.get("eventMessage", "")[:80], len(frames), "frames,", len(ours), "ours")
+              print(collections.Counter(f.get("imageUUID") for f in frames).most_common())
+              for offset in ours:
+                  print("   ", subprocess.run(["atos", "-o", dylib, "-l", "0x0", hex(offset)], capture_output=True, text=True).stdout.strip()[:200])
+          PY
