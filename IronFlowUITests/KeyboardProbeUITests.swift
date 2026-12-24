@@ -15,9 +15,15 @@ final class KeyboardProbeUITests: IronFlowUITestCase {
 
     @MainActor
     private func measure(_ name: String, _ fields: XCUIElementQuery, in app: XCUIApplication) throws {
-        for round in 1...3 {
-            for _ in 0..<4 { dragUp(in: app) }
-            let target = try XCTUnwrap(fields.allElementsBoundByIndex.last { $0.isHittable }, "No field")
+        for round in 1...2 {
+            for _ in 0..<5 { dragUp(in: app) }
+            var found = fields.allElementsBoundByIndex.last { $0.isHittable }
+            for _ in 0..<4 where found == nil {
+                let origin = app.coordinate(withNormalizedOffset: .zero)
+                origin.withOffset(CGVector(dx: 200, dy: 400)).press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: 200, dy: 560)))
+                found = fields.allElementsBoundByIndex.last { $0.isHittable }
+            }
+            let target = try XCTUnwrap(found, "No field")
             let before = target.frame
             target.tap()
             XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "No keyboard")
@@ -28,27 +34,31 @@ final class KeyboardProbeUITests: IronFlowUITestCase {
                 print("TECLADO|\(name)|\(round)|\(moment)|antes \(before.minY)-\(before.maxY)|campo \(field.frame.minY)-\(field.frame.maxY)|OK \(ok.minY)-\(ok.maxY)|teclado \(app.keyboards.firstMatch.frame.minY)|folga \(ok.minY - field.frame.maxY)")
             }
             write("aberto")
+            if round == 1 { image(name + " aberto", in: app) }
             field.typeText("8")
             write("digitado")
             // Only here, in a probe: whether the list still moves by itself afterwards.
             _ = app.buttons["não existe"].waitForExistence(timeout: 4)
             write("4 s depois")
-            if round == 1 {
-                let shot = app.screenshot().image
-                let size = CGSize(width: shot.size.width, height: shot.size.height)
-                let format = UIGraphicsImageRendererFormat()
-                format.scale = 1
-                let small = UIGraphicsImageRenderer(size: size, format: format).image { _ in shot.draw(in: CGRect(origin: .zero, size: size)) }
-                let text = small.jpegData(compressionQuality: 0.6)?.base64EncodedString() ?? ""
-                var index = text.startIndex
-                while index < text.endIndex {
-                    let end = text.index(index, offsetBy: 3000, limitedBy: text.endIndex) ?? text.endIndex
-                    print("IMAGEM|\(name)|\(text[index..<end])")
-                    index = end
-                }
-            }
+            if round == 1 { image(name + " digitado", in: app) }
             app.buttons["OK"].tap()
             XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Keyboard still shown")
+        }
+    }
+
+    @MainActor
+    private func image(_ name: String, in app: XCUIApplication) {
+        let shot = app.screenshot().image
+        let size = CGSize(width: shot.size.width, height: shot.size.height)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let small = UIGraphicsImageRenderer(size: size, format: format).image { _ in shot.draw(in: CGRect(origin: .zero, size: size)) }
+        let text = small.jpegData(compressionQuality: 0.6)?.base64EncodedString() ?? ""
+        var index = text.startIndex
+        while index < text.endIndex {
+            let end = text.index(index, offsetBy: 3000, limitedBy: text.endIndex) ?? text.endIndex
+            print("IMAGEM|\(name)|\(text[index..<end])")
+            index = end
         }
     }
 
@@ -63,13 +73,12 @@ final class KeyboardProbeUITests: IronFlowUITestCase {
     private func editor(_ margin: String) throws {
         let app = launchOnTab("Treinos", seed: [push], extraArguments: ["-probe-keyboard-margin", margin])
         openWorkout(named: "Push", in: app)
-        try measure("editor \(margin)", app.textFields.matching(NSPredicate(format: "identifier BEGINSWITH 'workout.set.reps'")), in: app)
+        try measure("editor \(margin)", app.textFields.matching(NSPredicate(format: "identifier == 'workout.set.max'")), in: app)
     }
 
     @MainActor func testSession16() throws { try session("16") }
     @MainActor func testSession40() throws { try session("40") }
     @MainActor func testSession50() throws { try session("50") }
-    @MainActor func testSession60() throws { try session("60") }
     @MainActor func testEditor16() throws { try editor("16") }
     @MainActor func testEditor50() throws { try editor("50") }
 

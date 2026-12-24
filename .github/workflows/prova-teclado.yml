@@ -64,7 +64,7 @@ jobs:
           perl -e 'alarm shift; exec @ARGV' 2400 xcodebuild test-without-building \
             -project IronFlow.xcodeproj -scheme IronFlow -configuration Debug \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -derivedDataPath "$DERIVED_DATA_PATH" \
-            -only-testing:IronFlowUITests/KeyboardProbeUITests CODE_SIGNING_ALLOWED=NO > build/probe.log 2>&1
+            -only-testing:IronFlowUITests/KeyboardProbeUITests/testEditor16 -only-testing:IronFlowUITests/KeyboardProbeUITests/testEditor50 CODE_SIGNING_ALLOWED=NO > build/probe.log 2>&1
           grep -E "TECLADO\||' (passed|failed) \(|error: -\[" build/probe.log | cut -c1-400
           echo "=== imagens"
           grep "IMAGEM|" build/probe.log
