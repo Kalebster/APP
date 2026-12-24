@@ -44,6 +44,11 @@ jobs:
           for part in nada rest one toasts commit interactive tab group notrans nada; do
             TEST_RUNNER_PROBE_ARGS="-probe-frames -probe-$part" ci/prova.sh "$part" 300 1 KeyboardUITests/testTheOKStaysBelowTheFieldInTheSession
           done
+      - name: Why the editor sometimes stops 54 points before its end
+        run: |
+          for turn in 1 2 3 4; do
+            TEST_RUNNER_PROBE_ARGS="-probe-frames -probe-scroll" ci/prova.sh "editor-$turn" 300 1 KeyboardUITests/testTheOKStaysBelowTheFieldInTheEditor
+          done
       - name: Images
         if: always()
         run: |

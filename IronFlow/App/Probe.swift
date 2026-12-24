@@ -35,6 +35,22 @@ final class FrameProbe: NSObject {
         let center = NotificationCenter.default
         center.addObserver(shared, selector: #selector(opens), name: UIResponder.keyboardWillShowNotification, object: nil)
         center.addObserver(shared, selector: #selector(closes), name: UIResponder.keyboardWillHideNotification, object: nil)
+        followTheListIfAsked()
+    }
+
+    static func followTheListIfAsked() {
+        guard Probe.has("scroll") else { return }
+        Task { @MainActor in
+            while true {
+                try? await Task.sleep(for: .milliseconds(300))
+                let top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first.flatMap(topList)
+                if top !== shared.list {
+                    shared.list = top
+                    Probe.write("TECLADO lista \(shared.now)", to: "frames")
+                }
+                shared.startLink()
+            }
+        }
     }
 
     @objc private func opens() { mark("abre") }
@@ -44,6 +60,10 @@ final class FrameProbe: NSObject {
         Probe.write("TECLADO \(name) \(now)", to: "frames")
         everyFrameUntil = CACurrentMediaTime() + 0.9
         list = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first.flatMap(Self.topList)
+        startLink()
+    }
+
+    private func startLink() {
         guard link == nil else { return }
         link = CADisplayLink(target: self, selector: #selector(tick))
         link?.add(to: .main, forMode: .common)
@@ -54,7 +74,7 @@ final class FrameProbe: NSObject {
     @objc private func tick() {
         guard let list else { return }
         let shown = list.layer.presentation()?.bounds.origin.y ?? list.contentOffset.y
-        let text = String(format: "%.1f|%.1f|%.1f|%.1f", shown, list.contentOffset.y, list.adjustedContentInset.bottom, list.contentSize.height)
+        let text = String(format: "%.1f|%.1f|%.1f|%.1f%@", shown, list.contentOffset.y, list.adjustedContentInset.bottom, list.contentSize.height, list.isDragging ? "d" : "")
         guard text != last || CACurrentMediaTime() < everyFrameUntil else { return }
         last = text
         Probe.write("\(now)|\(text)", to: "frames")
