@@ -33,14 +33,16 @@ final class PerformanceUITests: IronFlowUITestCase, CountsByPeriod {
         XCTAssertTrue(element("home.header", in: app).waitForExistence(timeout: 180), "Início not shown after writing the 3 years")
         app.terminate()
 
-        let probe = ProcessInfo.processInfo.environment["PROBE_NO_TOUCHES"] == "1" ? ["-probe-no-touches"] : []
+        let probe = [String]()
         let emptyArguments = ["-ui-testing", "-ui-store", empty, "-ui-perf", "-ui-perf-empty"] + probe + periodNowArguments
         let arguments = ["-ui-testing", "-ui-store", store, "-ui-perf"] + probe + periodNowArguments
         for opening in 1...openings {
             open(withoutData, with: emptyArguments)
+            touchTheGlass(of: withoutData)
             scrollTheHome(of: withoutData)
             withoutData.terminate()
             open(app, with: arguments)
+            touchTheGlass(of: app)
             scrollTheHome(of: app)
             app.terminate()
         }
@@ -53,6 +55,20 @@ final class PerformanceUITests: IronFlowUITestCase, CountsByPeriod {
         app.launch()
         XCTAssertTrue(element("home.header", in: app).waitForExistence(timeout: 30), "Início not shown")
         XCTAssertTrue(element("home.metric.bodyWeight", in: app).waitForExistence(timeout: 10), "Indicators not shown")
+    }
+
+    /// Where the glass buttons are and, with PROBE_WARM, a first touch on one before the scrollings, which leaves
+    /// it sideways and so does nothing.
+    @MainActor
+    private func touchTheGlass(of app: XCUIApplication) {
+        for name in ["home.chooseWorkout", "home.startFree", "home.today.menu"] {
+            let button = app.buttons[name]
+            print("BOTAO \(name) \(button.exists ? "\(button.frame)" : "não há")")
+        }
+        guard ProcessInfo.processInfo.environment["PROBE_WARM"] == "1" else { return }
+        let start = app.buttons["home.startFree"].coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
+        start.press(forDuration: 0.4, thenDragTo: start.withOffset(CGVector(dx: -200, dy: 0)))
+        XCTAssertTrue(element("home.header", in: app).exists, "The Início left")
     }
 
     /// Six scrollings of the Início: three down its content and three back. `ci/performance.py` compares each

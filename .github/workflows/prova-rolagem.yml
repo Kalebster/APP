@@ -30,29 +30,23 @@ jobs:
       - run: mkdir -p build/diagnostics && xcrun simctl list devices available > /dev/null
       - run: ci/build-for-testing.sh SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule
       - run: ci/boot-simulator.sh
-      - name: With and without the record of the touches
+      - name: As it is, and with a first touch on the glass before the scrollings
         run: |
           set +e
-          for without in 0 1; do
-            rm -f /tmp/iron-stalls.txt
-            TEST_RUNNER_PROBE_NO_TOUCHES=$without perl -e 'alarm shift; exec @ARGV' 1200 xcodebuild test-without-building \
+          for warm in 0 1 0 1; do
+            n=$((n + 1))
+            rm -f /tmp/iron-stalls.txt; start="$(date '+%Y-%m-%d %H:%M:%S')"
+            TEST_RUNNER_PROBE_WARM=$warm perl -e 'alarm shift; exec @ARGV' 1200 xcodebuild test-without-building \
               -project IronFlow.xcodeproj -scheme IronFlow -configuration Debug \
               -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -derivedDataPath "$DERIVED_DATA_PATH" \
-              -only-testing:IronFlowUITests/PerformanceUITests CODE_SIGNING_ALLOWED=NO > "build/test-$without.log" 2>&1
-            echo "PROVA sem registro dos toques=$without: $(grep -c "' passed (" "build/test-$without.log") passou, $(grep -c "' failed (" "build/test-$without.log") falhou"
-            grep -E "error: -\[" "build/test-$without.log" | cut -c1-300
-            cp /tmp/iron-stalls.txt "build/stalls-$without.txt"
-          done
-      - name: The frames that came late
-        if: always()
-        run: |
-          set +e
-          for without in 0 1; do
-            echo "======== sem registro dos toques=$without"
-            grep -vE '^  AMOSTRA' "build/stalls-$without.txt"
-          done
-          for without in 0 1; do
-            echo "======== o que o app fazia, sem registro dos toques=$without"
-            xcrun swift-demangle -compact < "build/stalls-$without.txt" > build/named.txt
-            python3 -I ci/stall-tree.py build/named.txt
+              -only-testing:IronFlowUITests/PerformanceUITests CODE_SIGNING_ALLOWED=NO > "build/test-$n.log" 2>&1
+            echo "======== RODADA $n, primeiro toque no vidro antes=$warm: $(grep -c "' passed (" "build/test-$n.log") passou, $(grep -c "' failed (" "build/test-$n.log") falhou"
+            grep -E "error: -\[" "build/test-$n.log" | cut -c1-300
+            grep -E "^BOTAO" "build/test-$n.log" | sort | uniq -c
+            cat /tmp/iron-stalls.txt | grep -vE '^  AMOSTRA'
+            xcrun simctl spawn "$SIMULATOR_UDID" log show --start "$start" --style ndjson \
+              --predicate 'subsystem == "br.com.fiolift.app" AND category == "performance"' > "build/perf-$n.ndjson"
+            python3 ci/performance.py "build/perf-$n.ndjson" --output "build/perf-$n.json" | grep -E "^\| (Início|Com 3|Sem dados|\*\*|Rolagem|Abertura)"
+            xcrun simctl spawn "$SIMULATOR_UDID" log show --start "$start" --style ndjson \
+              --predicate 'category == "interface-test-touches"' | grep -oE 'Toque[|](began|ended|cancelled)[|][0-9|]+[A-Za-z]*' | sort | uniq -c | sort -rn | head -20
           done
