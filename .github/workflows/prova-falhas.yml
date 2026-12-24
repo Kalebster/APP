@@ -86,7 +86,7 @@ jobs:
           kill "$watcher" 2>/dev/null
           echo "PROVA $TEST: $(grep -c "' passed (" build/test.log) passaram, $(grep -c "' failed (" build/test.log) falharam, $(grep -c 'animations complete notification not received' build/test.log) esperas de 60 s"
           grep -E "error: -\[" build/test.log | cut -c1-300
-          echo "ÚLTIMA RODADA"; tac build/test.log | awk '{print} /'"'"' started/{exit}' | tac | cut -c1-200 | grep -vE "Checking (existence|\`)|Get all|Snapshotting" | tail -150
+          echo "ÚLTIMA RODADA"; tail -r build/test.log | awk '{print} /'"'"' started/{exit}' | tail -r | cut -c1-200 | grep -vE "Checking (existence|\`)|Get all|Snapshotting" | tail -150
           ls -la build/samples
       - name: The result
         if: always()
