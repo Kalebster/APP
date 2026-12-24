@@ -89,6 +89,7 @@
       "SessionScreenUITests/testSetDoneWithoutALoadShowsADashAndTakesOne": 32.7,
       "SessionScreenUITests/testTypedLoadIsKeptWhenItsRowLeavesTheScreenAndTheKeyboardLeavesTheFieldInSight": 70.2,
       "SetSwipeUITests/testReleasedPastSixtyPointsTheButtonStaysAndATouchElsewhereCloses": 62.2,
+      "SetSwipeUITests/testTheSwipeCountsFromWhereTheFingerTouched": 55.0,
       "WeeklyPlanUITests/testRestDayAndDeletedWorkout": 119.3,
       "WorkoutUITests/testDoubleTapOnAddAddsExercisesOnce": 51.7,
       "WorkoutUITests/testStartFromTheEditor": 29.3,
@@ -189,6 +190,7 @@
   "ios26": [
     "SessionUITests",
     "SessionScreenUITests",
+    "SetSwipeUITests/testTheSwipeCountsFromWhereTheFingerTouched",
     "RestUITests",
     "HistoryUITests",
     "HistoryEditUITests",
