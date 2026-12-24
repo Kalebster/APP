@@ -462,7 +462,7 @@ def main():
     command.set_defaults(run=complete)
     command = commands.add_parser("balance")
     command.add_argument("executed", nargs="+")
-    command.add_argument("--parts", type=int, default=3)
+    command.add_argument("--parts", type=int, default=4)
     command.add_argument("--only-runs", action="store_true", help="ignore the tests of the current parts")
     command.set_defaults(run=balance)
     args = parser.parse_args()

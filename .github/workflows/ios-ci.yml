@@ -59,18 +59,18 @@ env:
   UNIT_RESULT_BUNDLE_PATH: build/UnitTestResults.xcresult
 
 jobs:
-  # The interface tests, split in 3 parts that run at the same time, each on its own machine.
+  # The interface tests, split in 4 parts that run at the same time, each on its own machine.
   # ci/ui-test-shards.json puts every test in exactly one part, balanced by the time each test took in
   # recent runs. Every machine builds for itself: the build (about 2 minutes) is shorter than booting the
   # simulator (about 3), and machines sharing one build could only start after it, plus its upload and
-  # download. One machine with all 78 tests took 50 to 60 minutes; a part takes about 16 plus about 8 of
-  # build, boot and results. Started by hand with tests typed, this job is instead the short diagnostic
+  # download. On iOS 27.2 the tests take 1.2 to 1.3 times as long as on 26.5: in 3 parts, each would take some
+  # 79 minutes, past the limit below; in 4, about 45 of tests plus 10 of build, boot and results. Started by hand with tests typed, this job is instead the short diagnostic
   # run: one machine runs only those tests, and the other jobs do not run.
   ui-tests:
-    name: ${{ matrix.part == 'diagnostico' && 'Diagnóstico — rodada curta (não vale como CI da etapa)' || format('UI tests {0}/3 (iPhone 17)', matrix.part) }}
+    name: ${{ matrix.part == 'diagnostico' && 'Diagnóstico — rodada curta (não vale como CI da etapa)' || format('UI tests {0}/4 (iPhone 17)', matrix.part) }}
     runs-on: xcode-27
-    # A part took 23 to 28 minutes in its first runs and about 54 minutes green by the end of the Histórico's
-    # part 2, past 60 when a test failed (with the 5 minutes of the simulator log). 75, as the job of the
+    # A part is expected to take about 55 minutes, more when a test fails (with the 5 minutes of the simulator
+    # log). 75, as the job of the
     # screen widths, leave room for a slow machine plus the log, so the results are still uploaded. The
     # short run is limited to about 60 minutes of tests by ci/ui_tests.py.
     timeout-minutes: ${{ matrix.part == 'diagnostico' && 90 || 75 }}
@@ -78,7 +78,7 @@ jobs:
       # A part that fails does not stop the others, so every test still gets a result.
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.testes && '["diagnostico"]' || '["1", "2", "3"]') }}
+        part: ${{ fromJSON(inputs.testes && '["diagnostico"]' || '["1", "2", "3", "4"]') }}
 
     steps:
       - name: Check out repository
@@ -288,18 +288,18 @@ jobs:
   # screenshots carry the width in the name ("143-exercises-muscles-375"), and they go to ci-screenshots
   # with the others. The machine may not have these simulators: the one of the job is then created, on the
   # same iOS as the other jobs. Its tests are not counted by ui-tests-complete, which checks the parts.
-  # GitHub's free plan runs at most 5 macOS jobs at once: one width at a time, so the first starts with the 3
-  # parts and unit-and-release, and ios-26, which waits for the app of that one, still finds a machine.
+  # GitHub's free plan runs at most 5 macOS jobs at once: the 4 parts and unit-and-release take them first, and
+  # the other jobs share the machines as those end.
   ui-widths:
     name: ${{ inputs.testes && format('UI tests {0} pt (não roda na rodada curta)', matrix.width) || format('UI tests {0} pt ({1})', matrix.width, matrix.device) }}
-    if: ${{ !inputs.testes }}
+    needs: unit-and-release
+    if: ${{ !cancelled() && !inputs.testes }}
     runs-on: xcode-27
     # Build, simulator, 3 to 10 minutes of warm-up and about 24 minutes of tests: some 50 minutes; 75
     # leave room for a slow machine.
     timeout-minutes: 75
     strategy:
       fail-fast: false
-      max-parallel: 1
       matrix:
         include:
           - width: 375
@@ -895,9 +895,11 @@ jobs:
           RELEASE_OUTCOME: ${{ steps.build_release.outcome }}
         run: python3 ci/ci_diagnostics.py
 
-  # The oldest iOS the app runs on, which the image of Xcode 27 does not have: on the image of iOS 26.5, the same
-  # app and tests that unit-and-release built with Xcode 27 (the app people install), run by the Xcode of that
-  # image. Every unit test, the migration among them, and the interface tests listed under "ios26" in
+  # The oldest iOS the app runs on, which the image of Xcode 27 does not have: on the image of iOS 26.5, the app
+  # that unit-and-release built with Xcode 27 (the app people install), run by the Xcode of that image. The
+  # interface tests come with it. The unit tests of Xcode 27 do not load there (they ask for its own Testing, and
+  # crash even with it beside them: run 51487869411), so Xcode 26.6 builds them and the app of Xcode 27 takes the
+  # place of the one built with them. Every unit test, the migration among them, and the interface tests listed under "ios26" in
   # ci/ui-test-shards.json: sheets, menus, keyboard, starting and finishing a workout, the rest and the Histórico.
   # Their screenshots carry "-ios26" in the name. ui-tests-complete does not count them.
   ios-26:
@@ -905,7 +907,7 @@ jobs:
     needs: unit-and-release
     if: ${{ !cancelled() && !inputs.testes }}
     runs-on: macos-26
-    # Download, simulator, about 5 minutes of unit tests and 32 of interface tests: some 50 minutes.
+    # Download, build, simulator, about 2 minutes of unit tests and 32 of interface tests: some 50 minutes.
     timeout-minutes: 75
     env:
       XCODE_PATH: /Applications/Xcode_26.6.app
@@ -940,10 +942,9 @@ jobs:
         id: package
         run: |
           set -euo pipefail
-          mkdir -p "$DERIVED_DATA_PATH/Build"
-          tar -xzf build/package/products.tgz -C "$DERIVED_DATA_PATH/Build"
+          tar -xzf build/package/products.tgz -C build/package
           rm build/package/products.tgz
-          info="$DERIVED_DATA_PATH/Build/Products/Debug-iphonesimulator/IronFlow.app/Info.plist"
+          info="build/package/Products/Debug-iphonesimulator/IronFlow.app/Info.plist"
           sdk="$(plutil -extract DTSDKName raw "$info")"
           minimum="$(plutil -extract MinimumOSVersion raw "$info")"
           echo "SDK $sdk, minimum iOS $minimum"
@@ -951,12 +952,31 @@ jobs:
             echo "::error::Expected an app of the iOS 27 SDK that asks for iOS 26.0."
             exit 1
           fi
-          runs=("$DERIVED_DATA_PATH"/Build/Products/*.xctestrun)
+          runs=(build/package/Products/*.xctestrun)
           if [ "${#runs[@]}" -ne 1 ] || [ ! -f "${runs[0]}" ]; then
             echo "::error::Expected one .xctestrun in the package, found: ${runs[*]}"
             exit 1
           fi
           echo "XCTESTRUN=${runs[0]}" >> "$GITHUB_ENV"
+
+      - name: Build the unit tests with Xcode 26.6
+        id: build_for_testing
+        run: ci/build-for-testing.sh
+
+      # The unit tests run inside the app: only their bundle stays from the build of Xcode 26.6. The code of both
+      # apps is the same, and the check says which one is there.
+      - name: Put the app of Xcode 27 around the unit tests
+        id: swap
+        run: |
+          set -euo pipefail
+          products="$DERIVED_DATA_PATH/Build/Products/Debug-iphonesimulator"
+          mv "$products/IronFlow.app" build/IronFlow-26.app
+          ditto build/package/Products/Debug-iphonesimulator/IronFlow.app "$products/IronFlow.app"
+          rm -rf "$products/IronFlow.app/PlugIns"
+          ditto build/IronFlow-26.app/PlugIns "$products/IronFlow.app/PlugIns"
+          sdk="$(plutil -extract DTSDKName raw "$products/IronFlow.app/Info.plist")"
+          echo "App of $sdk with the unit tests of Xcode $XCODE_VERSION"
+          [[ "$sdk" == iphonesimulator27* ]]
 
       - name: Boot simulator
         id: simulator
@@ -968,10 +988,14 @@ jobs:
           set -euo pipefail
           source ci/record-step.sh unit_tests || true
           xcodebuild test-without-building \
-            -xctestrun "$XCTESTRUN" \
+            -project IronFlow.xcodeproj \
+            -scheme IronFlow \
+            -configuration Debug \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -derivedDataPath "$DERIVED_DATA_PATH" \
             -resultBundlePath "$UNIT_RESULT_BUNDLE_PATH" \
             -skip-testing:IronFlowUITests \
+            CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee build/unit-test.log
 
       # The unit tests, which run inside the app, already opened it on this simulator. Runs even when one of
