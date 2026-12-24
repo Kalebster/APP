@@ -56,6 +56,9 @@ def finished_tests(path):
             if not activity:
                 continue
             seconds, indent, text = float(activity.group(1)), len(activity.group(2)), activity.group(3)
+            # Written with no indentation in the middle of a gesture: it is not the gesture.
+            if text.startswith("App animations complete notification not received"):
+                continue
             start = START.match(text)
             if start:
                 current["start"] = datetime.strptime(start.group(1), "%Y-%m-%d %H:%M:%S.%f").astimezone()

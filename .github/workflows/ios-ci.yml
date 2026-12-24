@@ -186,6 +186,8 @@ jobs:
 
       # When tests fail, the simulator's system log of the run is kept with the build logs.
       # Bounded so this optional diagnostic cannot use up the job's time; it never replaces the test failure.
+      # Without the two services that write most of the log (some 100 thousand lines a minute on iOS 27, with no Apple
+      # server to reach): with them the log took longer than its 5 minutes.
       - name: Collect simulator log
         if: ${{ !cancelled() && steps.ui_tests.outcome == 'failure' }}
         continue-on-error: true
@@ -193,6 +195,7 @@ jobs:
         run: |
           set -euo pipefail
           xcrun simctl spawn "$SIMULATOR_UDID" log show --last 45m --style compact \
+            --predicate 'process != "apsd" AND process != "trustd"' \
             > build/diagnostics/simulator-system.log 2>&1
           ls -la build/diagnostics/simulator-system.log
 
@@ -272,7 +275,7 @@ jobs:
         if: always()
         continue-on-error: true
         env:
-          DIAGNOSTICS_TITLE: ${{ matrix.part == 'diagnostico' && 'rodada curta de diagnóstico' || format('testes de interface, parte {0} de 3', matrix.part) }}
+          DIAGNOSTICS_TITLE: ${{ matrix.part == 'diagnostico' && 'rodada curta de diagnóstico' || format('testes de interface, parte {0} de 4', matrix.part) }}
           BUILD_OUTCOME: ${{ steps.build_for_testing.outcome }}
           SIMULATOR_OUTCOME: ${{ steps.simulator.outcome }}
           WARMUP_OUTCOME: ${{ steps.warmup.outcome }}
@@ -734,6 +737,7 @@ jobs:
         run: |
           set -euo pipefail
           xcrun simctl spawn "$SIMULATOR_UDID" log show --last 45m --style compact \
+            --predicate 'process != "apsd" AND process != "trustd"' \
             > build/diagnostics/simulator-system.log 2>&1
           ls -la build/diagnostics/simulator-system.log
 
@@ -1032,6 +1036,7 @@ jobs:
         run: |
           set -euo pipefail
           xcrun simctl spawn "$SIMULATOR_UDID" log show --last 60m --style compact \
+            --predicate 'process != "apsd" AND process != "trustd"' \
             > build/diagnostics/simulator-system.log 2>&1
           ls -la build/diagnostics/simulator-system.log
 
