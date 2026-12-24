@@ -127,11 +127,11 @@ struct RootView: View {
         // stays (switches, the text cursor).
         .tint(Theme.Colors.selectedTab)
         // "Criar treino novo" of "Adicionar a um treino": the Treinos tab, with the new workout's editor.
-        .environment(\.openWorkoutEditor) { workout in
+        .environment(\.openWorkoutEditor, OpenWorkoutEditorAction { workout in
             openedSession = nil
             selectedTab = .workouts
             requestedWorkout = workout
-        }
+        })
         .fullScreenCover(item: $openedSession, onDismiss: offerPlanUpdate) { session in
             SessionView(session: session, rest: rest) { update in
                 showHomeAfterFinishing()
