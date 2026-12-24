@@ -13,6 +13,10 @@ struct IronFlowApp: App {
     @State private var store: Result<ModelContainer, any Error>
 
     init() {
+        #if DEBUG
+        // Test hook: the touches that reach the window go to the log in the interface tests (`-ui-testing`).
+        TouchLog.startIfTesting()
+        #endif
         _store = State(initialValue: Self.loadStore())
     }
 
