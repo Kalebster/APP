@@ -1,7 +1,7 @@
 {
   "about": [
     "Divisão dos testes de interface entre as máquinas do CI: cada teste fica em exatamente uma parte, e cada parte roda numa máquina.",
-    "Os números são o tempo de cada teste em segundos no iOS 26.5 (mediana dos runs 51409382231 e 51474294618), usados para equilibrar as partes; no iOS 27.2 os mesmos testes levam de 1,2 a 1,3 vez esse tempo.",
+    "Os números são o tempo de cada teste em segundos no iOS 26.5 (mediana dos runs 51409382231 e 51474294618), usados para equilibrar as partes; no iOS 27.2 os mesmos testes levam de 1,2 a 1,35 vez esse tempo.",
     "Teste novo: entra na parte com menos tempo, com o tempo dele no CI. O CI falha se um teste do pacote não estiver em nenhuma parte ou estiver em duas.",
     "Para refazer a divisão com os tempos de runs novos: python3 ci/ui_tests.py balance <pastas com ui-tests-executed.json>.",
     "Em separate ficam os testes que rodam num job próprio, em nenhuma parte: o de desempenho com 3 anos de treino roda no job Desempenho com 3 anos, que mostra as medidas; o aquecimento do simulador roda antes dos testes nos jobs de 375 e 430 pt.",
