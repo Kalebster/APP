@@ -30,7 +30,7 @@ jobs:
       - run: mkdir -p build/diagnostics && xcrun simctl list devices available > /dev/null
       - run: ci/build-for-testing.sh SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule
       - run: ci/boot-simulator.sh
-      - name: As it is, and with a first touch on the glass before the scrollings
+      - name: Scrolling back from between the cards
         run: |
           set +e
           for warm in 0 1 0 1; do
@@ -40,7 +40,7 @@ jobs:
               -project IronFlow.xcodeproj -scheme IronFlow -configuration Debug \
               -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -derivedDataPath "$DERIVED_DATA_PATH" \
               -only-testing:IronFlowUITests/PerformanceUITests CODE_SIGNING_ALLOWED=NO > "build/test-$n.log" 2>&1
-            echo "======== RODADA $n, primeiro toque no vidro antes=$warm: $(grep -c "' passed (" "build/test-$n.log") passou, $(grep -c "' failed (" "build/test-$n.log") falhou"
+            echo "======== RODADA $n, dedo fora do vidro: $(grep -c "' passed (" "build/test-$n.log") passou, $(grep -c "' failed (" "build/test-$n.log") falhou"
             grep -E "error: -\[" "build/test-$n.log" | cut -c1-300
             grep -E "^BOTAO" "build/test-$n.log" | sort | uniq -c
             cat /tmp/iron-stalls.txt | grep -vE '^  AMOSTRA'

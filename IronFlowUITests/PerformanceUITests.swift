@@ -65,10 +65,6 @@ final class PerformanceUITests: IronFlowUITestCase, CountsByPeriod {
             let button = app.buttons[name]
             print("BOTAO \(name) \(button.exists ? "\(button.frame)" : "não há")")
         }
-        guard ProcessInfo.processInfo.environment["PROBE_WARM"] == "1" else { return }
-        let start = app.buttons["home.startFree"].coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
-        start.press(forDuration: 0.4, thenDragTo: start.withOffset(CGVector(dx: -200, dy: 0)))
-        XCTAssertTrue(element("home.header", in: app).exists, "The Início left")
     }
 
     /// Six scrollings of the Início: three down its content and three back. `ci/performance.py` compares each
@@ -79,7 +75,9 @@ final class PerformanceUITests: IronFlowUITestCase, CountsByPeriod {
             app.swipeUp()
         }
         for _ in 0..<3 {
-            app.swipeDown()
+            // The same 200 points at the same pace as `swipeDown`, starting between the cards and not on a button.
+            let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 201, dy: 380))
+            start.press(forDuration: 0, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 200)), withVelocity: .default, thenHoldForDuration: 0)
         }
     }
 
