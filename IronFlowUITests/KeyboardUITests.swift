@@ -33,9 +33,8 @@ final class KeyboardUITests: IronFlowUITestCase {
         let before = target.frame
         let identifier = target.identifier
         let label = target.label
-        target.tapAndWaitForKeyboardFocus()
         let keyboard = app.keyboards.firstMatch
-        XCTAssertTrue(keyboard.waitForExistence(timeout: 10), "No keyboard")
+        tap(target, in: app, until: { keyboard.exists }, "The field did not open the keyboard")
         // The list moves to keep the field in sight, which changes the order of its rows: the field is
         // found again by its focus, not by its place in the list.
         let field = app.textFields.matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch

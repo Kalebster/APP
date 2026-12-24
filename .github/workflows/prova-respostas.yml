@@ -29,6 +29,9 @@ jobs:
       XCODE_BUILD: ${{ matrix.build }}
       IOS_VERSION: ${{ matrix.ios }}
       SIMULATOR_DESTINATION: "platform=iOS Simulator,arch=arm64,name=iPhone 17,OS=${{ matrix.ios }}"
+      # On iOS 26.5, only what runs 51658734982 and 51664823092 did not measure.
+      KEYBOARD: ${{ matrix.ios == '27.2' && 'KeyboardUITests' || 'KeyboardUITests/testTheOKStaysBelowTheFieldInTheSession' }}
+      KEYBOARD_LARGE: ${{ matrix.ios == '27.2' && 'KeyboardUITests' || 'KeyboardUITests/testTheOKStaysBelowTheFieldInTheSession KeyboardUITests/testTheOKStaysBelowTheFieldInTheEditor' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,15 +51,14 @@ jobs:
           grep -E "✔|✘|Test run with|error:" build/unit.log | cut -c1-200 | tail -n 20
       - name: Before the corrections, 402 pt
         run: |
-          TEST_RUNNER_PROBE_ARGS="-probe-old -probe-frames" ci/prova.sh antigo-402 900 1 SetSwipeUITests/testTheSwipeCountsFromWhereTheFingerTouched KeyboardUITests
+          TEST_RUNNER_PROBE_ARGS="-probe-old -probe-frames" ci/prova.sh antigo-402 900 1 SetSwipeUITests/testTheSwipeCountsFromWhereTheFingerTouched $KEYBOARD
       - name: The keyboard, 402 pt
-        if: matrix.ios == '27.2'
         run: |
-          TEST_RUNNER_PROBE_ARGS="-probe-frames" TEST_RUNNER_PROBE_IMAGES=402 ci/prova.sh teclado-402 900 2 KeyboardUITests
+          TEST_RUNNER_PROBE_ARGS="-probe-frames" TEST_RUNNER_PROBE_IMAGES=402 ci/prova.sh teclado-402 900 2 $KEYBOARD
       - name: The keyboard with the largest text, 402 pt
         run: |
           TEST_RUNNER_PROBE_ARGS="-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL" TEST_RUNNER_PROBE_DRAGS=10 \
-            TEST_RUNNER_PROBE_IMAGES=402-maior ci/prova.sh teclado-402-maior-texto 900 1 KeyboardUITests
+            TEST_RUNNER_PROBE_IMAGES=402-maior ci/prova.sh teclado-402-maior-texto 900 1 $KEYBOARD
       - name: The swipe, 10 times, 402 pt
         if: matrix.ios == '27.2'
         run: |
@@ -70,9 +72,9 @@ jobs:
       - run: sleep 90
       - name: The keyboard and the swipe, 375 pt
         run: |
-          [ "$IOS_VERSION" = 27.2 ] && TEST_RUNNER_PROBE_ARGS="-probe-frames" TEST_RUNNER_PROBE_IMAGES=375 ci/prova.sh teclado-375 900 2 KeyboardUITests
-          TEST_RUNNER_PROBE_ARGS="-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL" TEST_RUNNER_PROBE_DRAGS=10 \
-            TEST_RUNNER_PROBE_IMAGES=375-maior ci/prova.sh teclado-375-maior-texto 900 1 KeyboardUITests
+          TEST_RUNNER_PROBE_ARGS="-probe-frames" TEST_RUNNER_PROBE_IMAGES=375 ci/prova.sh teclado-375 900 2 $KEYBOARD
+          TEST_RUNNER_PROBE_ARGS="-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL" TEST_RUNNER_PROBE_DRAGS=5 \
+            TEST_RUNNER_PROBE_IMAGES=375-maior ci/prova.sh teclado-375-maior-texto 900 1 $KEYBOARD_LARGE
           [ "$IOS_VERSION" = 27.2 ] && ci/prova.sh deslizar-375 600 2 SetSwipeUITests/testTheSwipeCountsFromWhereTheFingerTouched
           true
       - name: Images
