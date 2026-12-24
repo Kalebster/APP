@@ -1,30 +1,76 @@
 import SwiftUI
 
-/// The room between the field being typed in and the keyboard, on the screens whose keyboard has an OK (the
-/// session, the workout editor and "Corrigir treino"): their list ends this much above the keyboard. The system
-/// brings the field to the end of the list's visible part, and without the room the OK, over the list on the
-/// keyboard's bar, covers it. There only while a field has the focus: it leaves along with the keyboard, at its
-/// pace, because all at once the list would jump by the whole of it.
-private struct KeyboardMargin: View {
-    /// The OK takes 41 points above the keyboard; the field stays 9 above it.
-    static let height: CGFloat = Probe.isOld ? 16 : 50
-
+/// Temporary, only on the branch prova-respostas: three ways for the margin to leave with the keyboard.
+private struct MarginAtOnce: ViewModifier {
     let isTyping: Bool
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear
+                .frame(height: isTyping ? Probe.marginHeight : 0)
+                .allowsHitTesting(false)
+        }
+    }
+}
+
+private struct MarginRoom: View, Animatable {
+    var height: CGFloat
+
+    nonisolated var animatableData: CGFloat {
+        get { height }
+        set { height = newValue }
+    }
 
     var body: some View {
         Color.clear
-            .frame(height: isTyping ? Self.height : 0)
-            .animation(isTyping || Probe.isMarginAtOnce ? nil : .smooth(duration: 0.35), value: isTyping)
+            .frame(height: height)
             .allowsHitTesting(false)
     }
 }
 
+private struct MarginFrameByFrame: ViewModifier {
+    let isTyping: Bool
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            MarginRoom(height: isTyping ? Probe.marginHeight : 0)
+                .animation(isTyping ? nil : .smooth(duration: 0.35), value: isTyping)
+        }
+    }
+}
+
+private struct MarginByState: ViewModifier {
+    let isTyping: Bool
+    @State private var isShown = false
+
+    func body(content: Content) -> some View {
+        content
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Color.clear
+                    .frame(height: isTyping || isShown ? Probe.marginHeight : 0)
+                    .allowsHitTesting(false)
+            }
+            .onChange(of: isTyping) { _, isTyping in
+                if isTyping {
+                    isShown = true
+                } else {
+                    withAnimation(.smooth(duration: 0.35)) {
+                        isShown = false
+                    }
+                }
+            }
+    }
+}
+
 extension View {
-    /// Keeps the field being typed in above the keyboard's OK, on a list whose fields have the focus while
-    /// `isTyping`.
+    @ViewBuilder
     func keyboardMargin(isTyping: Bool) -> some View {
-        safeAreaInset(edge: .bottom, spacing: 0) {
-            KeyboardMargin(isTyping: isTyping)
+        if Probe.isMarginAtOnce {
+            modifier(MarginAtOnce(isTyping: isTyping))
+        } else if Probe.isMarginFrameByFrame {
+            modifier(MarginFrameByFrame(isTyping: isTyping))
+        } else {
+            modifier(MarginByState(isTyping: isTyping))
         }
     }
 }

@@ -7,6 +7,8 @@ enum Probe {
     static let arguments = ProcessInfo.processInfo.arguments
     static let isOld = arguments.contains("-probe-old")
     static let isMarginAtOnce = isOld || arguments.contains("-probe-margin-at-once")
+    static let isMarginFrameByFrame = arguments.contains("-probe-margin-frames")
+    static let marginHeight: CGFloat = isOld ? 16 : 50
     static let isSlowHome = arguments.contains("-probe-slow-home")
 
     static func write(_ line: String, to file: String) {
@@ -22,6 +24,7 @@ final class FrameProbe: NSObject {
     static let shared = FrameProbe()
     private weak var list: UIScrollView?
     private var last = ""
+    private var everyFrameUntil = 0.0
     private var link: CADisplayLink?
 
     static func startIfAsked() {
@@ -36,6 +39,7 @@ final class FrameProbe: NSObject {
 
     private func mark(_ name: String) {
         Probe.write("TECLADO \(name) \(now)", to: "frames")
+        everyFrameUntil = CACurrentMediaTime() + 0.9
         list = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first.flatMap(Self.topList)
         guard link == nil else { return }
         link = CADisplayLink(target: self, selector: #selector(tick))
@@ -47,8 +51,8 @@ final class FrameProbe: NSObject {
     @objc private func tick() {
         guard let list else { return }
         let shown = list.layer.presentation()?.bounds.origin.y ?? list.contentOffset.y
-        let text = String(format: "%.1f|%.1f|%.1f", shown, list.contentOffset.y, list.adjustedContentInset.bottom)
-        guard text != last else { return }
+        let text = String(format: "%.1f|%.1f|%.1f|%.1f", shown, list.contentOffset.y, list.adjustedContentInset.bottom, list.contentSize.height)
+        guard text != last || CACurrentMediaTime() < everyFrameUntil else { return }
         last = text
         Probe.write("\(now)|\(text)", to: "frames")
     }

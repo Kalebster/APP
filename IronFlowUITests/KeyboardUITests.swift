@@ -31,6 +31,8 @@ final class KeyboardUITests: IronFlowUITestCase {
         }
         let target = try XCTUnwrap(fields.allElementsBoundByIndex.last { $0.isHittable }, "No field at the end of the screen")
         let before = target.frame
+        image("\(name) antes", of: app)
+        print("LISTA|\(name)|" + fields.allElementsBoundByIndex.map { "\(Int($0.frame.minY))\($0.isHittable ? "" : " fora")" }.joined(separator: ", "))
         let identifier = target.identifier
         let label = target.label
         let keyboard = app.keyboards.firstMatch
@@ -59,6 +61,7 @@ final class KeyboardUITests: IronFlowUITestCase {
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: 10), "Keyboard still shown")
         let same = fields.matching(NSPredicate(format: "label == %@", label))
         let after = same.allElementsBoundByIndex.last { $0.isHittable }?.frame ?? .zero
+        print("LISTA|\(name) depois|" + fields.allElementsBoundByIndex.map { "\(Int($0.frame.minY))\($0.isHittable ? "" : " fora")" }.joined(separator: ", "))
         recordMeasurement(
             "Medição: campo e OK do teclado, \(name)",
             """
