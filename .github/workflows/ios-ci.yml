@@ -284,11 +284,11 @@ jobs:
 
   # The screens that depend most on the width, on the narrowest and the widest screens of the app, each on
   # its own machine: the iPhone 13 mini (375 points) and the iPhone 16 Plus (430). They are the muscles in
-  # view (MusclesUITests), the swipe of a set (SetSwipeUITests), moving the workout of the day
-  # (MoveWorkoutUITests), "Atualizar o treino" (PlanUpdateUITests), ordering by holding in the editor
-  # (EditorHoldUITests) and the Histórico's Corrigir, filter and year (HistoryEditUITests). Those tests
-  # also run on the iPhone 17 in their part of ui-tests; here their
-  # screenshots carry the width in the name ("143-exercises-muscles-375"), and they go to ci-screenshots
+  # view (MusclesUITests), the swipe of a set (SetSwipeUITests), the field above the keyboard's OK
+  # (KeyboardUITests), moving the workout of the day (MoveWorkoutUITests), "Atualizar o treino"
+  # (PlanUpdateUITests), ordering by holding in the editor (EditorHoldUITests) and the Histórico's
+  # Corrigir, filter and year (HistoryEditUITests). Those tests also run on the iPhone 17 in their part
+  # of ui-tests; here their screenshots carry the width in the name ("143-exercises-muscles-375"), and they go to ci-screenshots
   # with the others. The machine may not have these simulators: the one of the job is then created, on the
   # same iOS as the other jobs. Its tests are not counted by ui-tests-complete, which checks the parts.
   # GitHub's free plan runs at most 5 macOS jobs at once: the 4 parts and unit-and-release take them first, and
@@ -385,6 +385,7 @@ jobs:
             -resultBundlePath "$RESULT_BUNDLE_PATH" \
             -only-testing:IronFlowUITests/MusclesUITests \
             -only-testing:IronFlowUITests/SetSwipeUITests \
+            -only-testing:IronFlowUITests/KeyboardUITests \
             -only-testing:IronFlowUITests/MoveWorkoutUITests \
             -only-testing:IronFlowUITests/PlanUpdateUITests \
             -only-testing:IronFlowUITests/EditorHoldUITests \
