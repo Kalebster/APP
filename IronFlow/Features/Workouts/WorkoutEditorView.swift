@@ -124,6 +124,7 @@ struct WorkoutEditorView: View {
         .scrollContentBackground(.hidden)
         .environment(\.defaultMinListRowHeight, 0)
         .scrollDismissesKeyboard(.interactively)
+        .probeIf("notrans") { list in list.transaction { $0.animation = nil } }
         // While an exercise is held, the list of "Ordenar exercícios" over the cards, with it under the
         // finger; the screen below does not scroll.
         .overlay(alignment: .top) {
@@ -144,10 +145,12 @@ struct WorkoutEditorView: View {
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("OK") {
-                    focusedField = nil
+            if focusedField != nil || !Probe.has("okif") {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("OK") {
+                        focusedField = nil
+                    }
                 }
             }
         }

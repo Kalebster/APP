@@ -37,6 +37,12 @@ private struct MarginFrameByFrame: ViewModifier {
         content
             // The list's own size is not animated: with the change of the focus alone, or while the keyboard leaves.
             .probeIf("value") { list in list.transaction(value: isTyping) { $0.animation = nil } }
+            .probeIf("notransout") { list in list.transaction { $0.animation = nil } }
+            .probeIf("typing") { list in
+                list.transaction { [isOnScreen = isKeyboardShown || isTyping] in
+                    if isOnScreen { $0.animation = nil }
+                }
+            }
             .probeIf("leaving") { list in
                 list.transaction { [isLeaving = isKeyboardShown && !isTyping] in
                     if isLeaving { $0.animation = nil }

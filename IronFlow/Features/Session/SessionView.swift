@@ -193,6 +193,7 @@ struct SessionView: View {
             .scrollDismissesKeyboard(Probe.has("interactive") ? .never : .interactively)
             .probeIf("group") { $0.geometryGroup() }
             .probeIf("notrans") { list in list.transaction { $0.animation = nil } }
+            .probeIf("valuein") { list in list.transaction(value: focusedField != nil) { $0.animation = nil } }
             // Right below the header, which keeps "Concluir" in sight.
             .probeUnless("toasts") { list in
                 list
@@ -252,10 +253,12 @@ struct SessionView: View {
             .probeIf("tab") { $0.toolbar(.hidden, for: .tabBar) }
             .toolbar(.hidden, for: .navigationBar)
             .toolbar {
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("OK") {
-                        focusedField = nil
+                if focusedField != nil || !Probe.has("okif") {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button("OK") {
+                            focusedField = nil
+                        }
                     }
                 }
             }
