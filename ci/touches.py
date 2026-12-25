@@ -188,7 +188,8 @@ def report(finished, touches):
         return "\n".join(lines + ["Nenhum teste falhou.", ""])
     lines += [
         f"De cada teste que falhou, os últimos {SHOWN_GESTURES} gestos e o que chegou à janela do app. "
-        "Um toque que não chegou se perdeu antes do app; um que chegou sem nada acontecer depois é defeito do app. "
+        "Um toque que não chegou se perdeu antes do app; um que chegou sem nada acontecer depois aponta para o app, "
+        "a não ser que ele tenha recusado o que o teste digitou: confira antes o texto que o campo tinha. "
         "As duas horas são de relógios diferentes, que se afastam um pouco em algumas máquinas. "
         "O teclado (as teclas e o OK acima dele) e os avisos do iPhone ficam em outra janela: não são registrados.",
         "",

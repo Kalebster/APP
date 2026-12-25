@@ -29,7 +29,7 @@ final class HomeSessionUITests: IronFlowUITestCase, CountsByPeriod {
         XCTAssertTrue(reps.waitForExistence(timeout: 10), "Added exercise has no set")
         XCTAssertEqual(checks.count, 3, "Sets of the added exercise")
         reps.tap()
-        reps.typeText("10")
+        reps.typeAndWait("10")
         checks.element(boundBy: 0).tap()
         checks.element(boundBy: 1).tap()
         // The last set done says what is next.

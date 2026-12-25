@@ -589,7 +589,7 @@ extension XCTestCase {
         let field = app.textFields["workout.name.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 10), "Name field not found")
         field.tap()
-        field.typeText(name)
+        field.typeAndWait(name)
         app.buttons["workout.name.save"].tap()
         waitForEditor(of: name, in: app)
     }

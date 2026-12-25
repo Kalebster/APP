@@ -320,7 +320,7 @@ final class ExerciseBaseUITests: IronFlowUITestCase {
         let field = app.textFields["workout.name.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 10), "No name sheet")
         field.tap()
-        field.typeText("Peito")
+        field.typeAndWait("Peito")
         app.buttons["workout.name.save"].tap()
         waitForEditor(of: "Peito", in: app)
         XCTAssertTrue(waitForToast("Treino criado com 1 exercício", in: app), "No Treino criado com 1 exercício")
@@ -365,7 +365,7 @@ final class ExerciseBaseUITests: IronFlowUITestCase {
         let field = app.textFields["workout.name.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 10), "No name sheet")
         field.tap()
-        field.typeText("Peito")
+        field.typeAndWait("Peito")
         app.buttons["workout.name.save"].tap()
 
         // The notice here, on the exercise screen, over the session.
@@ -443,7 +443,7 @@ final class ExerciseBaseUITests: IronFlowUITestCase {
         let field = app.textFields["workout.name.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 10), "No name sheet")
         field.tap()
-        field.typeText("Costas")
+        field.typeAndWait("Costas")
         app.buttons["workout.name.save"].tap()
         waitForEditor(of: "Costas", in: app)
         XCTAssertTrue(waitForToast("Treino criado com 1 exercício", in: app), "No Treino criado com 1 exercício")

@@ -138,7 +138,7 @@ final class WorkoutsScreenUITests: IronFlowUITestCase, CountsByPeriod {
         XCTAssertEqual(field.value as? String, "Push")
         field.tap()
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "Push".count))
-        field.typeText("Pull")
+        field.typeAndWait("Pull")
         app.buttons["workout.name.save"].tap()
         XCTAssertTrue(waitForToast("Nome salvo", in: app), "No notice after renaming")
         XCTAssertTrue(field.waitForNonExistence(timeout: 10), "Name sheet did not close")
