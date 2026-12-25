@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        artifact: [build-logs-ui-width-430, build-logs-ui-4, build-logs-ui-width-375]
+        artifact: [build-logs-ui-width-430, build-logs-ui-width-375, build-logs-ui-1, build-logs-ui-2, build-logs-ui-3, build-logs-ui-4, build-logs-ios26, build-logs-performance]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
