@@ -1,7 +1,6 @@
 name: Ler os toques de um CI
 
-# Temporary, only on the branch prova-toques, never merged: prints the gestures of the interface tests with no
-# touch recorded, and what the record has around them (run 51713475491).
+# Temporary, only on the branch prova-toques, never merged: reads what the failed "Salvar" of run 51741300060 left.
 on:
   push:
     branches: [prova-toques]
@@ -12,23 +11,26 @@ permissions:
 
 jobs:
   ler:
-    name: Ler os toques
+    name: Ler a falha do Salvar
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        artifact: [build-logs-ui-width-430, build-logs-ui-width-375, build-logs-ui-1, build-logs-ui-2, build-logs-ui-3, build-logs-ui-4, build-logs-ios26, build-logs-performance]
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: ${{ matrix.artifact }}
-          run-id: "51713475491"
+          name: build-logs-ios26
+          run-id: "51741300060"
           github-token: ${{ github.token }}
           path: logs
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: test-results-ios26
+          run-id: "51741300060"
+          github-token: ${{ github.token }}
+          path: results
       - run: |
-          find logs -type f | xargs ls -la
-          TZ=UTC python3 -B prova/toques.py logs
+          find logs results -type f | head -40
+          find logs results -type f | wc -l
+          python3 -I -B prova/salvar.py
