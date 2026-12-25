@@ -294,26 +294,29 @@ private struct HorizontalPanGesture: UIGestureRecognizerRepresentable {
 /// only from the moment it recognizes the drag, some 10 points after the touch, and more when the app was
 /// busy meanwhile: a finger that went 90 points was counted as 38, and the row did not open.
 final class HorizontalPanRecognizer: UIPanGestureRecognizer {
-    /// Where the finger touched, in the window; `nil` between touches.
-    private var start: CGPoint?
+    /// The finger that moves the row and where it touched, in the window; `nil` between touches.
+    private var finger: UITouch?
+    private var startX: CGFloat = 0
 
     /// How far sideways the finger is from where it touched, in points, to the right when positive.
     var travel: CGFloat {
-        guard let start else { return 0 }
-        return location(in: nil).x - start.x
+        guard let finger else { return 0 }
+        return finger.location(in: nil).x - startX
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-        // Only the first finger: another one does not move the row.
-        if start == nil {
-            start = touches.first?.location(in: nil)
+        // Only the first finger counts, to the end: measured from another one that stays when it leaves, the
+        // row would jump by the distance between the two, past the half that deletes the set.
+        if finger == nil, let touch = touches.first {
+            finger = touch
+            startX = touch.location(in: nil).x
         }
         super.touchesBegan(touches, with: event)
     }
 
     override func reset() {
         super.reset()
-        start = nil
+        finger = nil
     }
 }
 
