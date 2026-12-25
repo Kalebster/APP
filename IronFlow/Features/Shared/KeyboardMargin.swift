@@ -31,11 +31,27 @@ private struct MarginRoom: View, Animatable {
 private struct MarginFrameByFrame: ViewModifier {
     let isTyping: Bool
 
+    @State private var isKeyboardShown = false
+
     func body(content: Content) -> some View {
-        content.safeAreaInset(edge: .bottom, spacing: 0) {
-            MarginRoom(height: isTyping ? Probe.marginHeight : 0)
-                .animation(isTyping ? nil : .smooth(duration: 0.35), value: isTyping)
-        }
+        content
+            // The list's own size is not animated: with the change of the focus alone, or while the keyboard leaves.
+            .probeIf("value") { list in list.transaction(value: isTyping) { $0.animation = nil } }
+            .probeIf("leaving") { list in
+                list.transaction { [isLeaving = isKeyboardShown && !isTyping] in
+                    if isLeaving { $0.animation = nil }
+                }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                MarginRoom(height: isTyping && !Probe.has("nomargin") ? Probe.marginHeight : 0)
+                    .animation(isTyping ? nil : .smooth(duration: 0.35), value: isTyping)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                isKeyboardShown = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
+                isKeyboardShown = false
+            }
     }
 }
 

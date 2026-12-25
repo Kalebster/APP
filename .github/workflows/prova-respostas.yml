@@ -16,12 +16,13 @@ jobs:
   margem:
     name: Saída da margem, iOS ${{ matrix.ios }}
     runs-on: ${{ matrix.image }}
-    timeout-minutes: 60
+    timeout-minutes: 85
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {ios: "27.2", image: xcode-27, xcode: "27.3", build: 27C47}
+          - {ios: "27.2", image: xcode-27, xcode: "27.3", build: 27C47, parts: "value leaving nomargin"}
+          - {ios: "26.5", image: macos-26, xcode: "26.6", build: 17F113, parts: "value leaving"}
     env:
       XCODE_PATH: /Applications/Xcode_${{ matrix.xcode }}.app
       XCODE_VERSION: ${{ matrix.xcode }}
@@ -38,16 +39,20 @@ jobs:
       - run: ci/boot-simulator.sh
       # The first minutes after the boot are slow.
       - run: sleep 90
-      - name: What makes the list of the session jump as the keyboard closes
+      - name: The list keeps its place as the keyboard closes
         run: |
-          TEST_RUNNER_PROBE_ARGS="-probe-frames" ci/prova.sh "aquecimento" 600 1 KeyboardUITests/testTheOKStaysBelowTheFieldInTheSession > /dev/null
-          for part in nada rest one toasts commit interactive tab group notrans nada; do
-            TEST_RUNNER_PROBE_ARGS="-probe-frames -probe-$part" ci/prova.sh "$part" 300 1 KeyboardUITests/testTheOKStaysBelowTheFieldInTheSession
+          session=KeyboardUITests/testTheOKStaysBelowTheFieldInTheSession
+          editor=KeyboardUITests/testTheOKStaysBelowTheFieldInTheEditor
+          correct=KeyboardUITests/testTheOKStaysBelowTheFieldInCorrigir
+          TEST_RUNNER_PROBE_ARGS="-probe-frames" ci/prova.sh "aquecimento" 600 1 $session > /dev/null
+          for turn in 1 2 3; do
+            for part in ${{ matrix.parts }}; do
+              TEST_RUNNER_PROBE_ARGS="-probe-frames -probe-scroll -probe-$part" ci/prova.sh "$part-$turn-treino" 300 1 $session
+              TEST_RUNNER_PROBE_ARGS="-probe-frames -probe-scroll -probe-$part" ci/prova.sh "$part-$turn-editor" 300 1 $editor
+            done
           done
-      - name: Why the editor sometimes stops 54 points before its end
-        run: |
-          for turn in 1 2 3 4; do
-            TEST_RUNNER_PROBE_ARGS="-probe-frames -probe-scroll" ci/prova.sh "editor-$turn" 300 1 KeyboardUITests/testTheOKStaysBelowTheFieldInTheEditor
+          for part in ${{ matrix.parts }}; do
+            TEST_RUNNER_PROBE_ARGS="-probe-frames -probe-scroll -probe-$part" ci/prova.sh "$part-corrigir" 300 1 $correct
           done
       - name: Images
         if: always()
