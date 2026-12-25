@@ -67,12 +67,7 @@ struct SessionCorrectionForm: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("history.correct")
         .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("OK") {
-                    focus = nil
-                }
-            }
+            ProbeOK(isTyping: focus != nil) { focus = nil }
         }
         .sheet(item: $typeSheet) { target in
             CorrectionSetTypeSheet(

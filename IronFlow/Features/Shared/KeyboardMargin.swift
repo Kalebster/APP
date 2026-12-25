@@ -105,3 +105,29 @@ extension View {
         }
     }
 }
+
+/// Right on the list, inside everything that surrounds it.
+struct ProbeStill: ViewModifier {
+    let isTyping: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .probeIf("notrans") { list in list.transaction { $0.animation = nil } }
+            .probeIf("valuein") { list in list.transaction(value: isTyping) { $0.animation = nil } }
+    }
+}
+
+/// The OK of the keyboard: always there, as in the app, or only while a value is typed.
+struct ProbeOK: ToolbarContent {
+    let isTyping: Bool
+    let close: () -> Void
+
+    var body: some ToolbarContent {
+        if isTyping || !Probe.has("okif") {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("OK", action: close)
+            }
+        }
+    }
+}
