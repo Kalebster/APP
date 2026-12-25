@@ -22,6 +22,7 @@ import os
 import re
 import sys
 from datetime import datetime, timedelta
+from statistics import median
 
 CASE = re.compile(r"Test Case '-\[(\w+)\.(\w+) (\w+)\]' (started|passed|failed|skipped)")
 START = re.compile(r"Start Test at (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d+)")
@@ -32,9 +33,15 @@ STALL = "App animations complete notification not received"
 # The gestures shown for each failed test, the last ones; and the failed tests shown.
 SHOWN_GESTURES = 10
 SHOWN_TESTS = 20
-# The line "Synthesize event" is written before the event, so its touch comes after it; the two clocks are the
-# same, and this covers their rounding.
-MARGIN = timedelta(seconds=0.1)
+# The line "Synthesize event" is written before the event, so its touch comes after it, usually by 0.05 s. The
+# clock of the simulator's log drifts from the one of the tests, by half a second in some machines, so each
+# gesture's time is corrected by the usual difference of the taps around it (`clock_drift`); this covers the
+# rounding of what is left.
+MARGIN = timedelta(seconds=0.15)
+USUAL_DELAY = 0.05
+# The taps looked at around a gesture to correct its time, and how close two differences are the same one.
+TAPS_AROUND = 15
+SAME_DRIFT = 0.1
 
 
 def finished_tests(path):
@@ -96,13 +103,40 @@ def arrived_touches(path):
     return sorted(touches)
 
 
-def arrivals(gestures, end, touches):
-    """The touches of each gesture: from it to the next one, or to a second after the end of the test."""
-    limits = [gesture[0] for gesture in gestures[1:]] + [end + timedelta(seconds=1) + MARGIN]
-    return [
-        [touch for touch in touches if gesture[0] - MARGIN <= touch[0] < limit - MARGIN]
-        for gesture, limit in zip(gestures, limits)
+def clock_drift(gestures, touches):
+    """How much, in seconds, the clock of the touches is ahead of the one of the tests at each gesture.
+
+    Only the taps on an element tell it: they always take the same time to arrive, and a drag does not. It is the
+    difference that repeats the most in the taps around the gesture, so one that did not arrive changes nothing.
+    """
+    began = [touch[0] for touch in touches if touch[1] == "began"]
+    taps = [
+        (time, min(((touch - time).total_seconds() for touch in began), key=abs, default=0))
+        for time, _, what in gestures if what.startswith('Tap "') and "[" not in what
     ]
+    drift = []
+    for time, _, _ in gestures:
+        around = [seconds for _, seconds in sorted(taps, key=lambda tap: abs(tap[0] - time))[:TAPS_AROUND]]
+        repeated = max(([other for other in around if abs(other - one) <= SAME_DRIFT] for one in around), key=len, default=[])
+        drift.append(median(repeated) - USUAL_DELAY if len(repeated) > 2 else 0)
+    return drift
+
+
+def with_arrivals(finished, touches):
+    """The tests, each with `rows`: its gestures and the touches of each, from it to the next one, or to a second
+    after the end of the test."""
+    made = [gesture for test in finished for gesture in test["gestures"] if not gesture[2].startswith("Type ")]
+    drift = {gesture[0]: seconds for gesture, seconds in zip(made, clock_drift(made, touches))}
+    tests, last = [], 0
+    for test in finished:
+        starts = []
+        for gesture in test["gestures"]:
+            last = drift.get(gesture[0], last)
+            starts.append(gesture[0] + timedelta(seconds=last) - MARGIN)
+        limits = starts[1:] + [test["end"] + timedelta(seconds=1 + last)] if starts else []
+        found = [[touch for touch in touches if start <= touch[0] < limit] for start, limit in zip(starts, limits)]
+        tests.append({**test, "rows": list(zip(test["gestures"], found))})
+    return tests
 
 
 def cell(text):
@@ -135,15 +169,12 @@ def stalled(finished):
 
 
 def report(finished, touches):
-    failed = [test for test in finished if test["failed"]]
     lines = ["## Toques dos testes e toques que chegaram ao app", "", *stalled(finished)]
     if touches is None:
         return "\n".join(lines + ["Indisponível: o registro dos toques não foi lido do simulador.", ""])
-    made = [
-        (what, found) for test in finished if test["gestures"]
-        for (_, _, what), found in zip(test["gestures"], arrivals(test["gestures"], test["end"], touches))
-        if not what.startswith("Type ")
-    ]
+    finished = with_arrivals(finished, touches)
+    failed = [test for test in finished if test["failed"]]
+    made = [(what, found) for test in finished for (_, _, what), found in test["rows"] if not what.startswith("Type ")]
     missing = {}
     for what, found in made:
         if not any(touch[1] == "began" for touch in found):
@@ -158,6 +189,7 @@ def report(finished, touches):
     lines += [
         f"De cada teste que falhou, os últimos {SHOWN_GESTURES} gestos e o que chegou à janela do app. "
         "Um toque que não chegou se perdeu antes do app; um que chegou sem nada acontecer depois é defeito do app. "
+        "As duas horas são de relógios diferentes, que se afastam um pouco em algumas máquinas. "
         "O teclado (as teclas e o OK acima dele) e os avisos do iPhone ficam em outra janela: não são registrados.",
         "",
     ]
@@ -168,9 +200,8 @@ def report(finished, touches):
         if not test["gestures"]:
             lines += ["Nenhum gesto antes da falha.", ""]
             continue
-        rows = list(zip(test["gestures"], arrivals(test["gestures"], test["end"], touches)))
         lines += ["| Tempo do teste | Hora | O gesto do teste | Chegou à janela |", "|---|---|---|---|"]
-        for (time, seconds, what), found in rows[-SHOWN_GESTURES:]:
+        for (time, seconds, what), found in test["rows"][-SHOWN_GESTURES:]:
             lines.append(f"| {seconds:.2f} s | {time.strftime('%H:%M:%S.%f')[:-3]} | {cell(what[:160])} | {cell(describe(what, found))} |")
         lines += ["", f"O teste acabou às {test['end'].strftime('%H:%M:%S.%f')[:-3]}.", ""]
     if len(failed) > SHOWN_TESTS:
