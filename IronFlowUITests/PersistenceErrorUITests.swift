@@ -9,7 +9,7 @@ final class PersistenceErrorUITests: IronFlowUITestCase {
         continueAfterFailure = false
 
         let app = XCUIApplication()
-        app.launchArguments = ["-simulate-persistence-failure"]
+        app.launchArguments = ["-ui-testing", "-simulate-persistence-failure"]
         app.launch()
 
         let title = app.staticTexts["persistence.error.title"]

@@ -149,9 +149,13 @@ final class ExerciseSwapUITests: IronFlowUITestCase {
         app.buttons["Opções de Supino Inclinado (Halter)"].tap()
         let afterDone = swapItem(in: app)
         XCTAssertTrue(afterDone.waitForExistence(timeout: 10), "No Substituir exercício in the ⋯ menu")
-        // The menu of the iOS reads only the title of the item ("Substituir exercício", with no value): the
-        // line under it shows as the item's second line, which makes it taller.
-        XCTAssertEqual(afterDone.label, "Substituir exercício")
+        // Up to iOS 26 the menu reads only the title of the item, with no value; from iOS 27 on, also the line
+        // under it, which shows as the item's second line and makes it taller.
+        if #available(iOS 27, *) {
+            XCTAssertEqual(afterDone.label, "Substituir exercício, Nas séries que faltam")
+        } else {
+            XCTAssertEqual(afterDone.label, "Substituir exercício")
+        }
         XCTAssertGreaterThan(
             afterDone.frame.height, oneLineHeight + 8,
             "No Nas séries que faltam under the item: \(afterDone.frame.height) against \(oneLineHeight) pt with one line"

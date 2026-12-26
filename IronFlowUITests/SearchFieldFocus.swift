@@ -29,6 +29,21 @@ extension XCUIElement {
         return XCTWaiter().wait(for: [holds], timeout: timeout) == .completed
     }
 
+    /// Types `keys` and waits until this field holds `text` (the keys themselves, unless told otherwise),
+    /// before a tap that depends on it. On a slow simulator `typeText` can return with keys still on their
+    /// way: "Salvar" was tapped with only the "8" of "80" in the field, a weight the app refuses, and the "0"
+    /// came later (run 51741300060, iOS 26.5).
+    @MainActor
+    func typeAndWait(_ keys: String, toHold text: String? = nil, timeout: TimeInterval = 15, file: StaticString = #filePath, line: UInt = #line) {
+        typeText(keys)
+        let expected = text ?? keys
+        XCTAssertTrue(
+            waitForValue(expected, timeout: timeout),
+            "The field holds \(String(describing: value)), not \(expected)",
+            file: file, line: line
+        )
+    }
+
     @MainActor
     private func tap(at offset: CGVector?) {
         if let offset {

@@ -63,7 +63,10 @@ final class WorkoutUITests: IronFlowUITestCase {
         // An empty field reports its placeholder as its value.
         let current = field.value as? String ?? ""
         let count = current == field.placeholderValue ? 0 : current.count
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: count) + text)
+        field.typeAndWait(
+            String(repeating: XCUIKeyboardKey.delete.rawValue, count: count) + text,
+            toHold: text.isEmpty ? field.placeholderValue : text
+        )
     }
 
     /// Waits until `field` has the keyboard focus.
@@ -243,6 +246,11 @@ final class WorkoutUITests: IronFlowUITestCase {
         XCTAssertTrue(field.exists, "The name sheet closed with a blank name")
         field.typeText("Costas e Bíceps")
         XCTAssertTrue(error.waitForNonExistence(timeout: 10), "Message kept after typing the name")
+        // Typed after the blanks, which saving leaves out.
+        XCTAssertTrue(
+            waitUntilTrue({ (field.value as? String)?.hasSuffix("Costas e Bíceps") == true }, timeout: 15),
+            "The name field holds \(String(describing: field.value))"
+        )
         save.tap()
         XCTAssertTrue(waitForToast("Treino criado", in: app), "No notice after creating")
 
@@ -585,13 +593,13 @@ final class WorkoutUITests: IronFlowUITestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10), "Name field not found")
         XCTAssertEqual(field.value as? String, "Push")
         field.tap()
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "Push".count))
+        field.typeAndWait(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "Push".count), toHold: field.placeholderValue)
         // An emptied name is not saved: the message shows and the workout keeps its name.
         app.buttons["workout.name.save"].tap()
         let error = element("workout.name.error", in: app)
         XCTAssertTrue(error.waitForExistence(timeout: 10), "No message for an empty name")
         XCTAssertTrue(field.exists, "The name sheet closed with an empty name")
-        field.typeText("Peito e Tríceps")
+        field.typeAndWait("Peito e Tríceps")
         XCTAssertTrue(error.waitForNonExistence(timeout: 10), "Message kept after typing the name")
         app.buttons["workout.name.save"].tap()
 

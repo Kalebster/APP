@@ -136,14 +136,7 @@ struct WorkoutEditorView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             topBar(canReorder: items.count > 1)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if focusedField != nil {
-                // While typing, a margin above the keyboard, as in the session.
-                Color.clear
-                    .frame(height: 16)
-                    .allowsHitTesting(false)
-            }
-        }
+        .keyboardMargin(isTyping: focusedField != nil)
         .screenBackground()
         // The navigation bar is hidden for the model's own top row; the swipe back stays. The tab bar is
         // hidden too, as in the model.

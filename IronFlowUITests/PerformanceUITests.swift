@@ -17,6 +17,8 @@ final class PerformanceUITests: IronFlowUITestCase, CountsByPeriod {
     private let push = "workout:Push:Supino Reto (Barra)|Supino Inclinado (Halter)|Tríceps Corda (Polia)"
     /// The openings measured of each store.
     private let openings = 5
+    /// Points a second: 200 points in 200 ms, reading by reading the finger of `swipeUp` and `swipeDown` (run 51670681521).
+    private static let swipeVelocity: CGFloat = 1000
 
     @MainActor
     func testThreeYearsOfTraining() throws {
@@ -37,13 +39,16 @@ final class PerformanceUITests: IronFlowUITestCase, CountsByPeriod {
         let arguments = ["-ui-testing", "-ui-store", store, "-ui-perf"] + periodNowArguments
         for opening in 1...openings {
             open(withoutData, with: emptyArguments)
-            scrollTheHome(of: withoutData)
+            if opening == 1 {
+                try checkThatAButtonIsFound(in: withoutData)
+            }
+            try scrollTheHome(of: withoutData)
             if opening == openings {
                 goThroughTheMoments(of: withoutData, hasSessions: false)
             }
             withoutData.terminate()
             open(app, with: arguments)
-            scrollTheHome(of: app)
+            try scrollTheHome(of: app)
             if opening == openings {
                 goThroughTheMoments(of: app, hasSessions: true)
             }
@@ -61,15 +66,61 @@ final class PerformanceUITests: IronFlowUITestCase, CountsByPeriod {
     }
 
     /// Six scrollings of the Início: three down its content and three back. `ci/performance.py` compares each
-    /// one with the same one of the other openings.
+    /// one with the same one of the other openings. The finger goes 200 points, as in `swipeUp` and `swipeDown`,
+    /// but starts between two cards: below "Sua semana" on the way down, below "Treino de hoje" on the way back,
+    /// where `swipeDown` starts on "Treino livre". From iOS 27 on, the first touch on a glass button of each
+    /// opening costs the simulator some 100 ms, with or without the 3 years, which is not what is measured here.
     @MainActor
-    private func scrollTheHome(of app: XCUIApplication) {
+    private func scrollTheHome(of app: XCUIApplication) throws {
         for _ in 0..<3 {
-            app.swipeUp()
+            try swipeTheHome(from: 640, by: -200, in: app)
         }
         for _ in 0..<3 {
-            app.swipeDown()
+            try swipeTheHome(from: 380, by: 200, in: app)
         }
+    }
+
+    /// A swipe up or down the middle of the screen, from `y` by `distance` points. Fails when a button is where
+    /// the finger starts: the Início has changed, and the swipe needs another place between the cards.
+    @MainActor
+    private func swipeTheHome(from y: CGFloat, by distance: CGFloat, in app: XCUIApplication) throws {
+        // One reading of the whole screen, before the swipe: nothing is measured while the screen is still.
+        let screen = try app.snapshot()
+        let point = CGPoint(x: screen.frame.midX, y: y)
+        let button = Self.button(at: point, in: screen)
+        XCTAssertNil(
+            button,
+            """
+            The finger would start on the button “\(button?.label ?? "")” (\(button?.identifier ?? ""), \(button?.frame ?? .zero)) to \
+            scroll the Início \(distance < 0 ? "down" : "back up"): the place (\(point.x), \(y)) is no longer between two \
+            cards. Choose another one in scrollTheHome(of:).
+            """
+        )
+        let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: point.x, dy: y))
+        start.press(forDuration: 0, thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance)), withVelocity: XCUIGestureVelocity(rawValue: Self.swipeVelocity), thenHoldForDuration: 0)
+    }
+
+    /// The reading of the screen finds "Treino livre" where it is: if it found no button at all, the check of
+    /// `swipeTheHome` would say nothing.
+    @MainActor
+    private func checkThatAButtonIsFound(in app: XCUIApplication) throws {
+        let frame = app.buttons["home.startFree"].frame
+        let found = Self.button(at: CGPoint(x: frame.midX, y: frame.midY), in: try app.snapshot())
+        XCTAssertEqual(found?.identifier, "home.startFree", "The reading of the screen does not find its buttons")
+    }
+
+    /// The button of the screen that has `point`, if any.
+    @MainActor
+    private static func button(at point: CGPoint, in element: any XCUIElementSnapshot) -> (any XCUIElementSnapshot)? {
+        if [.button, .menuButton, .popUpButton, .link].contains(element.elementType), element.frame.contains(point) {
+            return element
+        }
+        for child in element.children {
+            if let found = button(at: point, in: child) {
+                return found
+            }
+        }
+        return nil
     }
 
     /// The Início and the Histórico from their tabs 5 times each, the scrolling of the Histórico (with sessions,

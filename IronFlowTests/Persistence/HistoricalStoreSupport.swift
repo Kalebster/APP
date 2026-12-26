@@ -151,6 +151,9 @@ func storeIndexedColumns(at url: URL) throws -> Set<String> {
     defer { sqlite3_close(database) }
     let opened = sqlite3_open_v2(url.path(percentEncoded: false), &database, SQLITE_OPEN_READONLY, nil)
     try #require(opened == SQLITE_OK, "The store could not be opened: \(opened)")
+    // Core Data may still hold the file for a moment after the migration: waits for it, instead of failing with
+    // SQLITE_BUSY (run 51512675750).
+    sqlite3_busy_timeout(database, 10_000)
     var statement: OpaquePointer?
     defer { sqlite3_finalize(statement) }
     let query = "SELECT tbl_name, sql FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL"

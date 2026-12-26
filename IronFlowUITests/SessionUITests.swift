@@ -44,9 +44,9 @@ final class SessionUITests: IronFlowUITestCase, CountsByPeriod {
         // Typed load and repetitions are recorded (they are read back in the history, below). Each
         // field is tapped beside its text: the whole 44-point box responds.
         tapAboveTheTextAndWaitForFocus(of: weightFields(in: app).element(boundBy: 1))
-        weightFields(in: app).element(boundBy: 1).typeText("20")
+        weightFields(in: app).element(boundBy: 1).typeAndWait("20")
         tapAboveTheTextAndWaitForFocus(of: repsFields(in: app).element(boundBy: 1))
-        repsFields(in: app).element(boundBy: 1).typeText("10")
+        repsFields(in: app).element(boundBy: 1).typeAndWait("10")
         checks(in: app).element(boundBy: 1).tap()
         XCTAssertEqual(repsFields(in: app).element(boundBy: 1).value as? String, "10")
         XCTAssertTrue(checks(in: app).element(boundBy: 1).isSelected, "Second set not checked")
@@ -81,11 +81,11 @@ final class SessionUITests: IronFlowUITestCase, CountsByPeriod {
         let firstReps = repsFields(in: app).element(boundBy: 0)
         firstReps.tap()
         firstReps.typeText("3")
+        _ = waitUntilTrue({ (firstReps.value as? String)?.count == 3 }, timeout: 15)
         let typed = try XCTUnwrap(firstReps.value as? String)
         XCTAssertEqual(typed.count, 3, "The checked set does not hold 12 repetitions: \(typed)")
         XCTAssertEqual(Set(typed), ["1", "2", "3"], "The checked set does not hold 12 repetitions: \(typed)")
-        firstReps.typeText(XCUIKeyboardKey.delete.rawValue)
-        XCTAssertEqual(firstReps.value as? String, "12")
+        firstReps.typeAndWait(XCUIKeyboardKey.delete.rawValue, toHold: "12")
 
         // "Concluir treino?" shows what the session did and what will not be saved, before saving.
         app.buttons["session.finish"].tap()

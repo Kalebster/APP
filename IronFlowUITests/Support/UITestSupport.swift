@@ -368,7 +368,7 @@ extension XCTestCase {
     }
 
     /// Closes a confirmation dialog without confirming it. Depending on the system layout the dialog has a
-    /// "Cancelar" button or is dismissed by tapping outside it. A tap made while the dialog was still
+    /// "Cancelar" button or is dismissed by tapping outside it (`tapOutside`). A tap made while the dialog was still
     /// coming in can be lost, so it is made once more when the dialog is still there after 5 s.
     @MainActor
     func cancelDialog(confirmLabel: String, in app: XCUIApplication) {
@@ -379,7 +379,7 @@ extension XCTestCase {
             if cancel.exists {
                 cancel.tap()
             } else {
-                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+                self.tapOutside(confirm, in: app)
             }
         }
         close()
@@ -389,6 +389,14 @@ extension XCTestCase {
             }
         }
         XCTAssertTrue(confirm.waitForNonExistence(timeout: 10), "Confirmation not dismissed")
+    }
+
+    /// Taps outside the confirmation that has `button`, in the half of the screen it is not in: from iOS 27 on
+    /// it can open beside the button it came from, up to the top of the screen.
+    @MainActor
+    func tapOutside(_ button: XCUIElement, in app: XCUIApplication) {
+        let isAtTheTop = button.frame.midY < app.windows.firstMatch.frame.midY
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: isAtTheTop ? 0.92 : 0.08)).tap()
     }
 
     /// For a test that reads "today" from start to end: started less than `margin` before midnight on the
@@ -466,7 +474,9 @@ extension XCTestCase {
             } else {
                 frames.removeAll()
             }
-        } while Date() < deadline
+            // On a slow machine one reading alone took 14 s (run 51474294618): past the deadline, an element that
+            // was in place in every reading so far still gets the readings that are missing.
+        } while Date() < deadline || ((1..<3).contains(frames.count) && frames.allSatisfy { $0 == frames[0] })
         return false
     }
 
@@ -579,7 +589,7 @@ extension XCTestCase {
         let field = app.textFields["workout.name.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 10), "Name field not found")
         field.tap()
-        field.typeText(name)
+        field.typeAndWait(name)
         app.buttons["workout.name.save"].tap()
         waitForEditor(of: name, in: app)
     }
@@ -787,13 +797,15 @@ extension XCTestCase {
     }
 
     /// Keeps a screenshot with the test result. Away from the iPhone 17 (402 pt), as in the job of the
-    /// screen widths, its name carries the width ("143-exercises-muscles-375"), so the same test on each
-    /// screen gives a screenshot of its own.
+    /// screen widths, its name carries the width ("143-exercises-muscles-375"), and on iOS 26, in the job of
+    /// that iOS, it ends in "-ios26", so the same test on each screen and iOS gives a screenshot of its own.
     @MainActor
     func attachScreenshot(named name: String, of app: XCUIApplication) {
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         let width = Int(app.frame.width.rounded())
-        screenshot.name = width == 402 ? name : "\(name)-\(width)"
+        var fullName = width == 402 ? name : "\(name)-\(width)"
+        if #unavailable(iOS 27.0) { fullName += "-ios26" }
+        screenshot.name = fullName
         screenshot.lifetime = .keepAlways
         add(screenshot)
     }

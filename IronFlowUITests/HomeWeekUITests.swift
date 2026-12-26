@@ -75,7 +75,7 @@ final class HomeWeekUITests: IronFlowUITestCase, CountsByPeriod {
         let reps = app.textFields.matching(identifier: "session.set.reps").element(boundBy: 0)
         XCTAssertTrue(reps.waitForExistence(timeout: 10), "Added exercise has no set")
         reps.tap()
-        reps.typeText("10")
+        reps.typeAndWait("10")
         app.buttons.matching(identifier: "session.set.check").element(boundBy: 0).tap()
         saveSessionFromTheFinishSheet(in: app)
 

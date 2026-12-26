@@ -1,0 +1,29 @@
+{
+  "about": [
+    "O que muda sozinho nas telas, para a comparação do CI (ci/compare_screenshots.swift). Tudo em pontos.",
+    "statusBars: a altura da área segura de cima de cada tamanho de tela (a barra de status), que nunca é comparada.",
+    "masks: áreas que não são comparadas nas telas cujo nome combina com 'screens' (expressão regular). 'x' é [início, fim]; 'fromTop' conta do fim da barra de status para baixo e 'fromBottom' do fim da tela para cima.",
+    "scrolls: telas em que o teste rola a lista e ela para em lugares um pouco diferentes a cada rodada: vão numa lista à parte, para olhar à mão, e não contam como mudança.",
+    "Medido com rodadas sem mudança de tela: 51280774264 (6c0f6a1), 51409382231 (95ef42c) e 51474294618 (2fcebf9)."
+  ],
+  "statusBars": { "402x874": 62, "375x812": 50, "430x932": 59, "375x667": 20, "440x956": 62 },
+  "masks": [
+    { "why": "tempo do treino", "screens": "^\\d+-(session|rest|swap-session|long-name-session|exercise-detail-from-session)", "x": [54, 118], "fromTop": [30, 50] },
+    { "why": "tempo do treino, no texto maior", "screens": "^(66|67|165)-", "x": [36, 128], "fromTop": [90, 130] },
+    { "why": "tempo do descanso", "screens": "^\\d+-(session|rest|swap-session|long-name-session)", "x": [16, 126], "fromBottom": [104, 60] },
+    { "why": "tempo do descanso, no texto maior", "screens": "^67-", "x": [24, 142], "fromBottom": [174, 112] },
+    { "why": "+15 do descanso acendendo", "screens": "^63-", "x": [288, 318], "fromBottom": [84, 70] },
+    { "why": "tempo na barra do treino em andamento", "screens": "^(26|103)-", "x": [26, 132], "fromBottom": [124, 98] },
+    { "why": "data de hoje, a de verdade", "screens": "^(1|172|173)-", "x": [310, 390], "fromTop": [30, 48] },
+    { "why": "dias da semana de hoje, a de verdade", "screens": "^1-", "x": [16, 386], "fromTop": [366, 422] },
+    { "why": "dias da semana de hoje, a de verdade", "screens": "^17[23]-", "x": [16, 386], "fromTop": [444, 494] },
+    { "why": "hora do treino, pelo relógio", "screens": "^37-", "x": [100, 150], "fromTop": [112, 130] },
+    { "why": "vidro da barra das abas, que muda um pouco a cada rodada", "screens": "^(110|127)-", "x": [16, 386], "fromBottom": [78, 24] },
+    { "why": "título que ainda aparece atrás da folha que sobe", "screens": "^18[89]-", "x": [16, 60], "fromTop": [0, 8] },
+    { "why": "data e hora da tela bloqueada de exemplo", "screens": "^97-", "x": [90, 312], "fromBottom": [344, 228] },
+    { "why": "aviso que está saindo", "screens": "^39-", "x": [108, 300], "fromTop": [0, 52] },
+    { "why": "cursor do campo de texto", "screens": "^(48|94)-", "x": [34, 40], "fromTop": [268, 322] },
+    { "why": "cursor da busca", "screens": "^72-", "x": [116, 123], "fromTop": [84, 112] }
+  ],
+  "scrolls": ["^81-", "^158-", "^187-"]
+}

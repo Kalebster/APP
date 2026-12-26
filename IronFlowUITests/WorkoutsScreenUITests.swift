@@ -138,7 +138,7 @@ final class WorkoutsScreenUITests: IronFlowUITestCase, CountsByPeriod {
         XCTAssertEqual(field.value as? String, "Push")
         field.tap()
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "Push".count))
-        field.typeText("Pull")
+        field.typeAndWait("Pull")
         app.buttons["workout.name.save"].tap()
         XCTAssertTrue(waitForToast("Nome salvo", in: app), "No notice after renaming")
         XCTAssertTrue(field.waitForNonExistence(timeout: 10), "Name sheet did not close")
@@ -172,9 +172,15 @@ final class WorkoutsScreenUITests: IronFlowUITestCase, CountsByPeriod {
         XCTAssertTrue(app.buttons["Excluir treino"].waitForExistence(timeout: 10), "Delete option not found")
         app.buttons["Excluir treino"].tap()
         let confirm = confirmationButton("Excluir treino", title: "Excluir “Pull”", in: app)
-        // The confirmation points to the card's ⋮ it came from: it opens right below it.
-        XCTAssertGreaterThan(confirm.frame.minY, menuFrame.maxY, "Confirmation not below the ⋮ \(menuFrame): \(confirm.frame)")
-        XCTAssertLessThan(confirm.frame.minY, menuFrame.maxY + 300, "Confirmation far from the ⋮ \(menuFrame): \(confirm.frame)")
+        // The confirmation points to the card's ⋮ it came from: it opens right below it, or, where the system prefers
+        // it from iOS 27 on, right above it.
+        let isAbove = confirm.frame.maxY < menuFrame.minY
+        if #available(iOS 27.0, *), isAbove {
+            XCTAssertGreaterThan(confirm.frame.maxY, menuFrame.minY - 300, "Confirmation far from the ⋮ \(menuFrame): \(confirm.frame)")
+        } else {
+            XCTAssertGreaterThan(confirm.frame.minY, menuFrame.maxY, "Confirmation not below the ⋮ \(menuFrame): \(confirm.frame)")
+            XCTAssertLessThan(confirm.frame.minY, menuFrame.maxY + 300, "Confirmation far from the ⋮ \(menuFrame): \(confirm.frame)")
+        }
         attachScreenshot(named: "82-workouts-delete-confirmation", of: app)
         confirm.tap()
         XCTAssertTrue(waitForToast("Treino excluído", in: app), "No notice after deleting")

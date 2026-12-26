@@ -307,7 +307,7 @@ final class SessionScreenUITests: IronFlowUITestCase {
         let weight = weightFields(in: app).element(boundBy: 0)
         XCTAssertTrue(weight.waitForExistence(timeout: 10), "No load field")
         weight.tap()
-        weight.typeText("42")
+        weight.typeAndWait("42")
         XCTAssertFalse(checks(in: app).element(boundBy: 0).isSelected, "Set 1, not done, reads as selected")
         let firstSet = app.buttons["Série 1, atual"]
         let headerBottom = element("session.progress", in: app).frame.maxY
@@ -381,7 +381,7 @@ final class SessionScreenUITests: IronFlowUITestCase {
 
         // A load typed in it is recorded and counted, and the set stays done.
         weight.tap()
-        weight.typeText("50")
+        weight.typeAndWait("50")
         app.buttons["OK"].tap()
         XCTAssertTrue(waitForLabel(of: element("session.volume", in: app), toBe: "500 kg levantados"), "Volume: \(element("session.volume", in: app).label)")
         XCTAssertEqual(weight.value as? String, "50")

@@ -7,12 +7,12 @@ final class SmokeUITests: IronFlowUITestCase {
     func testLaunchAndOpenEachTab() throws {
         continueAfterFailure = false
 
-        let tabs: [(label: String, rootIdentifier: String)] = [
-            ("Início", "tab.home.root"),
-            ("Treinos", "tab.workouts.root"),
-            ("Exercícios", "tab.exercises.root"),
-            ("Histórico", "tab.history.root"),
-            ("Ajustes", "tab.settings.root"),
+        let tabs: [(label: String, name: String)] = [
+            ("Início", "home"),
+            ("Treinos", "workouts"),
+            ("Exercícios", "exercises"),
+            ("Histórico", "history"),
+            ("Ajustes", "settings"),
         ]
 
         let app = launchApp()
@@ -20,9 +20,9 @@ final class SmokeUITests: IronFlowUITestCase {
 
         for (index, tab) in tabs.enumerated() {
             openTab(tab.label, in: app)
-            XCTAssertTrue(element(tab.rootIdentifier, in: app).waitForExistence(timeout: 10), "Screen '\(tab.rootIdentifier)' did not appear")
+            XCTAssertTrue(element("tab.\(tab.name).root", in: app).waitForExistence(timeout: 10), "Screen '\(tab.name)' did not appear")
             assertScreenIsDark(app, "tab \(tab.label)")
-            attachScreenshot(named: "\(index + 1)-\(tab.rootIdentifier)", of: app)
+            attachScreenshot(named: "\(index + 1)-\(tab.name)", of: app)
         }
     }
 }

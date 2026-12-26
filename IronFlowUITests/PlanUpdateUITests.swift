@@ -20,7 +20,7 @@ final class PlanUpdateUITests: IronFlowUITestCase {
         if let load {
             let weight = weightFields(in: app).element(boundBy: 0)
             tapAboveTheTextAndWaitForFocus(of: weight)
-            weight.typeText(load)
+            weight.typeAndWait(load)
         }
         app.buttons.matching(identifier: "session.set.check").element(boundBy: 0).tap()
         saveSessionFromTheFinishSheet(in: app)

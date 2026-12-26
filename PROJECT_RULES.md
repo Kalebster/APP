@@ -174,6 +174,7 @@ Protótipo e medidas
 - 1 px do protótipo = 1 pt no app, no texto padrão.
 - Comparar os screenshots com o protótipo no mesmo tamanho, com o protótipo começando no fim da área segura e renderizado com a SF Pro, a fonte do app, pelo workflow 'Referências do protótipo' (protótipo em design/prototipo.html).
 - Diferença aceitável: até 1 pt.
+- Todo CI completo publica a comparação das telas que mudaram desde o main; o relatório lista cada uma e diz se a mudança era esperada.
 
 Relatório final de cada etapa
 - Segue a seção 20, com uma linha do que foi feito; as divergências entre o protótipo e o código entram nas perguntas no fim, sem mudar nada até a resposta.

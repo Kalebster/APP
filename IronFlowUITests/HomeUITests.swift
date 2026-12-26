@@ -15,7 +15,7 @@ final class HomeUITests: IronFlowUITestCase, CountsByPeriod {
         let field = app.textFields["metric.editor.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 10), "Editor not shown")
         focusEditorField(field)
-        field.typeText(text)
+        field.typeAndWait(text)
         let save = app.buttons["metric.editor.save"]
         XCTAssertTrue(save.isEnabled, "Save disabled with a valid value")
         save.tap()
@@ -73,7 +73,7 @@ final class HomeUITests: IronFlowUITestCase, CountsByPeriod {
         let field = app.textFields["metric.editor.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 10), "Editor not shown")
         focusEditorField(field)
-        field.typeText("99")
+        field.typeAndWait("99")
         let error = app.descendants(matching: .any)["metric.editor.error"]
         XCTAssertFalse(error.exists, "Error shown while typing")
         app.buttons["metric.editor.save"].tap()
@@ -183,7 +183,7 @@ final class HomeUITests: IronFlowUITestCase, CountsByPeriod {
         focusEditorField(field)
         // The decimal key of the simulator's region: both are read as decimals.
         let separator = app.keys[","].exists ? "," : "."
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2) + "80\(separator)500")
+        field.typeAndWait(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2) + "80\(separator)500", toHold: "80\(separator)500")
         app.buttons["metric.editor.save"].tap()
         let error = app.descendants(matching: .any)["metric.editor.error"]
         XCTAssertTrue(error.waitForExistence(timeout: 5), "No error for three decimals")

@@ -4,9 +4,10 @@
 ci/ui-test-shards.json assigns every interface test to exactly one part, with the time it took in
 recent runs; each part runs on its own machine. The few tests listed under "separate" run in a job of
 their own (the performance test with 3 years of training) or before the tests of the jobs of 375 and
-430 pt (the warm-up of the simulator), and in no part. This script:
+430 pt (the warm-up of the simulator), and in no part. Those listed under "ios26" also run on iOS 26, in a
+job of their own, besides their part. This script:
 
-  arguments   prints the xcodebuild arguments of one part, or of the short diagnostic run (the tests
+  arguments   prints the xcodebuild arguments of one part, of iOS 26, or of the short diagnostic run (the tests
               and repetitions typed when the run was started by hand, read from the environment
               variables TESTES and REPETICOES and validated here, never placed in a command);
   enumerated  reads the list of interface tests that xcodebuild found in the built test bundle,
@@ -99,6 +100,24 @@ def load_separate(parts, path=SHARDS_PATH):
     return separate
 
 
+def load_ios26(known, path=SHARDS_PATH):
+    """The tests and whole classes that also run on iOS 26, each one among the `known` tests."""
+    with open(path) as f:
+        chosen = json.load(f).get("ios26")
+    if not isinstance(chosen, list) or not chosen or not all(isinstance(item, str) for item in chosen):
+        fail(f"{os.path.basename(path)}: ios26 is not a list of tests")
+    classes = {test.split("/")[0] for test in known}
+    unknown = [item for item in chosen if item not in known and item not in classes]
+    if unknown:
+        fail(f"{os.path.basename(path)}: in ios26 but in no part: {', '.join(unknown)}")
+    return chosen
+
+
+def tests_of(items, known):
+    """The tests a list of tests and classes stands for."""
+    return {test for test in known if test in items or test.split("/")[0] in items}
+
+
 def owner_of(parts):
     return {test: part for part, tests in parts.items() for test in tests}
 
@@ -147,7 +166,7 @@ def arguments(args):
         seconds = {test: time for tests in parts.values() for test, time in tests.items()} | separate
         chosen = requested_tests(os.environ.get("TESTES", ""), seconds)
         times = repetitions(os.environ.get("REPETICOES", ""))
-        selected = {test for test in seconds for item in chosen if test == item or test.split("/")[0] == item}
+        selected = tests_of(chosen, seconds)
         estimate = sum(seconds[test] for test in selected) * times
         if estimate > MAX_SHORT_RUN_SECONDS:
             fail(
@@ -167,6 +186,12 @@ def arguments(args):
             f"- Repetições: {times}",
             f"- {len(selected)} testes, previsto {estimate / 60:.1f} min de testes",
         ]
+    elif args.part == "ios26":
+        seconds = {test: time for tests in parts.values() for test, time in tests.items()}
+        chosen = load_ios26(seconds)
+        selected = tests_of(chosen, seconds)
+        lines = [f"-only-testing:{TARGET}/{item}" for item in chosen]
+        report = ["## Testes de interface no iOS 26", "", f"{len(selected)} testes, previsto {sum(seconds[test] for test in selected) / 60:.1f} min."]
     else:
         if (os.environ.get("REPETICOES") or "").strip():
             fail("Repetições only apply to the short run (with tests typed); the full run runs each test once.")
@@ -234,6 +259,7 @@ def enumerated(args):
     print(f"{len(tests)} interface tests in the built bundle.")
     parts = load_parts()
     compare_with_parts(set(tests), parts, load_separate(parts))
+    load_ios26(owner_of(parts))
     print("Every interface test of the bundle is in exactly one part, or among the separate ones.")
 
 
@@ -436,7 +462,7 @@ def main():
     command.set_defaults(run=complete)
     command = commands.add_parser("balance")
     command.add_argument("executed", nargs="+")
-    command.add_argument("--parts", type=int, default=3)
+    command.add_argument("--parts", type=int, default=4)
     command.add_argument("--only-runs", action="store_true", help="ignore the tests of the current parts")
     command.set_defaults(run=balance)
     args = parser.parse_args()

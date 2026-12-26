@@ -50,11 +50,16 @@ final class HistoryEditUITests: IronFlowUITestCase {
         XCTAssertTrue(app.navigationBars["Corrigir treino"].exists, "Corrigir without its title")
     }
 
-    /// Types `text` in the field in place of what it had.
+    /// Types `text` in the field in place of what it had, and waits for it: a value out of the limits is read with
+    /// ", inválido" after it.
     @MainActor
     private func replace(_ field: XCUIElement, with text: String) {
         field.tapAndWaitForKeyboardFocus(at: CGVector(dx: 0.9, dy: 0.5))
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8) + text)
+        XCTAssertTrue(
+            waitUntilTrue({ [text, "\(text), inválido"].contains(field.value as? String) }, timeout: 15),
+            "The field holds \(String(describing: field.value)), not \(text)"
+        )
     }
 
     /// The labels of the sets of an exercise of the detail.
@@ -169,7 +174,7 @@ final class HistoryEditUITests: IronFlowUITestCase {
         XCTAssertFalse(save.isEnabled, "Salvar on with a field in red")
         let weight = app.textFields.matching(identifier: "history.correct.weight").element(boundBy: 1)
         replace(weight, with: "1001")
-        XCTAssertEqual(weight.value as? String, "1001, inválido")
+        XCTAssertTrue(weight.waitForValue("1001, inválido"), "Weight: \(String(describing: weight.value))")
         app.buttons["OK"].tap()
         attachScreenshot(named: "179-history-correct-invalid", of: app)
 
