@@ -73,6 +73,7 @@ struct RootView: View {
                         .accessibilityIdentifier("tab.home.root")
                         .navigationTitle("Início")
                 }
+                .contentColumn()
                 .tint(Color.accentColor)
                 .id(homeStackID)
             }
@@ -87,6 +88,7 @@ struct RootView: View {
                         .navigationTitle("Treinos")
                 }
                 .activeSessionBar(currentSession, rest: rest) { openSession() }
+                .contentColumn()
                 .tint(Color.accentColor)
             }
 
@@ -98,6 +100,7 @@ struct RootView: View {
                         .navigationTitle("Exercícios")
                 }
                 .activeSessionBar(currentSession, rest: rest) { openSession() }
+                .contentColumn()
                 .tint(Color.accentColor)
             }
 
@@ -109,6 +112,7 @@ struct RootView: View {
                         .navigationTitle("Histórico")
                 }
                 .activeSessionBar(currentSession, rest: rest) { openSession() }
+                .contentColumn()
                 .tint(Color.accentColor)
             }
 
@@ -120,6 +124,7 @@ struct RootView: View {
                         .navigationTitle("Ajustes")
                 }
                 .activeSessionBar(currentSession, rest: rest) { openSession() }
+                .contentColumn()
                 .tint(Color.accentColor)
             }
         }
@@ -139,6 +144,7 @@ struct RootView: View {
             } onClose: {
                 openedSession = nil
             }
+            .contentColumn()
             .tint(Color.accentColor)
         }
         .sheet(item: $planUpdate) { update in

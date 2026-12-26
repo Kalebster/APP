@@ -86,6 +86,7 @@ struct ExerciseFormView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             bottomBar
         }
+        .contentColumn()
         .screenBackground()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("exerciseForm.screen")

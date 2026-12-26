@@ -157,6 +157,7 @@ struct ExercisePickerView: View {
                 addBar
             }
         }
+        .contentColumn()
         .screenBackground()
         .toast($toast, top: 8)
         .task {
