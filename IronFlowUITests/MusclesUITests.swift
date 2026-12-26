@@ -5,8 +5,8 @@ import XCTest
 /// inteiro") wraps in lines from the screen's margin, 6 points apart and 12 between the capsules of two
 /// lines, each answering on 44 points without taking the next line's; a region opens, 12 points below, the
 /// box of its muscles, laid out the same way 9 points inside it. The equipment stays in one row that
-/// scrolls sideways. These tests also run on the iPhone 13 mini (375 pt) and the iPhone 16 Plus (430 pt),
-/// in the CI job of the screen widths: their screenshots carry the width in the name there.
+/// scrolls sideways. These tests also run on the other sizes of iPhone, in the CI jobs of the screen sizes:
+/// their screenshots carry the width in the name there.
 ///
 /// The two exercises of the user's own of the prototype are in the data, so "Meus" is shown, as in the model.
 final class MusclesUITests: IronFlowUITestCase {
@@ -20,7 +20,7 @@ final class MusclesUITests: IronFlowUITestCase {
     /// region open: every chip in view, in lines from the margin, and the equipment in one row.
     @MainActor
     private func checkMusclesInView(prefix: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        // The first test on a simulator just created (the job of the screen widths) can take long for each
+        // The first test on a simulator just created (the jobs of the screen sizes) can take long for each
         // query: one query of the chips took 54 s in CI (run 47487451159, 375 pt), so up to 90 s for the
         // chips to be shown and stay in place. Nothing waits once they are.
         let all = app.buttons["\(prefix).filter.all"]

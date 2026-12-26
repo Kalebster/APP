@@ -107,6 +107,13 @@ final class ScreenCheck {
 
     // MARK: - Looking
 
+    /// The screenshot of a screen: "190-tela-peso-teclado-letra-maior". Not on the iPhone 17, where the other tests
+    /// already keep the one of each screen.
+    private func attach(_ name: String) {
+        guard Int(app.frame.width.rounded()) != 402 else { return }
+        test.attachScreenshot(named: "190-tela-\(name)\(textSize)", of: app)
+    }
+
     /// Looks at the screen now open, from where it is down to its end, with a screenshot of its start and its end.
     func look(at screen: String) throws {
         var last: Reading?
@@ -116,12 +123,12 @@ final class ScreenCheck {
             if let last, last.pieces.map(\.frame) == reading.pieces.map(\.frame) {
                 checkTheEnd(of: screen, reading)
                 if page > 1 {
-                    test.attachScreenshot(named: "tela-\(screen)-fim\(textSize)", of: app)
+                    attach("\(screen)-fim")
                 }
                 return
             }
             if page == 0 {
-                test.attachScreenshot(named: "tela-\(screen)\(textSize)", of: app)
+                attach(screen)
             }
             check(screen, reading)
             try checkTheTexts(of: screen)
@@ -218,7 +225,7 @@ final class ScreenCheck {
         let focused = app.textFields.matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
         guard focused.waitForExistence(timeout: 10), test.waitUntilSettled(focused) else {
             note(screen, "com o teclado aberto, o campo em uso não fica ao alcance")
-            test.attachScreenshot(named: "tela-\(screen)-teclado\(textSize)", of: app)
+            attach("\(screen)-teclado")
             return
         }
         let ok = app.buttons["OK"]
@@ -227,7 +234,7 @@ final class ScreenCheck {
         if field.maxY > top {
             note(screen, "o teclado cobre o campo em uso: campo até \(Self.number(field.maxY)), teclado em \(Self.number(top))")
         }
-        test.attachScreenshot(named: "tela-\(screen)-teclado\(textSize)", of: app)
+        attach("\(screen)-teclado")
         let reading = try read()
         if let area = reading.scroller {
             test.recordMeasurement(

@@ -26,7 +26,7 @@ final class AppIconUITests: IronFlowUITestCase {
     @MainActor
     private func attachHomeScreen(_ name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = "icone-\(name)"
+        attachment.name = "193-icone-\(name)"
         attachment.lifetime = .keepAlways
         add(attachment)
     }

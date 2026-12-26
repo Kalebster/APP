@@ -49,7 +49,7 @@ final class DuoUITests: IronFlowUITestCase {
         let screens = XCUIScreen.screens
         guard let screen = fold == .open ? screens.last : screens.first else { return }
         let attachment = XCTAttachment(screenshot: screen.screenshot())
-        attachment.name = "duo-\(name)-\(fold.rawValue)"
+        attachment.name = "192-duo-\(name)-\(fold.rawValue)"
         attachment.lifetime = .keepAlways
         add(attachment)
     }

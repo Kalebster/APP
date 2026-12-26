@@ -796,8 +796,8 @@ extension XCTestCase {
         add(attachment)
     }
 
-    /// Keeps a screenshot with the test result. Away from the iPhone 17 (402 pt), as in the job of the
-    /// screen widths, its name carries the width ("143-exercises-muscles-375"), and on iOS 26, in the job of
+    /// Keeps a screenshot with the test result. Away from the iPhone 17 (402 pt), as in the jobs of the
+    /// screen sizes, its name carries the width ("143-exercises-muscles-375"), and on iOS 26, in the job of
     /// that iOS, it ends in "-ios26", so the same test on each screen and iOS gives a screenshot of its own.
     @MainActor
     func attachScreenshot(named name: String, of app: XCUIApplication) {
