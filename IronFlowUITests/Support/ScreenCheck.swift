@@ -117,7 +117,7 @@ final class ScreenCheck {
     /// Looks at the screen now open, from where it is down to its end, with a screenshot of its start and its end.
     func look(at screen: String) throws {
         var last: Reading?
-        for page in 0..<16 {
+        for page in 0..<30 {
             let reading = try read()
             // Nothing moved: the end.
             if let last, last.pieces.map(\.frame) == reading.pieces.map(\.frame) {
@@ -137,9 +137,14 @@ final class ScreenCheck {
                 return
             }
             last = reading
-            drag(reading, up: true)
+            if page < 6 {
+                drag(reading, up: true)
+            } else {
+                // A long list, like the one of the exercises: its rows are all alike, so on to its end.
+                app.swipeUp(velocity: 5000)
+            }
         }
-        note(screen, "não chegou ao fim em 16 passos")
+        note(screen, "não chegou ao fim em 30 passos")
     }
 
     private func check(_ screen: String, _ reading: Reading) {
@@ -230,9 +235,9 @@ final class ScreenCheck {
         }
         let ok = app.buttons["OK"]
         let top = min(keyboard.frame.minY, ok.exists ? ok.frame.minY : .infinity)
-        let field = focused.frame
-        if field.maxY > top {
-            note(screen, "o teclado cobre o campo em uso: campo até \(Self.number(field.maxY)), teclado em \(Self.number(top))")
+        let inUse = focused.frame
+        if inUse.maxY > top {
+            note(screen, "o teclado cobre o campo em uso: campo até \(Self.number(inUse.maxY)), teclado em \(Self.number(top))")
         }
         attach("\(screen)-teclado")
         let reading = try read()
