@@ -815,9 +815,9 @@ jobs:
           # Every launch argument the test hooks read, each only inside #if DEBUG, and texts of the hooks' code.
           for marker in "-simulate-persistence-failure" "-ui-testing" "-ui-seed" "-ui-store" "-ui-store-new" \
             "-ui-notifications" "-ui-notification-answer" "-ui-rest-ready-seconds" "-ui-tap-shield-seconds" "-ui-toast-seconds" "-ui-now" \
-            "-ui-perf-empty" "-ui-perf" \
+            "-ui-perf-empty" "-ui-perf" "-ui-app-icon" \
             "-ui-delete-tapped-session" "interface-test-touches" "br.com.fiolift.app.ui-testing" "UI test seed failed" "UITestSeed" \
-            "The test hook could not delete the session"; do
+            "The test hook could not delete the session" "The app has no icon"; do
             in_debug=não
             in_release=não
             if grep -qF -- "$marker" build/diagnostics/debug-app-text.txt; then in_debug=sim; fi
@@ -837,6 +837,29 @@ jobs:
             exit 1
           fi
           echo "The Release app is dark only and holds none of the test hooks."
+
+          # The app's icon ("Escuro") and the three alternatives: named in the Info.plist, and drawn in the catalog.
+          plutil -extract CFBundleIcons json -o build/diagnostics/release-icons.json "$release_app/Info.plist"
+          xcrun assetutil --info "$release_app/Assets.car" > build/diagnostics/release-assets.json
+          python3 - build/diagnostics/release-icons.json build/diagnostics/release-assets.json <<'PY'
+          import json, os, sys
+          icons, assets = (json.load(open(path)) for path in sys.argv[1:])
+          named = {icons["CFBundlePrimaryIcon"].get("CFBundleIconName")} | set(icons.get("CFBundleAlternateIcons", {}))
+          drawn = {}
+          for asset in assets:
+              if asset.get("Name") in named:
+                  drawn.setdefault(asset["Name"], set()).add(asset.get("AssetType", "?"))
+          expected = {"AppIcon", "Sombra", "Claro", "Noite"}
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              for name in sorted(expected):
+                  line = f"Ícone {name}: {', '.join(sorted(drawn.get(name, []))) or 'não está no app'}"
+                  print(line)
+                  summary.write(f"\n- {line}")
+              summary.write("\n")
+          if named != expected or set(drawn) != expected:
+              print(f"::error::Expected the icons {sorted(expected)}, found {sorted(map(str, named))} named and {sorted(drawn)} drawn")
+              sys.exit(1)
+          PY
 
           # The size of the Release app: the bundle as built, and zipped, close to what is downloaded (the
           # App Store also thins it for each device).

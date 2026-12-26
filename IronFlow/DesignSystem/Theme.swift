@@ -27,8 +27,7 @@ enum Theme {
         static let highlightGlow = Color(.highlightGlow)
 
         /// The main buttons ("Iniciar", "Criar treino", "Concluir", the ▶, the sheets' action): white, with
-        /// black text and icons. Also the logo's square, the day trained in the app and the number of the
-        /// current working set.
+        /// black text and icons. Also the day trained in the app and the number of the current working set.
         static let primaryButton = Color(.primaryButton)
         static let primaryButtonText = Color(.primaryButtonText)
         /// The chosen tab of the tab bar (the bar is the system's; this is its tint).
@@ -95,6 +94,10 @@ enum Theme {
         static let noticeBackground = Color(.noticeBackground)
         static let noticeText = Color(.noticeText)
         static let noticeSecondaryText = Color(.noticeSecondaryText)
+        /// The app's icon in that notice ("Escuro"): the gradient behind the F and its outline, white at 16%.
+        static let appIconTop = Color(.appIconTop)
+        static let appIconBottom = Color(.appIconBottom)
+        static let appIconBorder = Color(.appIconBorder)
 
         /// The colors of the set types, for the number of a set; their fills are these colors at 16–17%.
         static let warmupSet = Color(.warmupSet)
@@ -132,6 +135,9 @@ enum Theme {
         static let cardPadding: CGFloat = 16
         static let screenPadding: CGFloat = 16
         static let cardSpacing: CGFloat = 12
+        /// The width of the closed iPhone Duo, measured in the simulator: the widest a screen's content gets when
+        /// the window has more room (`contentColumn`).
+        static let contentColumnWidth: CGFloat = 466
     }
 }
 

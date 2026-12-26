@@ -16,6 +16,8 @@ struct IronFlowApp: App {
         #if DEBUG
         // Test hook: the touches that reach the window go to the log in the interface tests (`-ui-testing`).
         TouchLog.startIfTesting()
+        // Test hook: another icon for the screenshots of the Home Screen (`-ui-app-icon`).
+        UITestAppIcon.applyIfRequested()
         #endif
         _store = State(initialValue: Self.loadStore())
     }
