@@ -4,7 +4,9 @@ import XCTest
 /// session, the workout editor and "Corrigir treino". It stays above the OK as soon as the keyboard opens, and
 /// not only after the first number (until then iOS 26.5 leaves it 34 points lower). Where the list is once the
 /// keyboard has closed is only measured: at its end, iOS 27.2 leaves the session 34 points above it, with the margin
-/// or without (ROTEIRO, Pendências). Also runs on iOS 26.5 and on the other widths.
+/// or without (ROTEIRO, Pendências). At the default text size and at the largest, whose fields need more room. Also
+/// runs on iOS 26.5 and on the other sizes. And the title of "Corrigir treino", which the keyboard must not leave
+/// over "Cancelar".
 final class KeyboardUITests: IronFlowUITestCase {
     private let push = "workout:Push:Supino Reto (Barra)|Supino Inclinado (Halter)|Desenvolvimento (Halter)|Tríceps Corda (Polia)"
     /// The prototype's exercise of the user's own, in its last 6 "Pull".
@@ -12,6 +14,7 @@ final class KeyboardUITests: IronFlowUITestCase {
 
     /// The least room between the field and the OK: `keyboardMargin` leaves 9 points or more.
     private let leastGap: CGFloat = 8
+    private let largestText = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
 
     /// Drags the list up from above its end to near its top, away from the header and the bars at the bottom.
     @MainActor
@@ -71,25 +74,26 @@ final class KeyboardUITests: IronFlowUITestCase {
     }
 
     @MainActor
-    func testTheOKStaysBelowTheFieldInTheSession() throws {
+    private func checkTheSession(_ textSize: [String] = [], named name: String) throws {
         continueAfterFailure = false
-        let app = launchOnTab("Treinos", seed: [push])
+        let app = launchOnTab("Treinos", seed: [push], extraArguments: textSize)
         startWorkout(named: "Push", in: app)
-        try checkTheLastField(of: "treino", app.textFields.matching(identifier: "session.set.reps"), in: app)
+        try checkTheLastField(of: name, app.textFields.matching(identifier: "session.set.reps"), in: app)
     }
 
     @MainActor
-    func testTheOKStaysBelowTheFieldInTheEditor() throws {
+    private func checkTheEditor(_ textSize: [String] = [], named name: String) throws {
         continueAfterFailure = false
-        let app = launchOnTab("Treinos", seed: [push])
+        let app = launchOnTab("Treinos", seed: [push], extraArguments: textSize)
         openWorkout(named: "Push", in: app)
-        try checkTheLastField(of: "editor", app.textFields.matching(identifier: "workout.set.max"), in: app)
+        try checkTheLastField(of: name, app.textFields.matching(identifier: "workout.set.max"), in: app)
     }
 
+    /// Opens "Corrigir treino" on the first session of October, "Pernas".
     @MainActor
-    func testTheOKStaysBelowTheFieldInCorrigir() throws {
+    private func openCorrigir(_ textSize: [String] = []) throws -> XCUIApplication {
         continueAfterFailure = false
-        let app = launchOnTab("Histórico", seed: [ownExercise, "prototype-history-list"], extraArguments: prototypeNowArguments)
+        let app = launchOnTab("Histórico", seed: [ownExercise, "prototype-history-list"], extraArguments: prototypeNowArguments + textSize)
         let session = app.buttons.matching(identifier: "history.session").firstMatch
         XCTAssertTrue(session.waitForExistence(timeout: 10), "No session in October")
         let menu = app.buttons["history.detail.menu"]
@@ -98,6 +102,84 @@ final class KeyboardUITests: IronFlowUITestCase {
         tap(menu, in: app, until: { correct.exists }, "The ⋯ did not open")
         correct.tap()
         XCTAssertTrue(element("history.correct", in: app).waitForExistence(timeout: 10), "Corrigir not opened")
+        return app
+    }
+
+    @MainActor
+    func testTheOKStaysBelowTheFieldInTheSession() throws {
+        try checkTheSession(named: "treino")
+    }
+
+    @MainActor
+    func testTheOKStaysBelowTheFieldInTheSessionWithTheLargestText() throws {
+        try checkTheSession(largestText, named: "treino, letra maior")
+    }
+
+    @MainActor
+    func testTheOKStaysBelowTheFieldInTheEditor() throws {
+        try checkTheEditor(named: "editor")
+    }
+
+    @MainActor
+    func testTheOKStaysBelowTheFieldInTheEditorWithTheLargestText() throws {
+        try checkTheEditor(largestText, named: "editor, letra maior")
+    }
+
+    @MainActor
+    func testTheOKStaysBelowTheFieldInCorrigir() throws {
+        let app = try openCorrigir()
         try checkTheLastField(of: "Corrigir treino", app.textFields.matching(identifier: "history.correct.reps"), in: app)
+    }
+
+    @MainActor
+    func testTheOKStaysBelowTheFieldInCorrigirWithTheLargestText() throws {
+        let app = try openCorrigir(largestText)
+        try checkTheLastField(of: "Corrigir treino, letra maior", app.textFields.matching(identifier: "history.correct.reps"), in: app)
+    }
+
+    // MARK: - The title of "Corrigir treino"
+
+    /// The title in the place of "Cancelar" or of "Salvar", if it is there: what a person sees when the large title
+    /// stops halfway into the bar.
+    @MainActor
+    private func titleOverTheButtons(in app: XCUIApplication) -> String? {
+        let titles = app.navigationBars.staticTexts.matching(NSPredicate(format: "label == %@", "Corrigir treino")).allElementsBoundByIndex.map(\.frame)
+        for identifier in ["history.correct.cancel", "history.correct.save"] {
+            let button = app.buttons[identifier].frame
+            // 1 point: the edges may touch.
+            if let title = titles.first(where: { $0.insetBy(dx: 1, dy: 1).intersects(button) }) {
+                return "title \(title), \(identifier) \(button)"
+            }
+        }
+        return nil
+    }
+
+    /// Each set of the first exercise in turn, from the top of the screen: with the keyboard open, after a number and
+    /// once it has closed, the title is whole, below the buttons or between them. On the iPhones of 375 points the
+    /// keyboard brings the second set up by less than the height of the large title (iOS 27.2).
+    @MainActor
+    func testTheKeyboardNeverLeavesTheTitleOverCancelar() throws {
+        let app = try openCorrigir()
+        let keyboard = app.keyboards.firstMatch
+        let ok = app.buttons["OK"]
+        for index in 0..<3 {
+            app.swipeDown()
+            let field = app.textFields.matching(identifier: "history.correct.reps").element(boundBy: index)
+            tap(field, in: app, until: { keyboard.exists }, "Set \(index + 1) did not open the keyboard")
+            XCTAssertTrue(waitUntilSettled(ok), "No OK above the keyboard")
+            XCTAssertTrue(waitUntilSettled(field), "The keyboard hides set \(index + 1)")
+            let opened = titleOverTheButtons(in: app)
+            attachScreenshot(named: "corrigir-titulo-serie-\(index + 1)-teclado", of: app)
+            field.typeAndWait(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "9", toHold: "9")
+            let typed = titleOverTheButtons(in: app)
+            ok.tap()
+            XCTAssertTrue(keyboard.waitForNonExistence(timeout: 10), "Keyboard still shown")
+            XCTAssertTrue(waitUntilSettled(app.buttons["history.correct.cancel"]), "Cancelar still moving")
+            let closed = titleOverTheButtons(in: app)
+            attachScreenshot(named: "corrigir-titulo-serie-\(index + 1)", of: app)
+            XCTAssertNil(opened, "Set \(index + 1), keyboard open: the title is over a button")
+            XCTAssertNil(typed, "Set \(index + 1), after a number: the title is over a button")
+            XCTAssertNil(closed, "Set \(index + 1), keyboard closed: the title is over a button")
+        }
     }
 }
