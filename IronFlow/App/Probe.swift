@@ -22,10 +22,21 @@ struct WindowProbe: ViewModifier {
     func body(content: Content) -> some View {
         content.background {
             GeometryReader { proxy in
-                let line = "janela \(proxy.size.width)x\(proxy.size.height) area \(proxy.safeAreaInsets.top),\(proxy.safeAreaInsets.leading),\(proxy.safeAreaInsets.bottom),\(proxy.safeAreaInsets.trailing) h=\(horizontal == .regular ? "regular" : "compact") v=\(vertical == .regular ? "regular" : "compact")"
+                let line: String = Self.line(proxy.size, proxy.safeAreaInsets, horizontal, vertical)
                 Color.clear.onChange(of: line, initial: true) { _, new in Probe.log("janela", new) }
             }
         }
+    }
+}
+
+extension WindowProbe {
+    static func line(_ size: CGSize, _ area: EdgeInsets, _ horizontal: UserInterfaceSizeClass?, _ vertical: UserInterfaceSizeClass?) -> String {
+        var line = "janela \(size.width)x\(size.height)"
+        line += " topo \(area.top) esquerda \(area.leading)"
+        line += " baixo \(area.bottom) direita \(area.trailing)"
+        line += horizontal == .regular ? " h=regular" : " h=compact"
+        line += vertical == .regular ? " v=regular" : " v=compact"
+        return line
     }
 }
 

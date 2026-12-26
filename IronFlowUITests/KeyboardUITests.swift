@@ -179,7 +179,11 @@ final class KeyboardUITests: IronFlowUITestCase {
             XCTAssertTrue(waitUntilSettled(ok), "No OK above the keyboard")
             XCTAssertTrue(waitUntilSettled(field), "The keyboard hides set \(index + 1)")
             func bars(_ when: String) {
-                print("TITULO|serie \(index + 1) \(when)|" + app.navigationBars.descendants(matching: .any).allElementsBoundByIndex.map { "\($0.elementType.rawValue) \($0.identifier) '\($0.label)' \($0.frame)" }.joined(separator: " ; "))
+                var parts: [String] = []
+                for piece in app.navigationBars.descendants(matching: .any).allElementsBoundByIndex {
+                    parts.append("\(piece.elementType.rawValue) \(piece.identifier) '\(piece.label)' \(piece.frame)")
+                }
+                print("TITULO|serie \(index + 1) \(when)|\(parts.joined(separator: " ; "))")
             }
             bars("aberto")
             let opened = titleOverTheButtons(in: app)
