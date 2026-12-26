@@ -42,7 +42,7 @@ Todas ficam em `Resources/Assets.xcassets` e são lidas por `Theme.Colors` (ou `
 | `futureDayText` | #7D7D83 | `--future` | Dias que ainda vão chegar, coluna ÚLTIMA |
 | `Color.accentColor` | #3D7BF0 | `--accent` | O azul dos detalhes (seção 2) |
 | `lightAccent` | #D1D1D6 | `--accent-soft` | Links, ícones, "‹ Voltar", ✓ da série atual, ponto da barra do treino |
-| `primaryButton` / `primaryButtonText` | #F5F5F7 / #000000 | `--white` / `--bg` | Botão principal: "Iniciar", "Criar treino", "Concluir", os ▶, "Pular", "Adicionar", o botão de ação das folhas; também o quadrado do logo, o dia treinado, o número da série válida atual e o chip de grupo escolhido |
+| `primaryButton` / `primaryButtonText` | #F5F5F7 / #000000 | `--white` / `--bg` | Botão principal: "Iniciar", "Criar treino", "Concluir", os ▶, "Pular", "Adicionar", o botão de ação das folhas; também o dia treinado, o número da série válida atual e o chip de grupo escolhido |
 | `selectedTab` | #FFFFFF | `.tab[aria-current]` | A aba escolhida da barra de abas do sistema (o `tint` da `TabView`) |
 | `iconTileBackground` | #1E1E21 | `--chip` | Quadradinho atrás dos ícones |
 | `setFieldBackground` | #1E1E21 | `--input` | Campos, botões cinza das folhas, avisos |
@@ -108,6 +108,7 @@ O dia treinado no app é um círculo `primaryButton` com o número em `primaryBu
 | `lockScreenTop` / `lockScreenMiddle` | #2C2C30 / #141416 | Luz de cima da tela bloqueada, sobre preto (`radial-gradient(120% 90% at 50% 0%)`) |
 | `noticeBackground` | #30343E a 82% | Fundo do aviso |
 | `noticeText` / `noticeSecondaryText` | #DDE1EA / #AEB4C2 | Texto do aviso e "agora" |
+| `appIconTop` / `appIconBottom` / `appIconBorder` | #26262B / #060607 / branco 16% | O ícone do app no aviso |
 
 ### Detalhe do exercício (boneco e gráfico)
 
@@ -277,13 +278,28 @@ Use estes antes de criar outro. Se precisar de uma variação, acrescente um par
   - 16: chevron-left (voltar), chevron-down (minimizar), more (⋯), target, metric-* (Personalizar);
   - 17: calendar, filter (Histórico), bolt, eq-* (editor e ordenar);
   - 18: menu-close ("Remover série"), menu-arrow-up e menu-arrow-down (ordenar);
-  - 19: logo (preto, no quadrado branco de 34), eq-* (listas de exercícios);
-  - 24: tab-* (barra de abas).
+  - 19: eq-* (listas de exercícios);
+  - 24: tab-* (barra de abas);
+  - 28: logo (o F solto do Início, em `brightText`).
 - No detalhe do exercício: info 20 (ⓘ do tipo de máquina, em `mediumText`), chart 18 (exercício nunca feito), chevron-down 11 (menu de período) e chevron-right 12 (cartões do histórico); o › das linhas de Exercícios é o chevron-right-list 13 em `futureDayText` (#7D7D83), como no protótipo.
 - "Outro": eq-outro (4 quadrados de 6,5 com cantos de 1,5), no lugar do equipamento de um exercício próprio sem equipamento, no tamanho dos eq-* de cada lugar (listas, seletor, editor e a ficha "Outro").
 - Ícones iguais do protótipo ficam num arquivo só: clock (também no lugar de timer), calendar (também em "Treinos no mês"), eq-halteres (também em "Kg na semana") e plus (também no lugar de plus-small).
 - Ícones do sistema (SF Symbols) só nos componentes do próprio iOS (alertas, menus, teclado) e nas telas que ainda não têm modelo aprovado (Ajustes, tela de erro), até a etapa delas. O Histórico usa os ícones do protótipo (filtro e calendário 17, chevron-down 14 nos meses, chevron-right 12 nos treinos, close-bold 12 no ✕ da faixa do filtro; em Corrigir treino, trash 16 no exercício e minus 14 nas séries); o menu ⋯ do detalhe é o do iOS, com SF Symbols.
 - O − e o + do editor de peso e altura são texto, em SF Pro Medium 26, como no protótipo.
+
+### Logo e ícone do app
+
+- **O F:** três faixas de canto 56, inclinadas 14° para a direita em volta do centro, num quadro de 1024: de cima para baixo, 536, 406 e 190 de largura, cada uma com 176 de altura. É o mesmo desenho no ícone do app e dentro dele. O haltere continua só como símbolo de exercício (a aba Exercícios e os equipamentos).
+- **Início:** o F solto, 28 × 28, em `brightText`, sem fundo, alinhado com a borda dos cartões, a 10 de "FIOLIFT". O cabeçalho continua com 34 de altura. O F é decorativo: o VoiceOver lê só "Fiolift".
+- **"Avisar quando o descanso acabar?":** no aviso de exemplo, o ícone do app (Escuro), 34 × 34, desenhado no próprio app com o degradê de `appIconTop` a `appIconBottom` e o contorno de 1 em `appIconBorder`.
+- **Ícone do app:** 4 arquivos em camadas, no formato do Icon Composer, em `Resources/AppIcons`: o fundo em degradê de cima para baixo e o F, sem brilho, sombra ou transparência. O iPhone cuida dos modos escuro, transparente e tingido. A tela de escolher o ícone entra na rodada 4.
+
+| Ícone | Arquivo | Fundo | Faixas, de cima para baixo |
+|---|---|---|---|
+| Escuro (de fábrica) | `AppIcon.icon` | #26262B → #060607 | #F5F5F7 |
+| Sombra | `Sombra.icon` | #1E2122 → #040505 | #4A4F51, #3E4244 e #323638 |
+| Claro | `Claro.icon` | #FFFFFF → #E3E4E9 | #121216 |
+| Noite | `Noite.icon` | #0B0B0D → #000000 | #3D7BF0 |
 
 ### Padrões de tela
 
