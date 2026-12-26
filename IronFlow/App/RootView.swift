@@ -206,6 +206,7 @@ struct RootView: View {
         .errorAlert($feedback.errorMessage)
         .environment(feedback)
         .environment(historyChanges)
+        .modifier(WindowProbe())
     }
 
     /// Waits until the rest's end and ends it, shown and felt when the app is on screen. Should the

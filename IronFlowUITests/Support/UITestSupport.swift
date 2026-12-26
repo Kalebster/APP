@@ -816,6 +816,7 @@ extension XCTestCase {
     /// starts with "Medição", so a measurement can be read even when the test passes.
     @MainActor
     func recordMeasurement(_ name: String, _ text: String) {
+        print("MEDIDA|\(name)|\(text.replacingOccurrences(of: "\n", with: " // "))")
         let attachment = XCTAttachment(string: text)
         attachment.name = name
         attachment.lifetime = .keepAlways

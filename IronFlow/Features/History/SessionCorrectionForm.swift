@@ -62,6 +62,7 @@ struct SessionCorrectionForm: View {
             .repeatedTapShield()
         }
         .scrollDismissesKeyboard(.interactively)
+        .modifier(TitleProbe())
         .keyboardMargin(isTyping: focus != nil)
         .screenBackground()
         .accessibilityElement(children: .contain)

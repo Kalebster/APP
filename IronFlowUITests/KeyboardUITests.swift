@@ -137,6 +137,15 @@ final class KeyboardUITests: IronFlowUITestCase {
         try checkTheLastField(of: "Corrigir treino, letra maior", app.textFields.matching(identifier: "history.correct.reps"), in: app)
     }
 
+    @MainActor
+    func testProbeTheLargestCommonText() throws {
+        let common = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"]
+        try checkTheSession(common, named: "treino, XXXL")
+        try checkTheEditor(common, named: "editor, XXXL")
+        let app = try openCorrigir(common)
+        try checkTheLastField(of: "Corrigir, XXXL", app.textFields.matching(identifier: "history.correct.reps"), in: app)
+    }
+
     // MARK: - The title of "Corrigir treino"
 
     /// The title in the place of "Cancelar" or of "Salvar", if it is there: what a person sees when the large title
@@ -159,6 +168,7 @@ final class KeyboardUITests: IronFlowUITestCase {
     /// keyboard brings the second set up by less than the height of the large title (iOS 27.2).
     @MainActor
     func testTheKeyboardNeverLeavesTheTitleOverCancelar() throws {
+        continueAfterFailure = true
         let app = try openCorrigir()
         let keyboard = app.keyboards.firstMatch
         let ok = app.buttons["OK"]
@@ -168,6 +178,10 @@ final class KeyboardUITests: IronFlowUITestCase {
             tap(field, in: app, until: { keyboard.exists }, "Set \(index + 1) did not open the keyboard")
             XCTAssertTrue(waitUntilSettled(ok), "No OK above the keyboard")
             XCTAssertTrue(waitUntilSettled(field), "The keyboard hides set \(index + 1)")
+            func bars(_ when: String) {
+                print("TITULO|serie \(index + 1) \(when)|" + app.navigationBars.descendants(matching: .any).allElementsBoundByIndex.map { "\($0.elementType.rawValue) \($0.identifier) '\($0.label)' \($0.frame)" }.joined(separator: " ; "))
+            }
+            bars("aberto")
             let opened = titleOverTheButtons(in: app)
             attachScreenshot(named: "corrigir-titulo-serie-\(index + 1)-teclado", of: app)
             field.typeAndWait(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "9", toHold: "9")
@@ -175,6 +189,7 @@ final class KeyboardUITests: IronFlowUITestCase {
             ok.tap()
             XCTAssertTrue(keyboard.waitForNonExistence(timeout: 10), "Keyboard still shown")
             XCTAssertTrue(waitUntilSettled(app.buttons["history.correct.cancel"]), "Cancelar still moving")
+            bars("fechado")
             let closed = titleOverTheButtons(in: app)
             attachScreenshot(named: "corrigir-titulo-serie-\(index + 1)", of: app)
             XCTAssertNil(opened, "Set \(index + 1), keyboard open: the title is over a button")
