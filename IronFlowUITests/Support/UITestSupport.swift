@@ -804,6 +804,8 @@ extension XCTestCase {
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         let width = Int(app.frame.width.rounded())
         var fullName = width == 402 ? name : "\(name)-\(width)"
+        // The two iPhones of 375 points: the iPhone SE, shorter, carries its height too.
+        if width == 375, app.frame.height < 700 { fullName += "x\(Int(app.frame.height.rounded()))" }
         if #unavailable(iOS 27.0) { fullName += "-ios26" }
         screenshot.name = fullName
         screenshot.lifetime = .keepAlways

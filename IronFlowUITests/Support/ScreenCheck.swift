@@ -1,0 +1,259 @@
+import XCTest
+
+/// Goes through a screen from top to bottom and writes down what does not fit: something past a side of the screen, a
+/// text cut short, a button of less than 44 points, and an end that stays under what is fixed at the bottom. With the
+/// keyboard open: whether the field in use and the main button stay within reach. The test fails at its end with
+/// everything found, so one run shows the whole list (`ScreenSizeUITests`).
+@MainActor
+final class ScreenCheck {
+    /// A piece of the screen, as one reading of the whole screen gives it.
+    private struct Piece {
+        let type: XCUIElement.ElementType
+        let frame: CGRect
+        let name: String
+        /// Inside the main list or scrolling content.
+        let scrolls: Bool
+        /// Inside a row that scrolls sideways, where a piece past the side is only further along it.
+        let isInSidewaysRow: Bool
+    }
+
+    private struct Reading {
+        let screen: CGRect
+        /// The main list or scrolling content in sight.
+        let scroller: CGRect?
+        let pieces: [Piece]
+        /// Where what is fixed at the bottom starts: the buttons kept there, the tab bar or the keyboard.
+        let bottom: CGFloat
+    }
+
+    private let test: XCTestCase
+    private let app: XCUIApplication
+    /// In the names of the screenshots, "" at the default text size.
+    private let textSize: String
+    private(set) var problems: [String] = []
+
+    init(_ test: XCTestCase, of app: XCUIApplication, textSize: String) {
+        self.test = test
+        self.app = app
+        self.textSize = textSize
+    }
+
+    private func note(_ screen: String, _ problem: String) {
+        let line = "\(screen): \(problem)"
+        guard !problems.contains(line) else { return }
+        problems.append(line)
+    }
+
+    // MARK: - Reading the screen
+
+    private static let bars: Set<XCUIElement.ElementType> = [.navigationBar, .tabBar, .toolbar, .keyboard, .statusBar]
+    private static let scrollers: Set<XCUIElement.ElementType> = [.scrollView, .collectionView, .table]
+    private static let controls: Set<XCUIElement.ElementType> = [.button, .switch, .textField, .searchField]
+
+    private func read() throws -> Reading {
+        let root = try app.snapshot()
+        let screen = root.frame
+        var scroller: CGRect?
+        var pieces: [Piece] = []
+        var fixedTops: [CGFloat] = [screen.maxY]
+
+        func walk(_ node: any XCUIElementSnapshot, scrolls: Bool, sideways: Bool) {
+            let frame = node.frame
+            if Self.bars.contains(node.elementType) {
+                if node.elementType == .tabBar || node.elementType == .keyboard, frame.height > 0, frame.minY < screen.maxY {
+                    fixedTops.append(frame.minY)
+                }
+                return
+            }
+            var scrolls = scrolls
+            var sideways = sideways
+            if Self.scrollers.contains(node.elementType) {
+                if frame.height > 100 {
+                    scrolls = true
+                    scroller = frame.intersection(screen)
+                } else {
+                    sideways = true
+                }
+            }
+            let isPiece = Self.controls.contains(node.elementType) || node.elementType == .staticText
+            if isPiece, frame.width > 0, frame.height > 0 {
+                let name = node.identifier.isEmpty ? "“\(node.label.prefix(60))”" : "\(node.identifier) “\(node.label.prefix(40))”"
+                pieces.append(Piece(type: node.elementType, frame: frame, name: name, scrolls: scrolls, isInSidewaysRow: sideways))
+            }
+            for child in node.children {
+                walk(child, scrolls: scrolls, sideways: sideways)
+            }
+        }
+        walk(root, scrolls: false, sideways: false)
+        fixedTops += pieces.filter { !$0.scrolls && Self.controls.contains($0.type) && $0.frame.minY > screen.midY }.map(\.frame.minY)
+        return Reading(screen: screen, scroller: scroller, pieces: pieces, bottom: fixedTops.min() ?? screen.maxY)
+    }
+
+    /// Drags the main content by most of what is in sight, from its left margin, where no row answers a drag.
+    private func drag(_ reading: Reading, up: Bool, by share: CGFloat = 0.55) {
+        guard let area = reading.scroller else { return }
+        let top = max(area.minY, reading.screen.minY)
+        let height = min(area.maxY, reading.bottom) - top
+        guard height > 60 else { return }
+        let x = area.minX + 6
+        let low = top + height * (0.5 + share / 2)
+        let high = top + height * (0.5 - share / 2)
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        func point(_ y: CGFloat) -> XCUICoordinate {
+            origin.withOffset(CGVector(dx: x - reading.screen.minX, dy: y - reading.screen.minY))
+        }
+        point(up ? low : high).press(forDuration: 0.05, thenDragTo: point(up ? high : low), withVelocity: .default, thenHoldForDuration: 0.15)
+    }
+
+    // MARK: - Looking
+
+    /// Looks at the screen now open, from where it is down to its end, with a screenshot of its start and its end.
+    func look(at screen: String) throws {
+        var last: Reading?
+        for page in 0..<16 {
+            let reading = try read()
+            // Nothing moved: the end.
+            if let last, last.pieces.map(\.frame) == reading.pieces.map(\.frame) {
+                checkTheEnd(of: screen, reading)
+                if page > 1 {
+                    test.attachScreenshot(named: "tela-\(screen)-fim\(textSize)", of: app)
+                }
+                return
+            }
+            if page == 0 {
+                test.attachScreenshot(named: "tela-\(screen)\(textSize)", of: app)
+            }
+            check(screen, reading)
+            try checkTheTexts(of: screen)
+            guard reading.scroller != nil else {
+                checkTheEnd(of: screen, reading)
+                return
+            }
+            last = reading
+            drag(reading, up: true)
+        }
+        note(screen, "não chegou ao fim em 16 passos")
+    }
+
+    private func check(_ screen: String, _ reading: Reading) {
+        for piece in reading.pieces {
+            let frame = piece.frame
+            if !piece.isInSidewaysRow, frame.minX < reading.screen.minX - 1 || frame.maxX > reading.screen.maxX + 1 {
+                note(screen, "\(piece.name) passa da lateral: \(Self.text(frame))")
+            }
+            if piece.type == .button || piece.type == .switch, min(frame.width, frame.height) < 43.5 {
+                note(screen, "\(piece.name) tem \(Self.number(frame.width)) × \(Self.number(frame.height))")
+            }
+        }
+    }
+
+    /// A text cut short, as the system's own audit of the screen finds it.
+    private func checkTheTexts(of screen: String) throws {
+        try app.performAccessibilityAudit(for: [.textClipped]) { issue in
+            self.note(screen, "texto cortado: \(issue.element.map { "\($0.identifier) “\($0.label.prefix(60))”" } ?? "?") (\(issue.compactDescription))")
+            return true
+        }
+    }
+
+    /// Scrolled to the end, the last piece is above what is fixed at the bottom.
+    private func checkTheEnd(of screen: String, _ reading: Reading) {
+        guard let last = reading.pieces.filter({ $0.scrolls && !$0.isInSidewaysRow }).max(by: { $0.frame.maxY < $1.frame.maxY }) else { return }
+        if last.frame.maxY > reading.bottom + 1 {
+            note(screen, "o fim fica coberto: \(last.name) até \(Self.number(last.frame.maxY)), o que é fixo começa em \(Self.number(reading.bottom))")
+        }
+    }
+
+    // MARK: - Going around
+
+    /// Brings `element` into reach, wherever in the content it is.
+    @discardableResult
+    func reach(_ element: XCUIElement) throws -> Bool {
+        for step in 0..<24 {
+            let reading = try read()
+            guard element.exists else {
+                // A row of a list out of sight is not there: first up to the start, then down to the end.
+                drag(reading, up: step >= 8)
+                continue
+            }
+            let frame = element.frame
+            let middle = CGPoint(x: frame.midX, y: frame.midY)
+            let isFixed = !(reading.pieces.contains { $0.scrolls && $0.frame == frame })
+            if element.isHittable, isFixed || middle.y < reading.bottom {
+                return true
+            }
+            let area = reading.scroller ?? reading.screen
+            drag(reading, up: middle.y > area.midY, by: 0.4)
+        }
+        return false
+    }
+
+    /// Taps `element`, brought into reach first, and waits for `shown`.
+    func open(_ element: XCUIElement, showing shown: XCUIElement, _ screen: String, file: StaticString = #filePath, line: UInt = #line) throws {
+        XCTAssertTrue(try reach(element), "\(screen): \(element) out of reach", file: file, line: line)
+        test.tap(element, in: app, until: { shown.exists }, "\(screen) did not open", file: file, line: line)
+        _ = test.waitUntilSettled(shown, timeout: 5)
+    }
+
+    /// Taps `button`, brought into reach first, and waits until `gone` (the button itself, when not given) has left.
+    func close(_ button: XCUIElement, leaving gone: XCUIElement? = nil, _ screen: String, file: StaticString = #filePath, line: UInt = #line) throws {
+        let gone = gone ?? button
+        guard try reach(button) else {
+            XCTFail("\(screen): \(button) out of reach", file: file, line: line)
+            return
+        }
+        test.tap(button, in: app, until: { !gone.exists }, "\(screen) did not close", file: file, line: line)
+    }
+
+    // MARK: - The keyboard
+
+    /// Opens the keyboard in `field` and checks that the field stays whole above it (and above its OK) and that `main`,
+    /// the main button, can still be reached. Keeps how much of the list is left in sight.
+    func lookAtTheKeyboard(of screen: String, in field: XCUIElement, main: XCUIElement?, file: StaticString = #filePath, line: UInt = #line) throws {
+        let keyboard = app.keyboards.firstMatch
+        if !keyboard.exists {
+            XCTAssertTrue(try reach(field), "\(screen): no field", file: file, line: line)
+            test.tap(field, in: app, until: { keyboard.exists }, "\(screen): the keyboard did not open", file: file, line: line)
+        }
+        test.dismissKeyboardIntroductionIfShown(in: app)
+        let focused = app.textFields.matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
+        guard focused.waitForExistence(timeout: 10), test.waitUntilSettled(focused) else {
+            note(screen, "com o teclado aberto, o campo em uso não fica ao alcance")
+            test.attachScreenshot(named: "tela-\(screen)-teclado\(textSize)", of: app)
+            return
+        }
+        let ok = app.buttons["OK"]
+        let top = min(keyboard.frame.minY, ok.exists ? ok.frame.minY : .infinity)
+        let field = focused.frame
+        if field.maxY > top {
+            note(screen, "o teclado cobre o campo em uso: campo até \(Self.number(field.maxY)), teclado em \(Self.number(top))")
+        }
+        test.attachScreenshot(named: "tela-\(screen)-teclado\(textSize)", of: app)
+        let reading = try read()
+        if let area = reading.scroller {
+            test.recordMeasurement(
+                "Medição: \(screen) com o teclado aberto\(textSize)",
+                "conteúdo à vista de \(Self.number(area.minY)) a \(Self.number(min(area.maxY, top))) (\(Self.number(min(area.maxY, top) - area.minY)) de \(Self.number(reading.screen.height)))"
+            )
+        }
+        if let main, !(try reach(main)) {
+            note(screen, "com o teclado aberto, o botão principal não fica ao alcance")
+        }
+    }
+
+    // MARK: - The end
+
+    /// Fails with everything found.
+    func finish(_ area: String, file: StaticString = #filePath, line: UInt = #line) {
+        let size = "\(Self.number(app.frame.width)) × \(Self.number(app.frame.height))"
+        test.recordMeasurement("Medição: telas de \(area) em \(size)\(textSize)", problems.isEmpty ? "tudo no lugar" : problems.joined(separator: "\n"))
+        XCTAssertTrue(problems.isEmpty, "\(area) em \(size)\(textSize):\n" + problems.joined(separator: "\n"), file: file, line: line)
+    }
+
+    private static func number(_ value: CGFloat) -> String {
+        value == value.rounded() ? "\(Int(value))" : String(format: "%.1f", value)
+    }
+
+    private static func text(_ frame: CGRect) -> String {
+        "de \(number(frame.minX)) a \(number(frame.maxX))"
+    }
+}
