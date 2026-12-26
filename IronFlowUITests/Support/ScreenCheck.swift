@@ -107,21 +107,28 @@ final class ScreenCheck {
 
     // MARK: - Looking
 
+    /// The screenshot of a screen: "190-tela-peso-teclado-letra-maior". Not on the iPhone 17, where the other tests
+    /// already keep the one of each screen.
+    private func attach(_ name: String) {
+        guard Int(app.frame.width.rounded()) != 402 else { return }
+        test.attachScreenshot(named: "190-tela-\(name)\(textSize)", of: app)
+    }
+
     /// Looks at the screen now open, from where it is down to its end, with a screenshot of its start and its end.
     func look(at screen: String) throws {
         var last: Reading?
-        for page in 0..<16 {
+        for page in 0..<30 {
             let reading = try read()
             // Nothing moved: the end.
             if let last, last.pieces.map(\.frame) == reading.pieces.map(\.frame) {
                 checkTheEnd(of: screen, reading)
                 if page > 1 {
-                    test.attachScreenshot(named: "tela-\(screen)-fim\(textSize)", of: app)
+                    attach("\(screen)-fim")
                 }
                 return
             }
             if page == 0 {
-                test.attachScreenshot(named: "tela-\(screen)\(textSize)", of: app)
+                attach(screen)
             }
             check(screen, reading)
             try checkTheTexts(of: screen)
@@ -130,9 +137,14 @@ final class ScreenCheck {
                 return
             }
             last = reading
-            drag(reading, up: true)
+            if page < 6 {
+                drag(reading, up: true)
+            } else {
+                // A long list, like the one of the exercises: its rows are all alike, so on to its end.
+                app.swipeUp(velocity: 5000)
+            }
         }
-        note(screen, "não chegou ao fim em 16 passos")
+        note(screen, "não chegou ao fim em 30 passos")
     }
 
     private func check(_ screen: String, _ reading: Reading) {
@@ -218,16 +230,16 @@ final class ScreenCheck {
         let focused = app.textFields.matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
         guard focused.waitForExistence(timeout: 10), test.waitUntilSettled(focused) else {
             note(screen, "com o teclado aberto, o campo em uso não fica ao alcance")
-            test.attachScreenshot(named: "tela-\(screen)-teclado\(textSize)", of: app)
+            attach("\(screen)-teclado")
             return
         }
         let ok = app.buttons["OK"]
         let top = min(keyboard.frame.minY, ok.exists ? ok.frame.minY : .infinity)
-        let field = focused.frame
-        if field.maxY > top {
-            note(screen, "o teclado cobre o campo em uso: campo até \(Self.number(field.maxY)), teclado em \(Self.number(top))")
+        let inUse = focused.frame
+        if inUse.maxY > top {
+            note(screen, "o teclado cobre o campo em uso: campo até \(Self.number(inUse.maxY)), teclado em \(Self.number(top))")
         }
-        test.attachScreenshot(named: "tela-\(screen)-teclado\(textSize)", of: app)
+        attach("\(screen)-teclado")
         let reading = try read()
         if let area = reading.scroller {
             test.recordMeasurement(
