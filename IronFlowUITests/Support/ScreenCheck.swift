@@ -23,6 +23,7 @@ final class ScreenCheck {
         let screen: CGRect
         /// The main list or scrolling content in sight.
         let scroller: CGRect?
+        let scrollerType: XCUIElement.ElementType
         let pieces: [Piece]
         /// Where what is fixed at the top ends: a title, a header or the navigation bar.
         let top: CGFloat
@@ -79,6 +80,7 @@ final class ScreenCheck {
         let screen = root.children.first { $0.elementType == .window }?.frame ?? root.frame
         var scale: CGFloat = 1
         var scroller: CGRect?
+        var scrollerType = XCUIElement.ElementType.scrollView
         var pieces: [Piece] = []
         var fixedTops: [CGFloat] = [screen.maxY]
         var fixedEnds: [CGFloat] = [screen.minY]
@@ -104,6 +106,7 @@ final class ScreenCheck {
                 if frame.height > 100 {
                     scrolls = true
                     scroller = frame.intersection(screen)
+                    scrollerType = node.elementType
                 } else {
                     sideways = true
                 }
@@ -136,7 +139,7 @@ final class ScreenCheck {
         let fixed = pieces.filter { !$0.scrolls }.map(\.frame)
         fixedTops += fixed.filter { $0.minY > middle }.map(\.minY)
         fixedEnds += fixed.filter { $0.maxY < middle }.map(\.maxY)
-        return Reading(screen: screen, scroller: scroller, pieces: pieces, top: fixedEnds.max() ?? screen.minY, bottom: fixedTops.min() ?? screen.maxY, scale: scale)
+        return Reading(screen: screen, scroller: scroller, scrollerType: scrollerType, pieces: pieces, top: fixedEnds.max() ?? screen.minY, bottom: fixedTops.min() ?? screen.maxY, scale: scale)
     }
 
     /// Drags the main content by most of what is in sight, from its left margin, where no row answers a drag, and between
@@ -225,9 +228,17 @@ final class ScreenCheck {
     /// Scrolled to the end, the last piece is above what is fixed at the bottom.
     private func checkTheEnd(of screen: String, _ reading: Reading) {
         guard let last = reading.pieces.filter({ $0.scrolls && !$0.isInSidewaysRow }).max(by: { $0.frame.maxY < $1.frame.maxY }) else { return }
-        if last.frame.maxY > reading.bottom + 1 {
+        if last.frame.maxY > reading.bottom + 1, isInFront(reading) {
             note(screen, "o fim fica coberto: \(last.name) até \(Self.number(last.frame.maxY)), o que é fixo começa em \(Self.number(reading.bottom))")
         }
+    }
+
+    /// Whether the content read is of the screen in front: iOS 26 also gives the list behind a sheet that opens over a
+    /// screen of its own (the workout under way, the picker), and nothing there answers a touch.
+    private func isInFront(_ reading: Reading) -> Bool {
+        guard let area = reading.scroller else { return true }
+        let scrollers = app.descendants(matching: reading.scrollerType).allElementsBoundByIndex
+        return scrollers.last { Self.isSame($0.frame.intersection(reading.screen), area) }?.isHittable ?? true
     }
 
     // MARK: - Going around
