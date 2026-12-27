@@ -29,11 +29,12 @@ final class MoveWorkoutUITests: IronFlowUITestCase, CountsByPeriod {
 
     /// "Mover para outro dia" and then `weekday` in "Mover Push para…", tapped twice: it moves once.
     @MainActor
-    private func move(to weekday: Int, in app: XCUIApplication) {
+    private func move(to weekday: Int, in app: XCUIApplication) throws {
         openMenu(waitingFor: "Mover para outro dia", in: app).tap()
         let day = app.buttons["move.day.\(weekday)"]
         XCTAssertTrue(day.waitForExistence(timeout: 10), "Day \(weekday) not in the sheet")
         XCTAssertTrue(waitUntilSettled(day), "The sheet did not stop moving")
+        try bringIntoReach(day, in: app)
         day.doubleTap()
         XCTAssertTrue(day.waitForNonExistence(timeout: 10), "Sheet not closed")
     }
@@ -94,7 +95,7 @@ final class MoveWorkoutUITests: IronFlowUITestCase, CountsByPeriod {
         XCTAssertTrue(element("home.today", in: app).label.hasPrefix("Push, programado para hoje"))
 
         // Saturday, tapped twice: Push goes there once, and today is free.
-        move(to: 6, in: app)
+        try move(to: 6, in: app)
         XCTAssertTrue(waitForToast("Push foi para sábado", in: app), "No notice of the move")
         let today = element("home.today", in: app)
         XCTAssertTrue(waitForLabel(of: today, toBe: "Descanso hoje. Push foi para sábado. Nada programado para hoje."), "Today: \(today.label)")
@@ -126,7 +127,7 @@ final class MoveWorkoutUITests: IronFlowUITestCase, CountsByPeriod {
         app.buttons["move.cancel"].tap()
         XCTAssertTrue(saturday.waitForNonExistence(timeout: 10), "Sheet not closed")
 
-        move(to: 6, in: app)
+        try move(to: 6, in: app)
         XCTAssertTrue(waitForToast("Push foi para sábado", in: app), "No notice of the move")
         let today = element("home.today", in: app)
         XCTAssertTrue(waitForLabel(of: today, containing: "Pernas, programado para hoje, Push foi para sábado. Hoje: Pernas."), "Today: \(today.label)")
@@ -177,7 +178,7 @@ final class MoveWorkoutUITests: IronFlowUITestCase, CountsByPeriod {
     func testThePlanNoticeAndAChangedDayUndoesTheSwap() throws {
         continueAfterFailure = false
         let app = launchOnHome(seed: workouts + plan, extraArguments: longToastArguments)
-        move(to: 6, in: app)
+        try move(to: 6, in: app)
         XCTAssertTrue(waitForToast("Push foi para sábado", in: app), "No notice of the move")
 
         // The notice of the model, between the goal and the days: 14 points below the goal and 26 above the
@@ -229,7 +230,7 @@ final class MoveWorkoutUITests: IronFlowUITestCase, CountsByPeriod {
         XCTAssertTrue(menu.waitForExistence(timeout: 10), "No ⋯ on Treino de hoje")
         XCTAssertTrue(menu.frame.maxX <= screen.maxX, "The ⋯ is off the screen: \(menu.frame)")
 
-        move(to: 7, in: app)
+        try move(to: 7, in: app)
         XCTAssertTrue(waitForToast("Push foi para domingo", in: app), "No notice of the move")
         attachScreenshot(named: "170-home-moved-accessibility", of: app)
 

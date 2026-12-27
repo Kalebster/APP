@@ -14,7 +14,7 @@ final class PlanUpdateUITests: IronFlowUITestCase {
 
     /// Starts "Push", does its first set with `load` kg (none when nil) and saves the session.
     @MainActor
-    private func finishPushWithTheFirstSet(load: String?, in app: XCUIApplication) {
+    private func finishPushWithTheFirstSet(load: String?, in app: XCUIApplication) throws {
         openTab("Treinos", in: app)
         startWorkout(named: "Push", in: app)
         if let load {
@@ -22,7 +22,9 @@ final class PlanUpdateUITests: IronFlowUITestCase {
             tapAboveTheTextAndWaitForFocus(of: weight)
             weight.typeAndWait(load)
         }
-        app.buttons.matching(identifier: "session.set.check").element(boundBy: 0).tap()
+        let check = app.buttons.matching(identifier: "session.set.check").element(boundBy: 0)
+        try bringIntoReach(check, in: app)
+        check.tap()
         saveSessionFromTheFinishSheet(in: app)
     }
 
@@ -30,7 +32,7 @@ final class PlanUpdateUITests: IronFlowUITestCase {
     func testTheLoadOfTodayUpdatesTheWorkoutOnce() throws {
         continueAfterFailure = false
         let app = launchOnTab("Treinos", seed: seed, extraArguments: longToastArguments)
-        finishPushWithTheFirstSet(load: "20", in: app)
+        try finishPushWithTheFirstSet(load: "20", in: app)
 
         // Over the Início, once the session screen has closed: one row, checked.
         let apply = app.buttons["planUpdate.apply"]
@@ -69,7 +71,7 @@ final class PlanUpdateUITests: IronFlowUITestCase {
 
         // The next session starts from the new load and, done as planned, offers nothing.
         goBackFromEditor(in: app)
-        finishPushWithTheFirstSet(load: nil, in: app)
+        try finishPushWithTheFirstSet(load: nil, in: app)
         XCTAssertTrue(waitForToast("Treino salvo · 1 série · 240 kg", in: app), "No notice after saving the second session")
         XCTAssertFalse(apply.waitForExistence(timeout: 3), "Offered an update with nothing different")
     }
@@ -78,7 +80,7 @@ final class PlanUpdateUITests: IronFlowUITestCase {
     func testOnlyThisTimeKeepsTheWorkout() throws {
         continueAfterFailure = false
         let app = launchOnTab("Treinos", seed: seed, extraArguments: longToastArguments)
-        finishPushWithTheFirstSet(load: "20", in: app)
+        try finishPushWithTheFirstSet(load: "20", in: app)
 
         let skip = app.buttons["planUpdate.skip"]
         XCTAssertTrue(skip.waitForExistence(timeout: 10), "Atualizar o treino Push? not shown")
@@ -100,7 +102,7 @@ final class PlanUpdateUITests: IronFlowUITestCase {
             seed: seed,
             extraArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         )
-        finishPushWithTheFirstSet(load: "20", in: app)
+        try finishPushWithTheFirstSet(load: "20", in: app)
 
         let apply = app.buttons["planUpdate.apply"]
         XCTAssertTrue(apply.waitForExistence(timeout: 10), "Atualizar o treino Push? not shown")

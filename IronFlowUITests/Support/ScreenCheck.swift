@@ -225,6 +225,7 @@ final class ScreenCheck {
     @discardableResult
     func reach(_ element: XCUIElement) throws -> Bool {
         for step in 0..<24 {
+            let before = element.exists ? element.frame : nil
             let reading = try read()
             guard element.exists else {
                 // A row of a list out of sight is not there: first up to the start, then down to the end. A long list
@@ -239,6 +240,9 @@ final class ScreenCheck {
                 continue
             }
             let frame = element.frame
+            // Still moving, as a list does once the keyboard closes: the reading would not know the element as a
+            // part of the list, and a tap on one under the header would land on "Concluir".
+            guard frame == before else { continue }
             let middle = CGPoint(x: frame.midX, y: frame.midY)
             let isFixed = !(reading.pieces.contains { $0.scrolls && $0.frame == frame })
             if element.isHittable, isFixed || (middle.y > reading.top && middle.y < reading.bottom) {
@@ -318,5 +322,15 @@ final class ScreenCheck {
 
     private static func text(_ frame: CGRect) -> String {
         "de \(number(frame.minX)) a \(number(frame.maxX))"
+    }
+}
+
+extension XCTestCase {
+    /// Scrolls `element` out from under what is fixed over the content (a header, the buttons of a sheet, the keyboard).
+    /// There `isHittable` still says yes, and the tap lands on what is fixed.
+    @MainActor
+    func bringIntoReach(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) throws {
+        let check = ScreenCheck(self, of: app, textSize: "", keepsScreenshots: false)
+        XCTAssertTrue(try check.reach(element), "\(element) out of reach", file: file, line: line)
     }
 }
