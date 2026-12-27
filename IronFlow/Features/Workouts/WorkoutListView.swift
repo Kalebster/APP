@@ -75,7 +75,8 @@ struct WorkoutListView: View {
         #if DEBUG
         .modifier(IdentityProbe(name: "Treinos"))
         #endif
-        .sheet(isPresented: $isCreating, onDismiss: openCreatedWorkout) {
+        .onChange(of: isCreating) { _, new in if new { ProbeSheet.shared.isCreating = true } }
+        .sheet(isPresented: Probe.has("-raiz") || Probe.has("-pilha") ? .constant(false) : $isCreating, onDismiss: openCreatedWorkout) {
             WorkoutNameSheet(title: "Novo treino", saveTitle: "Criar treino") { name in
                 createdWorkout = try WorkoutService(context: context).createWorkout(name: name)
                 rootFeedback?.show(String(localized: "Treino criado"))
@@ -92,6 +93,7 @@ struct WorkoutListView: View {
             requestedWorkout = nil
             openedWorkout = workout
         }
+        .modifier(DestinationsProbe { content in AnyView(content
         .navigationDestination(item: $openedWorkout) { workout in
             WorkoutEditorView(workout: workout, sessionActions: sessionActions)
         }
@@ -101,6 +103,7 @@ struct WorkoutListView: View {
         .navigationDestination(for: Session.self) { session in
             HistorySessionScreen(session: session)
         }
+        ) })
         .errorAlert($errorMessage)
         .updatingCurrentDate($now)
     }
@@ -368,5 +371,12 @@ private struct WeekdayTiles: View {
                     )
             }
         }
+    }
+}
+
+private struct DestinationsProbe: ViewModifier {
+    let add: (AnyView) -> AnyView
+    func body(content: Content) -> some View {
+        if Probe.has("-sem-destinos") { content } else { add(AnyView(content)) }
     }
 }

@@ -70,11 +70,14 @@ jobs:
             kill $watch
           }
           sheet=$d/testASheetKeepsWhatWasTyped
-          round normal "" $d
-          round semalturas "-sem-alturas" $sheet
-          round semescolha "-sem-escolha" $sheet
-          round semfoco "-sem-foco" $sheet
-          round rascunho "-rascunho" $sheet
+          typed=$d/testWhatIsTypedStays
+          round sembarra "-sem-barra" $sheet $typed
+          round comid "-com-id" $sheet $typed
+          round semdestinos "-sem-destinos" $sheet
+          round barranoinicio "-barra-no-inicio" $typed
+          round pilha "-pilha" $sheet
+          round raiz "-raiz" $sheet
+          round normal "" $sheet $typed
           rm -f /tmp/iron-args.txt
           cat build/amostras.txt || true
           for file in build/amostra-*.txt; do

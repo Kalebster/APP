@@ -73,6 +73,7 @@ struct RootView: View {
                         .accessibilityIdentifier("tab.home.root")
                         .navigationTitle("Início")
                 }
+                .modifier(HomeBarProbe(session: currentSession, rest: rest))
                 .tint(Color.accentColor)
                 .id(homeStackID)
             }
@@ -86,7 +87,9 @@ struct RootView: View {
                         .accessibilityIdentifier("tab.workouts.root")
                         .navigationTitle("Treinos")
                 }
+                .modifier(ProbeSheetHost(option: "-pilha"))
                 .activeSessionBar(currentSession, rest: rest) { openSession() }
+                .modifier(ProbeID(name: "treinos"))
                 .tint(Color.accentColor)
             }
 
@@ -98,6 +101,7 @@ struct RootView: View {
                         .navigationTitle("Exercícios")
                 }
                 .activeSessionBar(currentSession, rest: rest) { openSession() }
+                .modifier(ProbeID(name: "exercicios"))
                 .tint(Color.accentColor)
             }
 
@@ -109,6 +113,7 @@ struct RootView: View {
                         .navigationTitle("Histórico")
                 }
                 .activeSessionBar(currentSession, rest: rest) { openSession() }
+                .modifier(ProbeID(name: "historico"))
                 .tint(Color.accentColor)
             }
 
@@ -120,9 +125,11 @@ struct RootView: View {
                         .navigationTitle("Ajustes")
                 }
                 .activeSessionBar(currentSession, rest: rest) { openSession() }
+                .modifier(ProbeID(name: "ajustes"))
                 .tint(Color.accentColor)
             }
         }
+        .modifier(ProbeSheetHost(option: "-raiz"))
         // The chosen tab in white; inside each tab and on the session screen, the blue of the details
         // stays (switches, the text cursor).
         .tint(Theme.Colors.selectedTab)
@@ -286,17 +293,20 @@ struct RootView: View {
 
 private extension View {
     /// The "Treino em andamento" bar above the tab bar, while `session` is in progress.
+    @ViewBuilder
     func activeSessionBar(
         _ session: Session?,
         rest: RestController,
         open: @escaping @MainActor () -> Void
     ) -> some View {
+        if Probe.has("-sem-barra") { self } else {
         safeAreaInset(edge: .bottom, spacing: 0) {
             if let session {
                 ActiveSessionBarHost(session: session, rest: rest, onOpen: open)
                     // Over the column of the screen above it (`contentColumn`).
                     .frame(maxWidth: Theme.Metrics.contentColumnWidth)
             }
+        }
         }
     }
 }
@@ -374,5 +384,13 @@ private struct ScreenAwakeHost: View {
         let _ = try? ExerciseLibrarySeeder(context: container.mainContext).seed()
         RootView()
             .modelContainer(container)
+    }
+}
+
+private struct HomeBarProbe: ViewModifier {
+    let session: Session?
+    let rest: RestController
+    func body(content: Content) -> some View {
+        if Probe.has("-barra-no-inicio") { content.activeSessionBar(session, rest: rest) {} } else { content }
     }
 }

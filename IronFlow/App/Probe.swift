@@ -17,6 +17,35 @@ enum Probe {
     }
 }
 
+/// "Novo treino" opened from elsewhere: from the stack of the tab ("-pilha") or from the tabs ("-raiz").
+@MainActor @Observable
+final class ProbeSheet {
+    static let shared = ProbeSheet()
+    var isCreating = false
+}
+
+struct ProbeSheetHost: ViewModifier {
+    let option: String
+    @Bindable private var shared = ProbeSheet.shared
+    init(option: String) { self.option = option }
+    func body(content: Content) -> some View {
+        if Probe.has(option) {
+            content.sheet(isPresented: $shared.isCreating) {
+                WorkoutNameSheet(title: "Novo treino", saveTitle: "Criar treino") { _ in }
+            }
+        } else {
+            content
+        }
+    }
+}
+
+struct ProbeID: ViewModifier {
+    let name: String
+    func body(content: Content) -> some View {
+        if Probe.has("-com-id") { content.id(name) } else { content }
+    }
+}
+
 /// Says when a view is a new one: its identity, as it comes, leaves and changes size class.
 struct IdentityProbe: ViewModifier {
     let name: String
