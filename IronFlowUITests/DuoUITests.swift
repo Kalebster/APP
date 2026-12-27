@@ -32,65 +32,11 @@ final class DuoUITests: IronFlowUITestCase {
         await MainActor.run { DuoUITests.setHinge(.closed) }
     }
 
-    #if compiler(>=6.4)
-    /// Opens the iPhone over what `start` left on screen; the script outside samples the app if it stops answering.
-    @MainActor
-    private func openOver(_ what: String, rest: Bool = false, _ start: (XCUIApplication) -> Void) {
-        continueAfterFailure = false
-        let app = launchClosed("Treinos", seed: [push, "plan-today:Push"] + (rest ? ["rest:Push:300"] : []), extraArguments: ["-ui-notifications", "authorized"])
-        start(app)
-        func mark(_ text: String) { try? Data(text.utf8).write(to: URL(fileURLWithPath: "/tmp/iron-passo.txt")) }
-        defer { mark("fim") }
-        print("PASSO|\(what): pronto, abrindo")
-        mark("abrindo \(what)")
-        turn(.open, app)
-        mark("aberto \(what)")
-        print("PASSO|\(what): aberto \(app.windows.firstMatch.frame)")
-        attachScreen("trava-\(what)", .open)
-        mark("fechando \(what)")
-        turn(.closed, app)
-        mark("fechado \(what)")
-        print("PASSO|\(what): fechado")
-        turn(.open, app)
-        print("PASSO|\(what): aberto de novo")
+    /// Temporary: what the script outside reads, to sample the app if it stops answering.
+    private static func mark(_ text: String) {
+        print("PASSO|\(Date()) \(text)")
+        try? Data(text.utf8).write(to: URL(fileURLWithPath: "/tmp/iron-passo.txt"))
     }
-
-    @MainActor
-    func testOpenOverTheSession() { openOver("treino") { startWorkout(named: "Push", in: $0) } }
-
-    @MainActor
-    func testOpenOverTheSessionWithRest() {
-        openOver("treino-descanso", rest: true) { app in
-            startWorkout(named: "Push", in: app)
-            app.buttons.matching(identifier: "session.set.check").firstMatch.tap()
-            XCTAssertTrue(element("session.rest.time", in: app).waitForExistence(timeout: 10))
-        }
-    }
-
-    @MainActor
-    func testOpenOverASheet() {
-        openOver("folha") { app in
-            openTab("Início", in: app)
-            tap(app.buttons["home.chooseWorkout"], in: app, until: { app.buttons["Cancelar"].exists }, "No sheet")
-        }
-    }
-
-    @MainActor
-    func testOpenOverASheetWithTheKeyboard() {
-        openOver("folha-teclado") { app in
-            tap(app.buttons["workouts.add"], in: app, until: { app.textFields["workout.name.field"].exists }, "No sheet")
-            dismissKeyboardIntroductionIfShown(in: app)
-        }
-    }
-
-    @MainActor
-    func testOpenWithTheKeyboardAndNoSheet() {
-        openOver("busca-teclado") { app in
-            openTab("Exercícios", in: app)
-            app.textFields["exercises.search"].tapAndWaitForKeyboardFocus()
-        }
-    }
-    #endif
 
     @MainActor
     private static var hasHinge: Bool {
@@ -113,6 +59,8 @@ final class DuoUITests: IronFlowUITestCase {
     /// there, so its frame has to be the same in three readings in a row.
     @MainActor
     private func turn(_ fold: Fold, _ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        Self.mark("virando \(name) \(fold.rawValue)")
+        defer { Self.mark("virado \(name) \(fold.rawValue)") }
         Self.setHinge(fold)
         let window = app.windows.firstMatch
         var frames: [CGRect] = []
