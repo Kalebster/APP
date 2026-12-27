@@ -34,37 +34,58 @@ final class DuoUITests: IronFlowUITestCase {
     @MainActor
     func testAProbe() throws {
         continueAfterFailure = true
-        let app = launchApp(seed: [push, "plan-today:Push"])
-        func tree(_ when: String) {
-            for line in app.debugDescription.split(separator: "\n").prefix(170) { print("ARVORE|\(when)|\(line)") }
+        let app = launchClosed("Treinos", seed: [push, "plan-today:Push", "last-time:Push"])
+        func say(_ when: String, _ names: [String]) {
+            print("DUO|\(when)|app \(app.frame) janelas \(app.windows.allElementsBoundByIndex.map(\.frame)) orientacao \(XCUIDevice.shared.orientation.rawValue)")
+            for name in names {
+                let found = app.descendants(matching: .any).matching(identifier: name)
+                print("DUO|\(when)|\(name) \(found.allElementsBoundByIndex.prefix(3).map(\.frame))")
+            }
+            for tab in ["Início", "Ajustes"] where app.buttons[tab].firstMatch.exists { print("DUO|\(when)|\(tab) \(app.buttons[tab].firstMatch.frame)") }
         }
-        print("DUO|fechado \(app.frame)")
-        attachScreen("prova-inicio", .closed)
-        tree("fechado")
-        let hinge = try XCTUnwrap(XCUIDevice.shared.hinge)
-        print("DUO|angulo antes \(hinge.angle)")
-        hinge.angle = .pi
-        for _ in 0..<8 {
-            print("DUO|depois de abrir \(app.frame)")
-            RunLoop.current.run(until: Date().addingTimeInterval(1))
-        }
-        print("DUO|angulo depois \(hinge.angle); telas \(XCUIScreen.screens.count)")
-        attachScreen("prova-inicio", .open)
-        attachScreenshot(named: "192-duo-prova-app-aberto", of: app)
-        attachScreen("prova-tela-de-fora", .closed)
-        tree("aberto")
-        // Another app beside: the gesture from the bottom edge.
-        let window = app.windows.firstMatch
-        window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.995))
-            .press(forDuration: 0.6, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 1)
-        RunLoop.current.run(until: Date().addingTimeInterval(3))
-        print("DUO|dividido \(app.frame) estado \(app.state.rawValue)")
-        attachScreen("prova-dividido", .open)
+        say("fechado", ["workouts.card", "tab.workouts.root"])
+        turn(.open, app)
+        say("aberto", ["workouts.card", "tab.workouts.root"])
+        print("DUO|imagem \(XCUIScreen.screens.map { screen in screen == XCUIScreen.main }) \(String(describing: XCUIScreen.screens.first?.screenshot().image.imageOrientation.rawValue)) \(String(describing: XCUIScreen.screens.first?.screenshot().image.size))")
+        for line in app.debugDescription.split(separator: "\n").prefix(130) { print("ARVORE|aberto|\(line)") }
+        app.buttons["workouts.add"].tap()
+        XCTAssertTrue(app.textFields["workout.name.field"].waitForExistence(timeout: 10))
+        dismissKeyboardIntroductionIfShown(in: app)
+        say("folha", ["workout.name.field", "workout.name.save"])
+        attachScreen("prova-folha", .open)
+        app.buttons["workout.name.cancel"].tap()
+        XCTAssertTrue(app.textFields["workout.name.field"].waitForNonExistence(timeout: 10))
+        app.descendants(matching: .any).matching(identifier: "workouts.card").firstMatch.tap()
+        _ = app.textFields.firstMatch.waitForExistence(timeout: 10)
+        say("editor", ["workout.back", "workout.title", "workout.addExercises", "workout.start"])
+        attachScreen("prova-editor", .open)
+        turn(.closed, app)
+        attachScreen("prova-editor", .closed)
+        turn(.open, app)
+        app.terminate()
+    }
+
+    /// Another app beside this one, by the gesture from the bottom edge.
+    @MainActor
+    func testBesideAnotherApp() throws {
+        continueAfterFailure = true
+        let app = launchClosed("Treinos", seed: [push, "plan-today:Push", "last-time:Push"])
+        turn(.open, app)
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        settings.launch()
+        _ = settings.wait(for: .runningForeground, timeout: 10)
         app.activate()
-        hinge.angle = 0
-        RunLoop.current.run(until: Date().addingTimeInterval(4))
-        print("DUO|fechado de novo \(app.frame)")
-        attachScreen("prova-fechado-de-novo", .closed)
+        let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let window = app.windows.firstMatch
+        for (n, target) in [CGVector(dx: 0.02, dy: 0.5), CGVector(dx: 0.98, dy: 0.5)].enumerated() {
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.998))
+                .press(forDuration: 0.4, thenDragTo: window.coordinate(withNormalizedOffset: target), withVelocity: .slow, thenHoldForDuration: 1.5)
+            RunLoop.current.run(until: Date().addingTimeInterval(3))
+            print("DUO|dividido \(n)|app \(app.frame) estado \(app.state.rawValue) ajustes \(settings.state.rawValue)")
+            attachScreen("prova-dividido-\(n)", .open)
+            for line in board.debugDescription.split(separator: "\n").filter({ $0.contains("label") || $0.contains("identifier") }).prefix(40) { print("PASSO|dividido \(n)|\(line)") }
+            app.activate()
+        }
     }
     #endif
 

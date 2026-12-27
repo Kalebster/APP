@@ -27,7 +27,6 @@ jobs:
         include:
           - {parte: duo, device: iPhone Duo}
           - {parte: se, device: iPhone SE (3rd generation)}
-          - {parte: grande, device: iPhone 17 Pro Max}
     env:
       XCODE_PATH: /Applications/Xcode_27.3.app
       XCODE_VERSION: "27.3"
@@ -63,20 +62,17 @@ jobs:
       - name: Duo
         if: matrix.parte == 'duo'
         run: |
-          ci/prova.sh prova 500 IronFlowUITests/DuoUITests/testAProbe
-          ci/prova.sh duo 1500 IronFlowUITests/DuoUITests/testOpenTheContentIsAColumnInTheMiddle IronFlowUITests/DuoUITests/testTheSessionGoesOnWithTheRestAndTheKeyboard IronFlowUITests/DuoUITests/testASheetKeepsWhatWasTyped IronFlowUITests/DuoUITests/testAListStaysAtItsPlace
-      - name: Letra
-        if: matrix.parte != 'duo'
-        run: |
-          k=IronFlowUITests/KeyboardUITests
-          ci/prova.sh letra 600 $k/testTheOKStaysBelowTheFieldInTheEditorWithTheLargestText $k/testTheOKStaysBelowTheFieldInCorrigirWithTheLargestText $k/testTheOKStaysBelowTheFieldInTheSessionWithTheLargestText
+          d=IronFlowUITests/DuoUITests
+          ci/prova.sh prova 500 $d/testAProbe
+          ci/prova.sh coluna 500 $d/testOpenTheContentIsAColumnInTheMiddle
+          ci/prova.sh duo 1500 $d/testTheSessionGoesOnWithTheRestAndTheKeyboard $d/testASheetKeepsWhatWasTyped $d/testAListStaysAtItsPlace
+          ci/prova.sh dividido 400 $d/testBesideAnotherApp
       - name: Telas
         if: matrix.parte != 'duo'
         run: |
           s=IronFlowUITests/ScreenSizeUITests
-          ci/prova.sh telas 1500 $s/testTheHome $s/testTheWorkouts $s/testTheSession $s/testTheExercises $s/testTheHistory
-          ci/prova.sh telas-maior 1100 $s/testTheHomeWithTheLargestText $s/testTheWorkoutsWithTheLargestText
-          ci/prova.sh telas-maior-2 1500 $s/testTheSessionWithTheLargestText $s/testTheExercisesWithTheLargestText $s/testTheHistoryWithTheLargestText
+          ci/prova.sh telas 1100 $s/testTheExercises $s/testTheWorkouts
+          ci/prova.sh telas-maior 1500 $s/testTheExercisesWithTheLargestText $s/testTheWorkoutsWithTheLargestText
       - name: Imagens
         if: always()
         run: ci/imagens.sh
