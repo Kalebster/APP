@@ -39,6 +39,42 @@ struct ProbeSheetHost: ViewModifier {
     }
 }
 
+struct CompactProbe: ViewModifier {
+    let option: String
+    func body(content: Content) -> some View {
+        if Probe.has(option) { content.environment(\.horizontalSizeClass, .compact) } else { content }
+    }
+}
+
+/// The three ways to push a screen: by presence, by the item, or none.
+struct ItemDestinationProbe<Item: Hashable, Destination: View>: ViewModifier {
+    @Binding var item: Item?
+    @ViewBuilder let destination: (Item) -> Destination
+    func body(content: Content) -> some View {
+        if Probe.has("-destino-so-for") {
+            content
+        } else if Probe.has("-destino-bool") {
+            content.navigationDestination(isPresented: Binding(get: { item != nil }, set: { if !$0 { item = nil } })) {
+                if let item { destination(item) }
+            }
+        } else {
+            content.navigationDestination(item: $item, destination: destination)
+        }
+    }
+}
+
+struct ValueDestinationProbe<Value: Hashable, Destination: View>: ViewModifier {
+    let type: Value.Type
+    @ViewBuilder let destination: (Value) -> Destination
+    func body(content: Content) -> some View {
+        if Probe.has("-destino-bool") || Probe.has("-destino-so-item") {
+            content
+        } else {
+            content.navigationDestination(for: type, destination: destination)
+        }
+    }
+}
+
 struct ProbeID: ViewModifier {
     let name: String
     func body(content: Content) -> some View {

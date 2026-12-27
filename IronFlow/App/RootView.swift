@@ -74,6 +74,7 @@ struct RootView: View {
                         .navigationTitle("Início")
                 }
                 .modifier(HomeBarProbe(session: currentSession, rest: rest))
+                .modifier(CompactProbe(option: "-classe-pilhas"))
                 .tint(Color.accentColor)
                 .id(homeStackID)
             }
@@ -90,6 +91,7 @@ struct RootView: View {
                 .modifier(ProbeSheetHost(option: "-pilha"))
                 .activeSessionBar(currentSession, rest: rest) { openSession() }
                 .modifier(ProbeID(name: "treinos"))
+                .modifier(CompactProbe(option: "-classe-pilhas"))
                 .tint(Color.accentColor)
             }
 
@@ -102,6 +104,7 @@ struct RootView: View {
                 }
                 .activeSessionBar(currentSession, rest: rest) { openSession() }
                 .modifier(ProbeID(name: "exercicios"))
+                .modifier(CompactProbe(option: "-classe-pilhas"))
                 .tint(Color.accentColor)
             }
 
@@ -114,6 +117,7 @@ struct RootView: View {
                 }
                 .activeSessionBar(currentSession, rest: rest) { openSession() }
                 .modifier(ProbeID(name: "historico"))
+                .modifier(CompactProbe(option: "-classe-pilhas"))
                 .tint(Color.accentColor)
             }
 
@@ -126,10 +130,12 @@ struct RootView: View {
                 }
                 .activeSessionBar(currentSession, rest: rest) { openSession() }
                 .modifier(ProbeID(name: "ajustes"))
+                .modifier(CompactProbe(option: "-classe-pilhas"))
                 .tint(Color.accentColor)
             }
         }
         .modifier(ProbeSheetHost(option: "-raiz"))
+        .modifier(CompactProbe(option: "-classe-abas"))
         // The chosen tab in white; inside each tab and on the session screen, the blue of the details
         // stays (switches, the text cursor).
         .tint(Theme.Colors.selectedTab)

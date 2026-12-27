@@ -93,17 +93,15 @@ struct WorkoutListView: View {
             requestedWorkout = nil
             openedWorkout = workout
         }
-        .modifier(DestinationsProbe { content in AnyView(content
-        .navigationDestination(item: $openedWorkout) { workout in
+        .modifier(ItemDestinationProbe(item: $openedWorkout) { workout in
             WorkoutEditorView(workout: workout, sessionActions: sessionActions)
-        }
+        })
         .navigationDestination(isPresented: $isShowingPlan) {
             WeeklyPlanView(backTitle: "Treinos")
         }
-        .navigationDestination(for: Session.self) { session in
+        .modifier(ValueDestinationProbe(type: Session.self) { session in
             HistorySessionScreen(session: session)
-        }
-        ) })
+        })
         .errorAlert($errorMessage)
         .updatingCurrentDate($now)
     }
@@ -371,12 +369,5 @@ private struct WeekdayTiles: View {
                     )
             }
         }
-    }
-}
-
-private struct DestinationsProbe: ViewModifier {
-    let add: (AnyView) -> AnyView
-    func body(content: Content) -> some View {
-        if Probe.has("-sem-destinos") { content } else { add(AnyView(content)) }
     }
 }

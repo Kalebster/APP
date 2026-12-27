@@ -214,9 +214,9 @@ struct WorkoutEditorView: View {
                 rootFeedback?.show(ExerciseSwap.notice(newName: exercise.name, keepsDoneSets: false))
             }
         }
-        .navigationDestination(item: $shownExercise) { exercise in
+        .modifier(ItemDestinationProbe(item: $shownExercise) { exercise in
             ExerciseDetailView(exercise: exercise, origin: .workout(name: workout.name))
-        }
+        })
         .sheet(isPresented: $isRenaming) {
             WorkoutNameSheet(title: "Renomear treino", initialName: workout.name) { name in
                 try service.rename(workout, to: name)

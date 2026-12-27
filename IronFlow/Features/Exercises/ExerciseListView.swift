@@ -104,17 +104,17 @@ struct ExerciseListView: View {
         }
         .scrollDismissesKeyboard(.immediately)
         .onAppear(perform: readUsage)
-        .navigationDestination(for: ExerciseRoute.self) { route in
+        .modifier(ValueDestinationProbe(type: ExerciseRoute.self) { route in
             if let exercise = customs.first(where: { $0.id == route.exerciseID }) {
                 ExerciseDetailView(exercise: exercise, origin: .exercises)
             }
-        }
-        .navigationDestination(for: ExerciseBaseRoute.self) { route in
+        })
+        .modifier(ValueDestinationProbe(type: ExerciseBaseRoute.self) { route in
             LibraryExerciseDestination(key: route.key)
-        }
-        .navigationDestination(item: $openedExercise) { exercise in
+        })
+        .modifier(ItemDestinationProbe(item: $openedExercise) { exercise in
             ExerciseDetailView(exercise: exercise, origin: .exercises)
-        }
+        })
         .fullScreenCover(item: $newExerciseForm, onDismiss: openCreatedExercise) { request in
             ExerciseFormView(form: request.form) { exercise in
                 createdExercise = exercise
