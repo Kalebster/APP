@@ -25,6 +25,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - {parte: treino, device: iPhone 17}
           - {parte: se, device: iPhone SE (3rd generation)}
     env:
       XCODE_PATH: /Applications/Xcode_27.3.app
@@ -62,10 +63,11 @@ jobs:
         run: |
           k=IronFlowUITests
           if [ "${{ matrix.parte }}" = treino ]; then
-            ci/prova.sh margem 2700 $k/MargemUITests
+            ci/prova.sh teclado 1500 $k/KeyboardUITests
+            ci/prova.sh atualizar 700 $k/PlanUpdateUITests
           else
-            for n in 1 2 3 4 5 6; do ci/prova.sh "se-$n" 500 $k/PlanUpdateUITests/testPlanUpdateWithTheLargestText; done
-            ci/prova.sh se-treino 700 $k/ScreenSizeUITests/testTheSessionWithTheLargestText $k/KeyboardUITests/testTheOKStaysBelowTheFieldInTheSessionWithTheLargestText
+            for n in 1 2 3 4; do ci/prova.sh "se-$n" 700 $k/PlanUpdateUITests/testPlanUpdateWithTheLargestText $k/KeyboardUITests/testTheOKStaysBelowTheFieldInTheSessionWithTheLargestText; done
+            ci/prova.sh teclado 1200 $k/KeyboardUITests
           fi
       - name: Imagens
         if: always()
