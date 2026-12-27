@@ -131,6 +131,8 @@ jobs:
         if: ${{ matrix.part == 'diagnostico' && inputs.aparelho != 'iPhone 17' }}
         env:
           DEVICE_NAME: ${{ inputs.aparelho }}
+          # The iPhone Duo opens and closes only from iOS 27.3 on.
+          IOS_VERSION: ${{ inputs.aparelho == 'iPhone Duo' && '27.3' || env.IOS_VERSION }}
         run: ci/create-simulator.sh
 
       - name: Build for testing
@@ -326,7 +328,7 @@ jobs:
             {"size": "420x912", "device": "iPhone Air"},
             {"size": "428x926", "device": "iPhone 14 Plus"},
             {"size": "430x932", "device": "iPhone 16 Plus"},
-            {"size": "iPhone Duo", "device": "iPhone Duo", "tests": "duo"},
+            {"size": "iPhone Duo", "device": "iPhone Duo", "tests": "duo", "ios": "27.3"},
             {"size": "icone", "device": "iPhone 17", "tests": "icon"}
           ]' || '[
             {"size": "375x667", "device": "iPhone SE (3rd generation)"},
@@ -363,7 +365,8 @@ jobs:
           xcrun simctl list runtimes
           xcrun simctl list devices available
 
-      # Created only when missing, on the runtime of the pinned iOS, so ci/boot-simulator.sh finds exactly one.
+      # Created only when missing, on the runtime of the pinned iOS, so ci/boot-simulator.sh finds exactly one. The
+      # iPhone Duo is on iOS 27.3, downloaded here when the machine does not have it: on 27.2 it never opens.
       - name: Create simulator if missing
         env:
           DEVICE_NAME: ${{ matrix.device }}
