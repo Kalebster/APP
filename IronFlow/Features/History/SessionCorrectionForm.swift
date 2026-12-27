@@ -103,8 +103,8 @@ struct SessionCorrectionForm: View {
     /// until the title is in the bar, as when a finger lets go of it halfway.
     private func finishTheTitle(_ geometry: ScrollGeometry) {
         let hidden = geometry.contentOffset.y + geometry.contentInsets.top
-        // The bar, the keyboard and its margin are in the insets: with them a short session scrolls too.
-        let furthest = geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom - geometry.containerSize.height
+        // The container is already without the insets (the bar, the keyboard and its margin).
+        let furthest = geometry.contentSize.height - geometry.containerSize.height
         guard hidden > 0.5, hidden < Self.largeTitleHeight - 0.5, furthest >= Self.largeTitleHeight else { return }
         withAnimation {
             position.scrollTo(y: Self.largeTitleHeight)
