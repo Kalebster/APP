@@ -139,13 +139,6 @@ final class ScreenSizeUITests: IronFlowUITestCase {
         try check.look(at: "aviso-do-descanso")
         try check.close(app.buttons["restAlert.decline"], "Aviso do descanso")
 
-        let more = app.buttons["session.more"]
-        let options = app.buttons["options.cancel"]
-        print("ALCANCE|session.more|\(more.frame) responde \(more.isHittable)")
-        attachScreenshot(named: "194-antes-das-opcoes", of: app)
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: more.frame.midX, dy: more.frame.midY)).tap()
-        print("ALCANCE|toque no meio do …|abriu \(options.waitForExistence(timeout: 10))")
-        if options.exists { try check.close(options, "Opções do treino") }
         try check.open(app.buttons["session.more"], showing: app.buttons["options.cancel"], "Opções do treino")
         try check.look(at: "treino-opcoes")
         try check.close(app.buttons["options.cancel"], "Opções do treino")

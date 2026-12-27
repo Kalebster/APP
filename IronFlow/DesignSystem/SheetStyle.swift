@@ -137,6 +137,7 @@ struct FittedSheet<Content: View, Bottom: View>: View {
     /// otherwise take room below the content.
     private let hasBottom: Bool
 
+    @Environment(\.horizontalSizeClass) private var horizontal
     @State private var contentHeight: CGFloat?
     @State private var bottomHeight: CGFloat?
     /// The room of the tallest sheet, measured while the sheet has that height.
@@ -185,15 +186,12 @@ struct FittedSheet<Content: View, Bottom: View>: View {
             largeHeight = height
             fit()
         }
-        #if DEBUG
-        .modifier(DetentProbe(detent: $detent))
-        #else
+        .onChange(of: horizontal) {
+            guard Probe.has("-refaz") else { return }
+            detent = .large
+        }
         .presentationDetents([detent], selection: $detent)
-        #endif
         .presentationDragIndicator(.visible)
-        #if DEBUG
-        .modifier(IdentityProbe(name: "moldura"))
-        #endif
     }
 
     private var scrollingContent: some View {
@@ -217,22 +215,6 @@ struct FittedSheet<Content: View, Bottom: View>: View {
         detent = height < largeHeight ? .height(height) : .large
     }
 }
-
-#if DEBUG
-/// Temporary: the heights of the sheet as they are, without the selection, or none.
-private struct DetentProbe: ViewModifier {
-    @Binding var detent: PresentationDetent
-    func body(content: Content) -> some View {
-        if Probe.has("-sem-alturas") {
-            content
-        } else if Probe.has("-sem-escolha") {
-            content.presentationDetents([detent])
-        } else {
-            content.presentationDetents([detent], selection: $detent)
-        }
-    }
-}
-#endif
 
 extension View {
     /// The bar of buttons at the bottom of a sheet: a margin around them, with no background of its own

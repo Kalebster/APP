@@ -66,19 +66,18 @@ jobs:
           round() { # <name> <option> <tests...>
             name="$1"; echo "$2" > /tmp/iron-args.txt; shift 2
             ci/amostra.sh "$name" & watch=$!
-            ci/prova.sh "$name" 1500 "$@"
+            ci/prova.sh "$name" 3600 "$@"
             kill $watch
           }
           sheet=$d/testASheetKeepsWhatWasTyped
           typed=$d/testWhatIsTypedStays
           editor=$d/testWhatIsTypedOverTheEditorStays
           session=$d/testWhatIsTypedOverTheSessionStays
-          round normal "" $sheet $typed $editor $session
-          round classepilhas "-classe-pilhas" $sheet $typed $editor $session
-          round destinobool "-destino-bool" $sheet $typed $editor $session
-          round soitem "-destino-so-item" $sheet $typed $editor
-          round sofor "-destino-so-for" $sheet
-          round classeabas "-classe-abas" $sheet $typed
+          exercise=$d/testWhatIsTypedOverAnExerciseStays
+          chosen=$d/testWhatIsChosenStays
+          round etapa "" $d
+          round comok "-com-ok" $editor
+          round refaz "-com-ok -refaz" $editor
           rm -f /tmp/iron-args.txt
           cat build/amostras.txt || true
           for file in build/amostra-*.txt; do

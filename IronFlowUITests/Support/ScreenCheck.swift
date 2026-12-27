@@ -162,7 +162,6 @@ final class ScreenCheck {
         var stillAt = 0
         for page in 0..<40 {
             let reading = try read()
-            print("PASSO|\(screen)\(textSize)|\(page)|\(reading.scroller.map { "\($0)" } ?? "nil") fixo \(reading.bottom) escala \(reading.scale)|\(reading.pieces.first { $0.scrolls }.map { "\($0.name) \($0.frame)" } ?? "-")")
             // Nothing moved in two drags in a row (one alone can be lost): the end.
             if let last, last.pieces.map(\.frame) == reading.pieces.map(\.frame) {
                 stillAt += 1

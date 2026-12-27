@@ -72,7 +72,6 @@ struct SessionCorrectionForm: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .modifier(TitleProbe())
         .keyboardMargin(isTyping: focus != nil)
         .screenBackground()
         .accessibilityElement(children: .contain)
@@ -103,9 +102,6 @@ struct SessionCorrectionForm: View {
     /// than the height of the large title, which stopped halfway, over "Cancelar" (iOS 27.2). The content then goes on
     /// until the title is in the bar, as when a finger lets go of it halfway.
     private func finishTheTitle(_ geometry: ScrollGeometry) {
-        #if DEBUG
-        if Probe.has("-probe-titulo-nada") { return }
-        #endif
         let hidden = geometry.contentOffset.y + geometry.contentInsets.top
         let furthest = geometry.contentSize.height - geometry.containerSize.height
         guard hidden > 0.5, hidden < Self.largeTitleHeight - 0.5, furthest >= Self.largeTitleHeight else { return }

@@ -18,5 +18,14 @@ while :; do
       echo "terminado" > /tmp/iron-passo.txt; kill -9 "$pid"
     fi
   fi
+  if [ "${step#virado}" != "$step" ]; then
+    since="$(stat -f %m /tmp/iron-passo.txt)"; age=$(( $(date +%s) - since ))
+    pid="$(pgrep -f 'IronFlow.app/IronFlow' | head -1)"
+    if [ $age -ge 40 ] && [ -n "$pid" ] && [ "$waited" != "$since" ]; then
+      waited="$since"; stamp="$(date +%H%M%S)"
+      echo "AMOSTRA|$name|$stamp|parado: $step|$age s|cpu $(ps -o %cpu= -p "$pid")" >> build/amostras.txt
+      sample "$pid" 3 -mayDie -file "build/amostra-$name-$stamp-p.txt" > /dev/null 2>&1
+    fi
+  fi
   sleep 1
 done

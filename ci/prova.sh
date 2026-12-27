@@ -9,6 +9,16 @@ perl -e 'alarm shift; exec @ARGV' "$limit" xcodebuild test-without-building -pro
 echo "======== RODADA $name: $(grep -c "' passed (" "build/$name.log") passaram, $(grep -c "' failed (" "build/$name.log") falharam"
 grep -E "' (passed|failed|skipped) \(|error: -\[|^MEDIDA\||^TITULO\||^DUO\||^ARVORE\||^PASSO\||✘|✔" "build/$name.log" | cut -c1-3000
 [ "$(grep -c "' \(passed\|failed\) (" "build/$name.log")" = 0 ] && tail -n 40 "build/$name.log" | cut -c1-600
+python3 - "build/$name.log" <<'PY'
+import re, sys
+before = None
+for line in open(sys.argv[1], errors="replace"):
+    found = re.search(r"t =\s+([\d.]+)s (.*)", line)
+    if not found: continue
+    now = float(found[1])
+    if before and now - before[0] > 12: print(f"ESPERA|{now - before[0]:.0f} s|{before[1][:160]}|depois: {found[2][:160]}")
+    before = (now, found[2])
+PY
 for file in titulo janela; do [ -s "/tmp/iron-$file.txt" ] && { echo "--- $file"; head -n 400 "/tmp/iron-$file.txt"; }; done
 RESULT_BUNDLE_PATH=build/TestResults.xcresult ci/export-screenshots.sh > /dev/null 2>&1
 mkdir -p build/imagens

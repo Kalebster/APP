@@ -144,10 +144,14 @@ struct WorkoutEditorView: View {
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("OK") {
-                    focusedField = nil
+            // Only for the fields of this screen: over "Renomear treino" it does nothing, and with it iOS leaves
+            // the sheet behind the keyboard when the iPhone Duo opens or closes.
+            if !isRenaming || Probe.has("-com-ok") {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("OK") {
+                        focusedField = nil
+                    }
                 }
             }
         }
@@ -214,9 +218,9 @@ struct WorkoutEditorView: View {
                 rootFeedback?.show(ExerciseSwap.notice(newName: exercise.name, keepsDoneSets: false))
             }
         }
-        .modifier(ItemDestinationProbe(item: $shownExercise) { exercise in
+        .navigationDestination(item: $shownExercise) { exercise in
             ExerciseDetailView(exercise: exercise, origin: .workout(name: workout.name))
-        })
+        }
         .sheet(isPresented: $isRenaming) {
             WorkoutNameSheet(title: "Renomear treino", initialName: workout.name) { name in
                 try service.rename(workout, to: name)

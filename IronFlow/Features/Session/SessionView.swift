@@ -300,9 +300,9 @@ struct SessionView: View {
             }
             // "Ver exercício": the screen opens over the session, which goes on (the clock, the rest and its
             // notice).
-            .modifier(ItemDestinationProbe(item: $shownExercise) { exercise in
+            .navigationDestination(item: $shownExercise) { exercise in
                 ExerciseDetailView(exercise: exercise, origin: .session(name: SessionFormatting.name(session.workoutNameSnapshot)))
-            })
+            }
             // Back on the session, a notice of the exercise screen not seen to its end is not shown again.
             .onChange(of: shownExercise) { _, exercise in
                 if exercise == nil {
@@ -387,7 +387,6 @@ struct SessionView: View {
         }
         // The end of the rest over the exercise screen, or over a session it opened: over the whole stack, so
         // it shows whatever screen is on top.
-        .modifier(CompactProbe(option: "-classe-pilhas"))
         .toast($exerciseScreenNotice)
         .sensoryFeedback(.impact(weight: .light), trigger: restsEndedOnExerciseScreen)
         // Over everything here, as on the tabs: the places of "Desfazer", "Pular" and the swiped sets' buttons.

@@ -64,6 +64,7 @@ struct RootView: View {
         let currentSession = activeSessions.first
         @Bindable var feedback = feedback
 
+        // Treinos, Exercícios and Histórico have their own `NavigationStack`, to open their sheets from it.
         TabView(selection: tabSelection) {
             Tab("Início", image: "tab-home", value: AppTab.home) {
                 // No bar here: the "Treino de hoje" card offers "Continuar" instead.
@@ -73,51 +74,27 @@ struct RootView: View {
                         .accessibilityIdentifier("tab.home.root")
                         .navigationTitle("Início")
                 }
-                .modifier(HomeBarProbe(session: currentSession, rest: rest))
-                .modifier(CompactProbe(option: "-classe-pilhas"))
                 .tint(Color.accentColor)
                 .id(homeStackID)
             }
 
             Tab("Treinos", image: "tab-workouts", value: AppTab.workouts) {
-                NavigationStack {
-                    WorkoutListView(sessionActions: sessionActions, requestedWorkout: $requestedWorkout) {
-                        selectedTab = .history
-                    }
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("tab.workouts.root")
-                        .navigationTitle("Treinos")
+                WorkoutListView(sessionActions: sessionActions, requestedWorkout: $requestedWorkout) {
+                    selectedTab = .history
                 }
-                .modifier(ProbeSheetHost(option: "-pilha"))
                 .activeSessionBar(currentSession, rest: rest) { openSession() }
-                .modifier(ProbeID(name: "treinos"))
-                .modifier(CompactProbe(option: "-classe-pilhas"))
                 .tint(Color.accentColor)
             }
 
             Tab("Exercícios", image: "tab-exercises", value: AppTab.exercises) {
-                NavigationStack {
-                    ExerciseListView()
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("tab.exercises.root")
-                        .navigationTitle("Exercícios")
-                }
+                ExerciseListView()
                 .activeSessionBar(currentSession, rest: rest) { openSession() }
-                .modifier(ProbeID(name: "exercicios"))
-                .modifier(CompactProbe(option: "-classe-pilhas"))
                 .tint(Color.accentColor)
             }
 
             Tab("Histórico", image: "tab-history", value: AppTab.history) {
-                NavigationStack {
-                    HistoryView()
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("tab.history.root")
-                        .navigationTitle("Histórico")
-                }
+                HistoryView()
                 .activeSessionBar(currentSession, rest: rest) { openSession() }
-                .modifier(ProbeID(name: "historico"))
-                .modifier(CompactProbe(option: "-classe-pilhas"))
                 .tint(Color.accentColor)
             }
 
@@ -129,13 +106,9 @@ struct RootView: View {
                         .navigationTitle("Ajustes")
                 }
                 .activeSessionBar(currentSession, rest: rest) { openSession() }
-                .modifier(ProbeID(name: "ajustes"))
-                .modifier(CompactProbe(option: "-classe-pilhas"))
                 .tint(Color.accentColor)
             }
         }
-        .modifier(ProbeSheetHost(option: "-raiz"))
-        .modifier(CompactProbe(option: "-classe-abas"))
         // The chosen tab in white; inside each tab and on the session screen, the blue of the details
         // stays (switches, the text cursor).
         .tint(Theme.Colors.selectedTab)
@@ -213,7 +186,6 @@ struct RootView: View {
         .errorAlert($feedback.errorMessage)
         .environment(feedback)
         .environment(historyChanges)
-        .modifier(WindowProbe())
     }
 
     /// Waits until the rest's end and ends it, shown and felt when the app is on screen. Should the
@@ -299,20 +271,17 @@ struct RootView: View {
 
 private extension View {
     /// The "Treino em andamento" bar above the tab bar, while `session` is in progress.
-    @ViewBuilder
     func activeSessionBar(
         _ session: Session?,
         rest: RestController,
         open: @escaping @MainActor () -> Void
     ) -> some View {
-        if Probe.has("-sem-barra") { self } else {
         safeAreaInset(edge: .bottom, spacing: 0) {
             if let session {
                 ActiveSessionBarHost(session: session, rest: rest, onOpen: open)
                     // Over the column of the screen above it (`contentColumn`).
                     .frame(maxWidth: Theme.Metrics.contentColumnWidth)
             }
-        }
         }
     }
 }
@@ -390,13 +359,5 @@ private struct ScreenAwakeHost: View {
         let _ = try? ExerciseLibrarySeeder(context: container.mainContext).seed()
         RootView()
             .modelContainer(container)
-    }
-}
-
-private struct HomeBarProbe: ViewModifier {
-    let session: Session?
-    let rest: RestController
-    func body(content: Content) -> some View {
-        if Probe.has("-barra-no-inicio") { content.activeSessionBar(session, rest: rest) {} } else { content }
     }
 }

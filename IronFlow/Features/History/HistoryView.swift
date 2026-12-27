@@ -31,9 +31,6 @@ struct HistoryView: View {
             oldestMonth: $oldestMonth
         )
         .updatingCurrentDate($now)
-        .navigationDestination(for: Session.self) { session in
-            HistorySessionScreen(session: session)
-        }
     }
 }
 
@@ -143,7 +140,39 @@ private struct HistoryScreen: View {
         let version: Int?
     }
 
+    // The sheets open from the stack: from the screen inside it, iOS makes their content again, without what was
+    // typed or chosen, when the iPhone Duo opens.
     var body: some View {
+        NavigationStack {
+            screen
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("tab.history.root")
+                .navigationTitle("Histórico")
+        }
+        .sheet(isPresented: $isCustomizing) {
+            HistoryCustomizeSheet(storedMetrics: $storedMetrics)
+        }
+        .sheet(item: $filterChoice) { choice in
+            HistoryFilterSheet(chosen: filter, choice: choice) { names in
+                guard names != filter else { return }
+                PerformanceTrace.begin(.historyFilter)
+                filter = names
+            }
+        }
+        .sheet(isPresented: $isShowingCalendar, onDismiss: actOnCalendarOutcome) {
+            HistoryCalendarSheet(today: now, calendar: calendar, snapshots: snapshots, filter: filter) { outcome in
+                calendarOutcome = outcome
+            }
+        }
+        .sheet(item: $dayChoice, onDismiss: openChosenSession) { choice in
+            HistoryDaySheet(choice: choice) { id in
+                chosenSessionID = id
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var screen: some View {
         let records = sessions.map { HistoryRecord($0) }
         let periodRecords = HistorySummary.records(records, in: period, today: now, calendar: calendar)
 
@@ -177,25 +206,8 @@ private struct HistoryScreen: View {
         .statusBarBackground()
         .screenBackground()
         .toolbar(.hidden, for: .navigationBar)
-        .sheet(isPresented: $isCustomizing) {
-            HistoryCustomizeSheet(storedMetrics: $storedMetrics)
-        }
-        .sheet(item: $filterChoice) { choice in
-            HistoryFilterSheet(chosen: filter, choice: choice) { names in
-                guard names != filter else { return }
-                PerformanceTrace.begin(.historyFilter)
-                filter = names
-            }
-        }
-        .sheet(isPresented: $isShowingCalendar, onDismiss: actOnCalendarOutcome) {
-            HistoryCalendarSheet(today: now, calendar: calendar, snapshots: snapshots, filter: filter) { outcome in
-                calendarOutcome = outcome
-            }
-        }
-        .sheet(item: $dayChoice, onDismiss: openChosenSession) { choice in
-            HistoryDaySheet(choice: choice) { id in
-                chosenSessionID = id
-            }
+        .navigationDestination(for: Session.self) { session in
+            HistorySessionScreen(session: session)
         }
         .navigationDestination(item: $openedSession) { session in
             HistorySessionScreen(session: session)
