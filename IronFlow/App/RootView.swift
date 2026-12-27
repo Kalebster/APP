@@ -64,6 +64,7 @@ struct RootView: View {
         let currentSession = activeSessions.first
         @Bindable var feedback = feedback
 
+        // Treinos, Exercícios and Histórico have their own `NavigationStack`, to open their sheets from it.
         TabView(selection: tabSelection) {
             Tab("Início", image: "tab-home", value: AppTab.home) {
                 // No bar here: the "Treino de hoje" card offers "Continuar" instead.
@@ -78,36 +79,21 @@ struct RootView: View {
             }
 
             Tab("Treinos", image: "tab-workouts", value: AppTab.workouts) {
-                NavigationStack {
-                    WorkoutListView(sessionActions: sessionActions, requestedWorkout: $requestedWorkout) {
-                        selectedTab = .history
-                    }
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("tab.workouts.root")
-                        .navigationTitle("Treinos")
+                WorkoutListView(sessionActions: sessionActions, requestedWorkout: $requestedWorkout) {
+                    selectedTab = .history
                 }
                 .activeSessionBar(currentSession, rest: rest) { openSession() }
                 .tint(Color.accentColor)
             }
 
             Tab("Exercícios", image: "tab-exercises", value: AppTab.exercises) {
-                NavigationStack {
-                    ExerciseListView()
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("tab.exercises.root")
-                        .navigationTitle("Exercícios")
-                }
+                ExerciseListView()
                 .activeSessionBar(currentSession, rest: rest) { openSession() }
                 .tint(Color.accentColor)
             }
 
             Tab("Histórico", image: "tab-history", value: AppTab.history) {
-                NavigationStack {
-                    HistoryView()
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("tab.history.root")
-                        .navigationTitle("Histórico")
-                }
+                HistoryView()
                 .activeSessionBar(currentSession, rest: rest) { openSession() }
                 .tint(Color.accentColor)
             }

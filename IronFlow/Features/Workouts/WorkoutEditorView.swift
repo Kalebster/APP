@@ -144,10 +144,14 @@ struct WorkoutEditorView: View {
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("OK") {
-                    focusedField = nil
+            // Only for the fields of this screen: over "Renomear treino" it does nothing, and with it iOS leaves
+            // the sheet behind the keyboard when the iPhone Duo opens or closes.
+            if !isRenaming {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("OK") {
+                        focusedField = nil
+                    }
                 }
             }
         }

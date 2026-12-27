@@ -42,7 +42,31 @@ struct WorkoutListView: View {
         let name: String
     }
 
+    // The sheets open from the stack: from the screen inside it, iOS makes their content again, without what was
+    // typed or chosen, when the iPhone Duo opens.
     var body: some View {
+        NavigationStack {
+            screen
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("tab.workouts.root")
+                .navigationTitle("Treinos")
+        }
+        .sheet(isPresented: $isCreating, onDismiss: openCreatedWorkout) {
+            WorkoutNameSheet(title: "Novo treino", saveTitle: "Criar treino") { name in
+                createdWorkout = try WorkoutService(context: context).createWorkout(name: name)
+                rootFeedback?.show(String(localized: "Treino criado"))
+            }
+        }
+        .sheet(item: $renamingWorkout) { workout in
+            WorkoutNameSheet(title: "Renomear treino", initialName: workout.name) { name in
+                try WorkoutService(context: context).rename(workout, to: name)
+                rootFeedback?.show(String(localized: "Nome salvo"))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var screen: some View {
         // Today's workout this week: a swap of "Mover para outro dia" moves its "HOJE".
         let calendar = TrainingDay.calendar
         let todayID = WeekPlanSwaps.scheduledWorkoutID(
@@ -72,18 +96,6 @@ struct WorkoutListView: View {
         .statusBarBackground()
         .screenBackground()
         .toolbar(.hidden, for: .navigationBar)
-        .sheet(isPresented: $isCreating, onDismiss: openCreatedWorkout) {
-            WorkoutNameSheet(title: "Novo treino", saveTitle: "Criar treino") { name in
-                createdWorkout = try WorkoutService(context: context).createWorkout(name: name)
-                rootFeedback?.show(String(localized: "Treino criado"))
-            }
-        }
-        .sheet(item: $renamingWorkout) { workout in
-            WorkoutNameSheet(title: "Renomear treino", initialName: workout.name) { name in
-                try WorkoutService(context: context).rename(workout, to: name)
-                rootFeedback?.show(String(localized: "Nome salvo"))
-            }
-        }
         .task(id: requestedWorkout?.id) {
             guard let workout = requestedWorkout else { return }
             requestedWorkout = nil

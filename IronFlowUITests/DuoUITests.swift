@@ -224,20 +224,63 @@ final class DuoUITests: IronFlowUITestCase {
         typeAndTurn("remada", in: search, "adicionar-na-sessao", app)
     }
 
+    /// Over the screen of an exercise: the name of the person's own version of it.
+    @MainActor
+    func testWhatIsTypedOverAnExerciseStays() throws {
+        let app = launchClosed("Exercícios")
+        let card = app.descendants(matching: .any).matching(identifier: "exercises.card").firstMatch
+        let copy = app.buttons["Criar minha versão"]
+        tap(card, in: app, until: { app.buttons["exercise.menu"].exists }, "The exercise did not open")
+        tap(app.buttons["exercise.menu"], in: app, until: { copy.exists }, "The menu did not open")
+        let name = app.textFields["exerciseForm.name"]
+        tap(copy, in: app, until: { name.exists }, "Criar minha versão did not open")
+        let start = try XCTUnwrap(name.value as? String)
+        // At the end of the field, after the name.
+        typeAndTurn(" meu", toHold: start + " meu", in: name, at: CGVector(dx: 0.95, dy: 0.5), "minha-versao", app)
+    }
+
+    /// The exercises chosen in "Montar treino" and the workout chosen in the filter of the Histórico, not applied yet.
+    @MainActor
+    func testWhatIsChosenStays() throws {
+        let app = launchClosed("Exercícios", seed: [push, "last-time:Push"])
+        let add = app.buttons["picker.add"]
+        tap(app.buttons["exercises.build"], in: app, until: { add.exists }, "Montar treino did not open")
+        searchPicker(for: "Remada Alta", in: app)
+        chooseInPicker("Remada Alta", in: app)
+        XCTAssertTrue(waitForLabel(of: add, toBe: "Continuar (1)"), "Not chosen: \(add.label)")
+        for fold in [Fold.open, .closed] {
+            turn(fold, app)
+            XCTAssertTrue(waitForLabel(of: add, toBe: "Continuar (1)"), "\(fold.rawValue): the choice left: \(add.label)")
+            attachScreen("montar-treino", fold)
+        }
+        tap(app.buttons["picker.cancel"], in: app, until: { !add.exists }, "Montar treino did not close")
+
+        openTab("Histórico", in: app)
+        let option = app.buttons.matching(identifier: "history.filter.option").firstMatch
+        tap(app.buttons["history.filter"], in: app, until: { option.exists }, "The filter did not open")
+        tap(option, in: app, until: { option.isSelected }, "The workout was not chosen")
+        for fold in [Fold.open, .closed] {
+            turn(fold, app)
+            XCTAssertTrue(option.waitForExistence(timeout: 10) && option.isSelected, "\(fold.rawValue): the workout is not chosen anymore")
+            attachScreen("filtro", fold)
+        }
+    }
+
     /// Types `text` with the iPhone closed and opens, closes and opens it with the keyboard there.
     @MainActor
     private func typeAndTurn(
-        _ text: String, toHold held: String? = nil, in field: XCUIElement, _ name: String, _ app: XCUIApplication,
+        _ text: String, toHold held: String? = nil, in field: XCUIElement, at place: CGVector? = nil, _ name: String, _ app: XCUIApplication,
         file: StaticString = #filePath, line: UInt = #line
     ) {
         let held = held ?? text
         turn(.closed, app)
-        field.tapAndWaitForKeyboardFocus()
+        field.tapAndWaitForKeyboardFocus(at: place)
         dismissKeyboardIntroductionIfShown(in: app)
         field.typeAndWait(text, toHold: held)
         for fold in [Fold.open, .closed, .open] {
             turn(fold, app)
             XCTAssertTrue(field.waitForValue(held), "\(name), \(fold.rawValue): “\(held)” is now \(String(describing: field.value))", file: file, line: line)
+            XCTAssertTrue(waitUntilSettled(field), "\(name), \(fold.rawValue): the field is out of reach", file: file, line: line)
             attachScreen("digitando-\(name)", fold)
         }
     }
