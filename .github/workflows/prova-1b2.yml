@@ -26,6 +26,7 @@ jobs:
       matrix:
         include:
           - {parte: duo, device: iPhone Duo}
+          - {parte: icone, device: iPhone 17}
     env:
       XCODE_PATH: /Applications/Xcode_27.3.app
       XCODE_VERSION: "27.3"
@@ -56,12 +57,14 @@ jobs:
       - run: ci/create-simulator.sh
       - run: ci/build-for-testing.sh
       - run: ci/boot-simulator.sh
-        if: matrix.parte == 'duo'
       - run: sleep 60
-        if: matrix.parte == 'duo'
-      - name: Duo
-        if: matrix.parte == 'duo'
-        run: ci/prova.sh duo 3000 IronFlowUITests/DuoUITests
+      - name: Testes
+        run: |
+          if [ "${{ matrix.parte }}" = duo ]; then
+            ci/prova.sh duo 3000 IronFlowUITests/DuoUITests
+          else
+            for n in 1 2 3; do ci/prova.sh "icone-$n" 900 IronFlowUITests/AppIconUITests; done
+          fi
 
   pacote:
     name: pacote

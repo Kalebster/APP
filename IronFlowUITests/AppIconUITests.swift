@@ -14,7 +14,12 @@ final class AppIconUITests: IronFlowUITestCase {
     /// Goes to the page of the Home Screen with the app.
     @MainActor
     private func showTheIcon() {
+        // Pressed while the notice of the change still leaves, the button does nothing.
+        let app = XCUIApplication()
         XCUIDevice.shared.press(.home)
+        if !waitUntilTrue({ app.state != .runningForeground }, timeout: 10) {
+            XCUIDevice.shared.press(.home)
+        }
         let icon = homeScreen.icons["Fiolift"].firstMatch
         XCTAssertTrue(icon.waitForExistence(timeout: 20), "Fiolift is not on the Home Screen")
         for _ in 0..<4 where !icon.isHittable {
@@ -54,6 +59,7 @@ final class AppIconUITests: IronFlowUITestCase {
         XCTAssertTrue(notice.waitForExistence(timeout: 20) || app.alerts.firstMatch.exists, "The iPhone did not say the icon changed to \(icon)")
         let ok = notice.exists ? notice.buttons.firstMatch : app.alerts.firstMatch.buttons.firstMatch
         ok.tap()
+        XCTAssertTrue(waitUntilTrue({ !notice.exists && !app.alerts.firstMatch.exists }, timeout: 20), "The notice of \(icon) is still there")
     }
 
     @MainActor
