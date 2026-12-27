@@ -178,6 +178,37 @@ final class DuoUITests: IronFlowUITestCase {
         XCTAssertTrue(app.staticTexts["Peito e om"].firstMatch.waitForExistence(timeout: 10), "The workout was not created")
     }
 
+    /// The weight in its sheet, the name of an exercise on its own screen and the search of a tab.
+    @MainActor
+    func testWhatIsTypedStays() throws {
+        let app = launchClosed("Início", seed: [push])
+        app.windows.firstMatch.swipeUp()
+        tap(app.buttons["home.metric.bodyWeight"], in: app, until: { app.textFields["metric.editor.field"].exists }, "The weight did not open")
+        typeAndTurn("80,5", in: app.textFields["metric.editor.field"], "peso", app)
+        tap(app.buttons["metric.editor.cancel"], in: app, until: { !app.buttons["metric.editor.cancel"].exists }, "The weight did not close")
+
+        openTab("Exercícios", in: app)
+        typeAndTurn("supino", in: app.textFields["exercises.search"], "busca", app)
+
+        turn(.closed, app)
+        tap(app.buttons["exercises.new"], in: app, until: { app.textFields["exerciseForm.name"].exists }, "Novo exercício did not open")
+        typeAndTurn("Remada do", in: app.textFields["exerciseForm.name"], "novo-exercicio", app)
+    }
+
+    /// Types `text` with the iPhone closed and opens, closes and opens it with the keyboard there.
+    @MainActor
+    private func typeAndTurn(_ text: String, in field: XCUIElement, _ name: String, _ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        turn(.closed, app)
+        field.tapAndWaitForKeyboardFocus()
+        dismissKeyboardIntroductionIfShown(in: app)
+        field.typeAndWait(text)
+        for fold in [Fold.open, .closed, .open] {
+            turn(fold, app)
+            XCTAssertTrue(field.waitForValue(text), "\(name), \(fold.rawValue): “\(text)” is now \(String(describing: field.value))", file: file, line: line)
+            attachScreen("digitando-\(name)", fold)
+        }
+    }
+
     @MainActor
     func testAListStaysAtItsPlace() throws {
         continueAfterFailure = false

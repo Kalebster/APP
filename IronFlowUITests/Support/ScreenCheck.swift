@@ -135,7 +135,9 @@ final class ScreenCheck {
         let top = max(area.minY, reading.top)
         let height = min(area.maxY, reading.bottom) - top
         guard height > 60 else { return }
-        let x = area.minX + 6
+        // Beside another app, the open iPhone Duo has its tabs on the left, over the margin: there, just before the content.
+        let content = reading.pieces.filter { $0.scrolls && !$0.isInSidewaysRow }.map(\.frame.minX).min() ?? area.minX
+        let x = content > area.minX + 60 ? content - 10 : area.minX + 6
         let low = top + height * (0.5 + share / 2)
         let high = top + height * (0.5 - share / 2)
         let origin = window.coordinate(withNormalizedOffset: .zero)
