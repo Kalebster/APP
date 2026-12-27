@@ -85,9 +85,13 @@ private struct WorkoutPickerRow: View {
 
     var body: some View {
         let isEmpty = workout.exercises.isEmpty
+        // "HOJE" beside the name; below it with the accessibility text sizes, where it was cut ("HO…").
+        let nameLayout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 8))
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 8) {
+                nameLayout {
                     Text(verbatim: workout.name)
                         .scaledFont(15, weight: .bold)
                         .foregroundStyle(Theme.Colors.brightText)

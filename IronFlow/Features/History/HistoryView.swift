@@ -228,28 +228,37 @@ private struct HistoryScreen: View {
 
     /// "Histórico", "Últimos 30 dias", the filter and the calendar.
     private var header: some View {
-        HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Histórico")
-                    .scaledFont(29, weight: .heavy, lineHeight: 1.05)
-                    .tracking(-0.5)
-                    .accessibilityAddTraits(.isHeader)
-                Text(verbatim: period.subtitle)
-                    .scaledFont(13)
-                    .foregroundStyle(Theme.Colors.secondaryText)
-                    .accessibilityIdentifier("history.subtitle")
+        let titles = VStack(alignment: .leading, spacing: 3) {
+            Text("Histórico")
+                .scaledFont(29, weight: .heavy, lineHeight: 1.05)
+                .tracking(-0.5)
+                .accessibilityAddTraits(.isHeader)
+            Text(verbatim: period.subtitle)
+                .scaledFont(13)
+                .foregroundStyle(Theme.Colors.secondaryText)
+                .accessibilityIdentifier("history.subtitle")
+        }
+        // 27 between the two icons: each answers 44 points to the touch.
+        let buttons = HStack(spacing: 0) {
+            HistoryFilterButton(isOn: !filter.isEmpty) {
+                // One sheet, even with a double tap.
+                guard filterChoice == nil else { return }
+                filterChoice = .read(in: context)
             }
-            Spacer(minLength: 8)
-            // 27 between the two icons: each answers 44 points to the touch.
-            HStack(spacing: 0) {
-                HistoryFilterButton(isOn: !filter.isEmpty) {
-                    // One sheet, even with a double tap.
-                    guard filterChoice == nil else { return }
-                    filterChoice = .read(in: context)
-                }
-                HistoryCalendarButton {
-                    isShowingCalendar = true
-                }
+            HistoryCalendarButton {
+                isShowingCalendar = true
+            }
+        }
+        // Side by side when they fit; with the largest text sizes the buttons go below the title, as in Exercícios.
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 10) {
+                titles
+                Spacer(minLength: 8)
+                buttons
+            }
+            VStack(alignment: .leading, spacing: 12) {
+                titles
+                buttons
             }
         }
     }

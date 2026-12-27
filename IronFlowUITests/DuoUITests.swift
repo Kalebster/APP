@@ -33,12 +33,15 @@ final class DuoUITests: IronFlowUITestCase {
         attachScreen("prova-inicio", .closed)
         tree("fechado")
         let hinge = try XCTUnwrap(XCUIDevice.shared.hinge)
+        print("DUO|angulo antes \(hinge.angle)")
         hinge.angle = .pi
         for _ in 0..<8 {
             print("DUO|depois de abrir \(app.frame)")
             RunLoop.current.run(until: Date().addingTimeInterval(1))
         }
+        print("DUO|angulo depois \(hinge.angle); telas \(XCUIScreen.screens.count)")
         attachScreen("prova-inicio", .open)
+        attachScreenshot(named: "192-duo-prova-app-aberto", of: app)
         attachScreen("prova-tela-de-fora", .closed)
         tree("aberto")
         // Another app beside: the gesture from the bottom edge.

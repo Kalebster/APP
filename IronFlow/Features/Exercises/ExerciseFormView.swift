@@ -81,7 +81,9 @@ struct ExerciseFormView: View {
         }
         .scrollDismissesKeyboard(.immediately)
         .safeAreaInset(edge: .top, spacing: 0) {
-            ExerciseFormTopBar(title: form.title, cancelIdentifier: "exerciseForm.cancel", onCancel: cancel)
+            CancelTopBar(
+                title: form.title, titleIdentifier: "exerciseForm.title", cancelIdentifier: "exerciseForm.cancel", onCancel: cancel
+            )
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             bottomBar
@@ -423,47 +425,5 @@ struct ExerciseFormSectionTitle: View {
             .textCase(.uppercase)
             .foregroundStyle(Theme.Colors.brightText)
             .accessibilityAddTraits(.isHeader)
-    }
-}
-
-/// The top of the form, as the exercise picker's in the prototype: "Cancelar" on the left and the title
-/// centered on a 36-point row, 8 below the top of the screen. "Cancelar" keeps 44 points of touch.
-struct ExerciseFormTopBar: View {
-    let title: String
-    let cancelIdentifier: String
-    let onCancel: () -> Void
-
-    var body: some View {
-        HStack(spacing: 8) {
-            cancelButton
-            Text(verbatim: title)
-                .scaledFont(16, weight: .heavy)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("exerciseForm.title")
-            cancelButton
-                .hidden()
-                .accessibilityHidden(true)
-        }
-        .padding(.horizontal, Theme.Metrics.screenPadding)
-        .frame(minHeight: 36)
-        .padding(.top, 8)
-        .background(Theme.Colors.screenBackground)
-    }
-
-    private var cancelButton: some View {
-        Button(action: onCancel) {
-            Text("Cancelar")
-                .scaledFont(15)
-                .foregroundStyle(Theme.Colors.lightAccent)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .fixedSize()
-        // The 44 points of touch take no more room than the 36-point row.
-        .padding(.vertical, -4)
-        .accessibilityIdentifier(cancelIdentifier)
     }
 }
