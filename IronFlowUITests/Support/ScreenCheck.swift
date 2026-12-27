@@ -39,6 +39,8 @@ final class ScreenCheck {
     /// The Duo's tests keep their own: open, the screenshot of the app comes on its side.
     private let keepsScreenshots: Bool
     private(set) var problems: [String] = []
+    /// Where the last element looked for was, for the message when it stays out of reach.
+    private(set) var whereItWas = "not on the screen"
 
     init(_ test: XCTestCase, of app: XCUIApplication, textSize: String, keepsScreenshots: Bool = true) {
         self.test = test
@@ -243,6 +245,7 @@ final class ScreenCheck {
             // Still moving, as a list does once the keyboard closes: the reading is from before. Taken for a fixed one,
             // an element of the list under the header would be tapped there, and the header would get the tap.
             guard frame == before else { continue }
+            whereItWas = "at \(frame), in sight from \(reading.top) to \(reading.bottom)"
             let middle = CGPoint(x: frame.midX, y: frame.midY)
             let isFixed = !(reading.pieces.contains { $0.scrolls && Self.isSame($0.frame, frame) })
             if element.isHittable, isFixed || (middle.y > reading.top && middle.y < reading.bottom) {
@@ -312,7 +315,6 @@ final class ScreenCheck {
     /// Fails with everything found.
     func finish(_ area: String, file: StaticString = #filePath, line: UInt = #line) {
         let size = "\(Self.number(window.frame.width)) × \(Self.number(window.frame.height))"
-        for problem in problems { print("DUO|problema|\(area)|\(size)|\(problem)") }
         test.recordMeasurement("Medição: telas de \(area) em \(size)\(textSize)", problems.isEmpty ? "tudo no lugar" : problems.joined(separator: "\n"))
         XCTAssertTrue(problems.isEmpty, "\(area) em \(size)\(textSize):\n" + problems.joined(separator: "\n"), file: file, line: line)
     }
@@ -339,6 +341,6 @@ extension XCTestCase {
     @MainActor
     func bringIntoReach(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) throws {
         let check = ScreenCheck(self, of: app, textSize: "", keepsScreenshots: false)
-        XCTAssertTrue(try check.reach(element), "\(element) out of reach", file: file, line: line)
+        XCTAssertTrue(try check.reach(element), "\(element) out of reach: \(check.whereItWas)", file: file, line: line)
     }
 }

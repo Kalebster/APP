@@ -23,7 +23,9 @@ final class PlanUpdateUITests: IronFlowUITestCase {
             weight.typeAndWait(load)
         }
         let check = app.buttons.matching(identifier: "session.set.check").element(boundBy: 0)
+        attachScreenshot(named: "prova-antes-do-check", of: app)
         try bringIntoReach(check, in: app)
+        attachScreenshot(named: "prova-check-ao-alcance", of: app)
         check.tap()
         saveSessionFromTheFinishSheet(in: app)
     }
@@ -110,7 +112,6 @@ final class PlanUpdateUITests: IronFlowUITestCase {
         XCTAssertTrue(waitUntilSettled(apply), "Sheet still moving")
         // Everything can be reached: the row, which on the iPhone SE the sheet scrolls to, and both buttons, whole on
         // the screen.
-        attachScreenshot(named: "prova-atualizar-aberta", of: app)
         try bringIntoReach(row, in: app)
         XCTAssertTrue(app.frame.contains(apply.frame), "Atualizar o treino cut: \(apply.frame)")
         XCTAssertTrue(app.frame.contains(app.buttons["planUpdate.skip"].frame), "Só desta vez cut")
@@ -119,9 +120,9 @@ final class PlanUpdateUITests: IronFlowUITestCase {
         tap(apply, in: app, until: { !apply.exists }, "Sheet not closed")
         openTab("Treinos", in: app)
         openWorkout(named: "Push", in: app)
-        XCTAssertTrue(
-            app.textFields.matching(identifier: "workout.set.weight").element(boundBy: 0).waitForValue("20", timeout: 10),
-            "Load not in the workout"
-        )
+        // On the iPhone SE the first set starts below the screen.
+        let planned = app.textFields.matching(identifier: "workout.set.weight").element(boundBy: 0)
+        swipeUpUntilExists(planned, in: app)
+        XCTAssertTrue(planned.waitForValue("20", timeout: 10), "Load not in the workout: \(planned.exists ? String(describing: planned.value) : "no field")")
     }
 }

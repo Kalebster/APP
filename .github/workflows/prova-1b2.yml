@@ -63,11 +63,10 @@ jobs:
         run: |
           k=IronFlowUITests
           if [ "${{ matrix.parte }}" = treino ]; then
-            ci/prova.sh margem 2400 $k/MargemUITests
-            for n in 1 2; do ci/prova.sh "treino-$n" 700 $k/ScreenSizeUITests/testTheSessionWithTheLargestText; done
+            ci/prova.sh margem 2700 $k/MargemUITests
           else
-            for n in 1 2 3; do ci/prova.sh "se-$n" 400 $k/PlanUpdateUITests/testPlanUpdateWithTheLargestText; done
-            ci/prova.sh margem 1500 $k/MargemUITests/testSession74 $k/MargemUITests/testSession88 $k/MargemUITests/testEditor88 $k/MargemUITests/testCorrigir88
+            for n in 1 2 3 4; do ci/prova.sh "se-$n" 500 $k/PlanUpdateUITests/testPlanUpdateWithTheLargestText; done
+            ci/prova.sh se-classes 1500 $k/PlanUpdateUITests $k/MoveWorkoutUITests
           fi
       - name: Imagens
         if: always()

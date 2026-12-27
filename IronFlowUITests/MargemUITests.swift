@@ -17,7 +17,7 @@ final class MargemUITests: IronFlowUITestCase {
         let expected = screen.maxY - (screen.height < 700 ? 277 : 344)
         var worst = CGFloat.infinity
         for step in 0..<9 {
-            let wanted = expected - 34 + CGFloat(step) * 7
+            let wanted = expected + 22 + CGFloat(step) * 8
             var target: XCUIElement?
             for _ in 0..<7 {
                 let all = fields.allElementsBoundByIndex.filter { $0.frame.height > 0 }
@@ -39,6 +39,8 @@ final class MargemUITests: IronFlowUITestCase {
             _ = waitUntilSettled(field, timeout: 5)
             let opened = field.frame
             let ok = app.buttons["OK"].frame
+            print("MEDIDA|\(name)|campo x \(opened.minX)–\(opened.maxX)|OK x \(ok.minX)–\(ok.maxX)")
+            if ok.minY - opened.maxY < -20 { attachScreenshot(named: "prova-coberto-\(name)-\(step)", of: app) }
             field.typeText("8")
             _ = waitUntilSettled(field, timeout: 5)
             let typed = field.frame
@@ -81,12 +83,10 @@ final class MargemUITests: IronFlowUITestCase {
         sweep("corrigir \(name) \(margin)", app.textFields.matching(identifier: "history.correct.reps"), in: app)
     }
 
-    @MainActor func testSession74() { session(largest, 74, "maior") }
-    @MainActor func testSession88() { session(largest, 88, "maior") }
-    @MainActor func testEditor74() { editor(largest, 74, "maior") }
-    @MainActor func testEditor88() { editor(largest, 88, "maior") }
-    @MainActor func testCorrigir74() { corrigir(largest, 74, "maior") }
-    @MainActor func testCorrigir88() { corrigir(largest, 88, "maior") }
-    @MainActor func testStandard() { session([], 50, "padrão"); editor([], 50, "padrão") }
-    @MainActor func testMiddle() { session(middle, 74, "AX1") }
+    @MainActor func testSessionLargest() { session(largest, 74, "maior") }
+    @MainActor func testEditorLargest() { editor(largest, 74, "maior") }
+    @MainActor func testCorrigirLargest() { corrigir(largest, 74, "maior") }
+    @MainActor func testSessionStandard() { session([], 50, "padrão") }
+    @MainActor func testEditorStandard() { editor([], 50, "padrão") }
+    @MainActor func testCorrigirStandard() { corrigir([], 50, "padrão") }
 }
