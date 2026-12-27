@@ -74,17 +74,17 @@ jobs:
   # ci/ui-test-shards.json puts every test in exactly one part, balanced by the time each test took in
   # recent runs. Every machine builds for itself: the build (about 2 minutes) is shorter than booting the
   # simulator (about 3), and machines sharing one build could only start after it, plus its upload and
-  # download. On iOS 27.2 the tests take 1.2 to 1.35 times as long as on 26.5: in 3 parts, each would take some
-  # 79 minutes, past the limit below; in 4, about 45 of tests plus 10 of build, boot and results. Started by hand with tests typed, this job is instead the short diagnostic
-  # run: one machine runs only those tests, and the other jobs do not run.
+  # download. On iOS 27.2 the 4 parts take 45 to 50 minutes of tests each, plus some 12 of build, boot and
+  # results. Started by hand with tests typed, this job is instead the short diagnostic run: one machine runs only
+  # those tests, and the other jobs do not run.
   ui-tests:
     name: ${{ matrix.part == 'diagnostico' && 'Diagnóstico — rodada curta (não vale como CI da etapa)' || format('UI tests {0}/4 (iPhone 17)', matrix.part) }}
     if: ${{ !inputs.tamanhos }}
     runs-on: xcode-27
-    # A part is expected to take about 55 minutes, more when a test fails (with the 5 minutes of the simulator
-    # log). 75 leave room for a slow machine plus the log, so the results are still uploaded. The
+    # A part is expected to take about 60 minutes, more when a test fails (with the 5 minutes of the simulator
+    # log). 90 leave room for a slow machine plus the log, so the results are still uploaded. The
     # short run is limited to about 60 minutes of tests by ci/ui_tests.py.
-    timeout-minutes: ${{ matrix.part == 'diagnostico' && 90 || 75 }}
+    timeout-minutes: 90
     strategy:
       # A part that fails does not stop the others, so every test still gets a result.
       fail-fast: false
@@ -313,9 +313,9 @@ jobs:
     needs: unit-and-release
     if: ${{ !cancelled() && !inputs.testes }}
     runs-on: ${{ matrix.image || 'xcode-27' }}
-    # Build, simulator, 3 to 10 minutes of warm-up and about 45 minutes of tests: some 65 minutes; 90
+    # Build, simulator, 3 to 10 minutes of warm-up and about 80 minutes of tests: some 95 minutes; 130
     # leave room for a slow machine.
-    timeout-minutes: 90
+    timeout-minutes: 130
     strategy:
       fail-fast: false
       matrix:

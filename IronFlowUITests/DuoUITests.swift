@@ -18,6 +18,9 @@ final class DuoUITests: IronFlowUITestCase {
         case open = "aberto"
     }
 
+    /// How many screenshots of each name this test already has: opened twice, the second is "…-aberto-2".
+    private var attached: [String: Int] = [:]
+
     override func setUp() async throws {
         try await super.setUp()
         let hasHinge = await MainActor.run { DuoUITests.hasHinge }
@@ -84,7 +87,10 @@ final class DuoUITests: IronFlowUITestCase {
         }, timeout: 10)
         guard let upright else { return }
         let attachment = XCTAttachment(image: upright)
-        attachment.name = "192-duo-\(name)-\(fold.rawValue)"
+        let title = "192-duo-\(name)-\(fold.rawValue)"
+        let times = attached[title, default: 0] + 1
+        attached[title] = times
+        attachment.name = times == 1 ? title : "\(title)-\(times)"
         attachment.lifetime = .keepAlways
         add(attachment)
     }
