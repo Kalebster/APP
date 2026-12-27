@@ -171,6 +171,7 @@ final class DuoUITests: IronFlowUITestCase {
         let app = launchClosed("Treinos", seed: [push])
         let field = app.textFields["workout.name.field"]
         tap(app.buttons["workouts.add"], in: app, until: { field.exists }, "Novo treino did not open")
+        field.tapAndWaitForKeyboardFocus()
         field.typeAndWait("Peito e om")
         dismissKeyboardIntroductionIfShown(in: app)
         attachScreen("novo-treino", .closed)
