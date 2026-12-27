@@ -26,6 +26,7 @@ jobs:
       matrix:
         include:
           - {parte: treino, device: iPhone 17}
+          - {parte: se, device: iPhone SE (3rd generation)}
     env:
       XCODE_PATH: /Applications/Xcode_27.3.app
       XCODE_VERSION: "27.3"
@@ -58,10 +59,15 @@ jobs:
       - run: ci/build-warnings.sh || true
       - run: ci/boot-simulator.sh
       - run: sleep 60
-      - name: Treino na letra maior
+      - name: Letra maior
         run: |
-          t=IronFlowUITests/ScreenSizeUITests/testTheSessionWithTheLargestText
-          for n in 1 2 3 4; do ci/prova.sh "treino-$n" 700 $t; done
+          k=IronFlowUITests
+          if [ "${{ matrix.parte }}" = treino ]; then
+            for n in 1 2 3; do ci/prova.sh "treino-$n" 700 $k/ScreenSizeUITests/testTheSessionWithTheLargestText; done
+          else
+            for n in 1 2 3; do ci/prova.sh "se-$n" 700 $k/MoveWorkoutUITests/testMoveWithTheLargestText $k/PlanUpdateUITests/testPlanUpdateWithTheLargestText; done
+            ci/prova.sh se-treino 700 $k/ScreenSizeUITests/testTheSessionWithTheLargestText
+          fi
       - name: Imagens
         if: always()
         run: ci/imagens.sh
