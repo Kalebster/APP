@@ -106,6 +106,8 @@ struct SessionCorrectionForm: View {
         // The bar, the keyboard and its margin are in the insets: with them a short session scrolls too.
         let furthest = Probe.has("-titulo-antigo") ? geometry.contentSize.height - geometry.containerSize.height
             : geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom - geometry.containerSize.height
+        Probe.log("titulo", "GEO|escondido \(hidden)|ate \(furthest)|offset \(geometry.contentOffset.y)|insets \(geometry.contentInsets.top) \(geometry.contentInsets.bottom)|conteudo \(geometry.contentSize.height)|caixa \(geometry.containerSize.height)")
+        if Probe.has("-titulo-nada") { return }
         guard hidden > 0.5, hidden < Self.largeTitleHeight - 0.5, furthest >= Self.largeTitleHeight else { return }
         withAnimation {
             position.scrollTo(y: Self.largeTitleHeight)

@@ -63,8 +63,9 @@ jobs:
           k=IronFlowUITests/KeyboardUITests
           short=$k/testTheKeyboardNeverLeavesTheTitleOverCancelarInAShortSession
           round() { name="$1"; echo "$2" > /tmp/iron-args.txt; shift 2; ci/prova.sh "$name" 1000 "$@"; }
+          round nada "-titulo-nada" $short
           round antigo "-titulo-antigo" $short
-          round corrigido "" $short $k/testTheKeyboardNeverLeavesTheTitleOverCancelar
+          round corrigido "" $short
           rm -f /tmp/iron-args.txt
       - name: Imagens
         if: always()
