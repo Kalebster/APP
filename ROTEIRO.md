@@ -41,6 +41,8 @@ Uma linha por etapa (nome e PR); o detalhe de cada uma está em `ROTEIRO-conclui
 - Ajustar o treino na hora — parte 2: mover o treino de hoje para outro dia, atualizar o treino planejado ao concluir, deslizar a série, ordenar segurando, regiões dos músculos e "+N" dos grupos (PR #45).
 - S5 — Histórico completo, parte 2: corrigir e apagar um treino concluído, filtro por treino, calendário com Mês e Ano, dia com treino que abre o treino, meses anteriores e "Desde o começo" (PR #47).
 - Rodada 1A — Base firme: testes, nome Fiolift, bundle ID e toque duplo (PR #48).
+- Rodada 1B-1 — Xcode 27.3 e iOS 27.2 no CI (com um job no iOS 26.5), medida da rolagem, registro dos toques e comparação automática das telas (PR #49).
+- Rodada 1B-2 — todos os tamanhos de iPhone, iPhone Duo, ícone do app em 4 cores e o F dentro do app.
 
 ## Próximas etapas
 
@@ -53,20 +55,8 @@ Regras de todas as rodadas:
 - Esforço extra no Code em todas as rodadas (dono, 22/12). As rodadas de dados, conta e segurança ganham uma segunda revisão, feita por um agente que não escreveu o código.
 - O treino em andamento é liso (dono, 23/12): nenhum aviso, pergunta ou sugestão no caminho de quem está treinando. O que precisa de resposta é perguntado antes ou depois do treino.
 
-### Rodada 1 — Base firme (a 1A está no Concluído)
+### Rodada 1 — Base firme (a 1A e a 1B estão no Concluído)
 
-- 1B — iOS 27 e todos os tamanhos de iPhone (pedido do dono, 22/12; a mudança no CI está aprovada). Um plano só e 2 PRs seguidos:
-  - 1B-1, o que não muda nada na tela:
-    - Medida da rolagem: no Início, a 2ª menor das 5 aberturas; no Histórico, a soma das 10 rolagens (respostas 2A e 3A do dono ao PR #48).
-    - Toque perdido no CI: o registro dos toques que chegam à janela fica ligado em todos os testes de interface (só no Debug), para a próxima perda dizer sozinha se foi o simulador ou o app.
-    - Comparação automática das telas: cada PR mostra as telas do app que mudaram desde o main, lado a lado, com a referência do protótipo.
-    - Xcode 27 e iOS 27. O app continua pedindo o iOS 26.0 ou mais novo: os iPhones que rodam o 26 são os mesmos que rodam o 27. A Apple exige o SDK do 27 em todo envio a partir de abril de 2027. A imagem é a `xcode-27` do GitHub, com uma versão estável do Xcode fixada. A regressão completa roda no iOS 27, e uma parte continua no iOS 26.5. O que é só do iOS 27 fica atrás de `#available`.
-    - O que a troca de Xcode muda no visual (vidro, barras, folhas, menus) é medido, e as diferenças vão ao dono antes do merge.
-  - 1B-2, o que aparece na tela:
-    - Tamanhos, em pt: 375 × 667 (iPhone SE), 375 × 812, 390 × 844, 393 × 852, 402 × 874, 414 × 896, 420 × 912, 428 × 926, 430 × 932 e 440 × 956, e os do iPhone 18 Pro e 18 Pro Max, se forem outros. Os testes completos ficam no 402; nos outros, os testes das telas que dependem do tamanho, com o SE e o 440 sempre no CI.
-    - iPhone Duo (o dobrável, só iOS 27): funcionar fechado e aberto sem cortar, esticar nem perder o que está na tela, com o conteúdo numa coluna central quando sobra espaço. Um desenho só para a tela aberta fica para depois do lançamento.
-    - Ícone do app: o F inclinado, em camadas, com 4 opções (Escuro, de fábrica; Sombra, Claro e Noite). A escolha pela pessoa entra na rodada 4.
-    - Logo dentro do app: o F solto, branco, no alto do Início, no lugar do haltere; no aviso do descanso de exemplo, o ícone do app.
 - 1C — Notas e esforço, e Séries avançadas (V10):
   - M3 — Nota fixa por exercício.
   - Notas do treino e RPE/RIR por série.
@@ -317,7 +307,7 @@ Fora do plano: desafios entre amigos e feed social. Ideias avaliadas e não esco
 
 Detalhes pequenos achados no caminho ficam aqui e não viram etapa sozinhos: cada um entra junto da próxima etapa que mexe naquela tela, com a aprovação do dono, como o resto do escopo.
 
-- Achados no iPhone SE (375 × 667), para conferir no app na 1B e quando a etapa mexer na tela: com o teclado aberto, o campo da nota do exercício não pode ser espremido (quem rola é a folha); em "Compartilhar treino", o adesivo aparece inteiro, com a prévia mais baixa; em "Tipo da série", a linha "Descanso depois desta série" não é cortada.
+- Achados no iPhone SE (375 × 667), para conferir no app quando a etapa que cria cada tela chegar (na 1B-2, nenhuma das três existia ainda no app): com o teclado aberto, o campo da nota do exercício não pode ser espremido (quem rola é a folha); em "Compartilhar treino", o adesivo aparece inteiro, com a prévia mais baixa; em "Tipo da série", a linha "Descanso depois desta série" não é cortada.
 - Achados na auditoria do protótipo (22/12), para conferir no app quando a etapa mexer na tela: no iPhone de 375 pt, os três botões do gráfico do exercício ficam numa linha cada um; em "Corrigir treino", o campo da nota cresce com o texto; em "Última vez" e em "Descanso depois desta série", a explicação aparece inteira, sem reticências.
 - Botão principal desligado nas telas de antes da S4-C: o `SheetButton` primário das folhas de antes (por exemplo, "Salvar" do editor das métricas com o campo vazio) fica com opacidade 0,4 e o estilo `.plain`, que escurece o texto de novo e o deixa quase invisível (o "Adicionar" do seletor e as folhas novas já passaram ao `PrototypeButtonStyle` na lista base, e "Escolher treino" e a folha do dia da Programação na parte 2 do "Ajustar o treino na hora"; nas folhas de antes, basta `usesPrototypeStyle: true` no `SheetButton`). No protótipo, o botão branco inteiro fica a 35 % (`button:disabled { opacity: .35 }`), com o texto preto legível; o `PrototypeButtonStyle`, usado no formulário do exercício próprio e no "Restaurar" desde a S4-C, faz isso (achado do dono na S4-C).
 - Medidas acima de 1 pt contra o protótipo, achadas na etapa Visual novo (screenshots do CI contra as referências do workflow "Referências do protótipo"). Na parte 2 do "Ajustar o treino na hora", com os mesmos dados, ficaram a até 1 pt: os cartões do resumo rápido (100 pt) e o "Programar semana" do Início, os cartões da grade e o "Nenhum treino ainda" de Treinos, o cartão da meta da Programação semanal, a barra de cima do seletor e as linhas do "Ordenar exercícios". O que fica:
@@ -372,7 +362,6 @@ Detalhes pequenos achados no caminho ficam aqui e não viram etapa sozinhos: cad
 - Primeiro toque num botão de vidro no iOS 27: no simulador do iOS 27.2, ele atrasa a tela em cerca de 100 ms, uma vez por abertura do app, com e sem os 3 anos de treino (o iOS prepara o vidro na hora do toque). Por isso o teste de desempenho passou a rolar o Início com o dedo entre os cartões (resposta 3A do dono, 24/12): com o dedo em "Treino livre", 4 medidas deram −4,5, +12,5 (reprova acima de 10), −0,9 e −1,8 ms/s; entre os cartões, −3,2, −0,3, 0,0 e 0,0. Antes do lançamento, medir num iPhone de verdade, no TestFlight, com o Instruments: se a pessoa notar, decidir o que fazer.
 - Contagem de animações da ferramenta de teste no iOS 27.2: mais ou menos 1 vez a cada 30, em `ExerciseBaseUITests.testCreatingFromTheSessionKeepsTheSession`, ela não recebe o fim das animações do app, que já acabaram, e espera 60 s a cada passo. O aviso fica 120 s nesse teste, e ele passou 85 vezes em 85, 2 delas com essas esperas (run 51644399081). O resumo do CI lista os testes em que isso acontece; se aparecer em outros, investigar.
 - Fechar o teclado com a lista no fim, no iOS 27.2: no treino, a lista dá um salto de uns 48 no último instante e para 34 antes do fim; no editor, às vezes. Já era assim antes da margem de 50 (no treino, 48 e 34 no app do main e no novo, no simulador); no iOS 26.5 não acontece, nem em "Corrigir treino". O sistema anima a altura da lista enquanto o teclado sai e perde o lugar dela no fim. Tirar as animações da lista enquanto o teclado está na tela devolveu a lista ao lugar no treino e no editor (3 vezes em 3, run 51706002174), mas não foi provado em "Corrigir treino" nem no iOS 26.5, e as linhas perderiam as animações enquanto se digita (abrir um exercício concluído, por exemplo). Ficou como está (decisão do dono na 1B); ver num iPhone de verdade, no TestFlight.
-- Título por cima do "Cancelar" em "Corrigir treino" (375 pt, iOS 27.2, telas 178 e 179): para a 2ª série do primeiro exercício ficar acima do OK, a tela sobe 49 e não volta ao fechar o teclado. O título grande do sistema fica no meio do caminho para a barra, em cima do "Cancelar", até a pessoa rolar. Com o dedo, o sistema completa o caminho sozinho; quem sobe a tela aqui é o teclado. Em 402 e 430 pt essa série já fica acima do OK e a tela não se mexe. Ver na 1B-2, junto dos tamanhos.
 - Teste do iOS 26.5 com o app do Xcode 27: os testes de unidade do Xcode 27 não abrem no simulador do iOS 26.5, então são compilados no Xcode 26.6 e rodam com o app do 27 no lugar. Isso vale enquanto o app compilar no Xcode 26.6: quando usar algo que só existe no SDK do 27, achar outro jeito de provar a unidade e a migração no iOS 26.5, ou conferir no TestFlight.
 - Aquecimento do simulador no CI: custa de 25 a 87 s por parte e não mostrou ganho claro em 2 runs. Comparar o tempo do primeiro teste de cada parte nos próximos runs e decidir na próxima etapa que mexer no CI.
 
