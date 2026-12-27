@@ -82,10 +82,14 @@ final class ScreenCheck {
         var pieces: [Piece] = []
         var fixedTops: [CGFloat] = [screen.maxY]
         var fixedEnds: [CGFloat] = [screen.minY]
+        var hasKeyboard = false
 
         func walk(_ node: any XCUIElementSnapshot, scrolls: Bool, sideways: Bool) {
             let frame = node.frame
             if Self.bars.contains(node.elementType) {
+                if node.elementType == .keyboard {
+                    hasKeyboard = true
+                }
                 if node.elementType == .tabBar || node.elementType == .keyboard, frame.height > 0, frame.minY < screen.maxY {
                     fixedTops.append(frame.minY)
                 }
@@ -121,6 +125,11 @@ final class ScreenCheck {
             }
         }
         walk(root, scrolls: false, sideways: false)
+        // The keyboard's OK, in a bar of the system, is over the content too: a tap on what is behind it closes the keyboard.
+        let ok = app.buttons["OK"]
+        if hasKeyboard, ok.exists {
+            fixedTops.append(ok.frame.minY)
+        }
         // What does not scroll is fixed at the top or at the bottom, by the half it is in of what is left in sight.
         let start = scroller?.minY ?? screen.minY
         let middle = (start + min(scroller?.maxY ?? screen.maxY, fixedTops.min() ?? screen.maxY)) / 2
