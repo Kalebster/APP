@@ -146,7 +146,7 @@ struct WorkoutEditorView: View {
         .toolbar {
             // Only for the fields of this screen: over "Renomear treino" it does nothing, and with it iOS leaves
             // the sheet behind the keyboard when the iPhone Duo opens or closes.
-            if !isRenaming || Probe.has("-com-ok") {
+            if (!isRenaming || Probe.has("-com-ok")) && !Probe.has("-sem-ok") {
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
                     Button("OK") {
