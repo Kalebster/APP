@@ -19,12 +19,27 @@ private struct ContentColumn: ViewModifier {
     @State private var sideRoom: CGFloat = 0
 
     func body(content: Content) -> some View {
-        content
+        OfferedSizeLayout { content }
             .safeAreaPadding(.horizontal, sideRoom)
             .onGeometryChange(for: CGFloat.self) { proxy in
                 max(0, (proxy.size.width - Theme.Metrics.contentColumnWidth) / 2)
             } action: { room in
                 sideRoom = room
             }
+    }
+}
+
+/// Takes the size offered, as a screen does, without asking its content how much it needs. The room at the sides asks
+/// for the least width of what it is around: a whole screen laid out at no width at all, where each `ViewThatFits` of
+/// it changes to its narrow choice and back. As the iPhone Duo opened over the Treinos tab, that never ended.
+private struct OfferedSizeLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for subview in subviews {
+            subview.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+        }
     }
 }
