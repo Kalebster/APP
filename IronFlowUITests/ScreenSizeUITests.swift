@@ -135,6 +135,11 @@ final class ScreenSizeUITests: IronFlowUITestCase {
         app.buttons["OK"].tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Keyboard still shown")
 
+        for field in app.textFields.allElementsBoundByIndex {
+            print("DUO|antes|\(field.identifier)|\(field.frame)|\(String(describing: field.value))")
+        }
+        attachScreenshot(named: "prova-antes", of: app)
+        continueAfterFailure = false
         try check.open(app.buttons.matching(identifier: "session.set.check").firstMatch, showing: app.buttons["restAlert.decline"], "Aviso do descanso")
         try check.look(at: "aviso-do-descanso")
         try check.close(app.buttons["restAlert.decline"], "Aviso do descanso")

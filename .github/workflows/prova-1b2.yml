@@ -20,12 +20,12 @@ jobs:
   prova:
     name: ${{ matrix.parte }}
     runs-on: xcode-27
-    timeout-minutes: 120
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {parte: se, device: iPhone SE (3rd generation)}
+          - {parte: treino, device: iPhone 17}
     env:
       XCODE_PATH: /Applications/Xcode_27.3.app
       XCODE_VERSION: "27.3"
@@ -58,15 +58,10 @@ jobs:
       - run: ci/build-warnings.sh || true
       - run: ci/boot-simulator.sh
       - run: sleep 60
-      - name: Titulo
+      - name: Treino na letra maior
         run: |
-          k=IronFlowUITests/KeyboardUITests
-          short=$k/testTheKeyboardNeverLeavesTheTitleOverCancelarInAShortSession
-          round() { name="$1"; echo "$2" > /tmp/iron-args.txt; shift 2; ci/prova.sh "$name" 1000 "$@"; }
-          round nada "-titulo-nada" $short
-          round antigo "-titulo-antigo" $short
-          round corrigido "" $short
-          rm -f /tmp/iron-args.txt
+          t=IronFlowUITests/ScreenSizeUITests/testTheSessionWithTheLargestText
+          for n in 1 2 3 4; do ci/prova.sh "treino-$n" 700 $t; done
       - name: Imagens
         if: always()
         run: ci/imagens.sh

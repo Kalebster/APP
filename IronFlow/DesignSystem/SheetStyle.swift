@@ -137,7 +137,6 @@ struct FittedSheet<Content: View, Bottom: View>: View {
     /// otherwise take room below the content.
     private let hasBottom: Bool
 
-    @Environment(\.horizontalSizeClass) private var horizontal
     @State private var contentHeight: CGFloat?
     @State private var bottomHeight: CGFloat?
     /// The room of the tallest sheet, measured while the sheet has that height.
@@ -185,10 +184,6 @@ struct FittedSheet<Content: View, Bottom: View>: View {
             guard detent == .large else { return }
             largeHeight = height
             fit()
-        }
-        .onChange(of: horizontal) {
-            guard Probe.has("-refaz") else { return }
-            detent = .large
         }
         .presentationDetents([detent], selection: $detent)
         .presentationDragIndicator(.visible)

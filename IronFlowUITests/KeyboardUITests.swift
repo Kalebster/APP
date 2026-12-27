@@ -184,7 +184,6 @@ final class KeyboardUITests: IronFlowUITestCase {
         continueAfterFailure = true
         let keyboard = app.keyboards.firstMatch
         let ok = app.buttons["OK"]
-        attachScreenshot(named: "191-corrigir-titulo-\(name)-0", of: app)
         for index in 0..<3 {
             app.swipeDown()
             let field = app.textFields.matching(identifier: "history.correct.reps").element(boundBy: index)
