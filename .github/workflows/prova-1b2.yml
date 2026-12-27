@@ -20,7 +20,7 @@ jobs:
   prova:
     name: ${{ matrix.parte }}
     runs-on: xcode-27
-    timeout-minutes: 75
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:
@@ -63,10 +63,11 @@ jobs:
         run: |
           k=IronFlowUITests
           if [ "${{ matrix.parte }}" = treino ]; then
-            for n in 1 2 3; do ci/prova.sh "treino-$n" 700 $k/ScreenSizeUITests/testTheSessionWithTheLargestText; done
+            ci/prova.sh margem 2400 $k/MargemUITests
+            for n in 1 2; do ci/prova.sh "treino-$n" 700 $k/ScreenSizeUITests/testTheSessionWithTheLargestText; done
           else
-            for n in 1 2 3; do ci/prova.sh "se-$n" 700 $k/MoveWorkoutUITests/testMoveWithTheLargestText $k/PlanUpdateUITests/testPlanUpdateWithTheLargestText; done
-            ci/prova.sh se-treino 700 $k/ScreenSizeUITests/testTheSessionWithTheLargestText
+            for n in 1 2 3; do ci/prova.sh "se-$n" 400 $k/PlanUpdateUITests/testPlanUpdateWithTheLargestText; done
+            ci/prova.sh margem 1500 $k/MargemUITests/testSession74 $k/MargemUITests/testSession88 $k/MargemUITests/testEditor88 $k/MargemUITests/testCorrigir88
           fi
       - name: Imagens
         if: always()

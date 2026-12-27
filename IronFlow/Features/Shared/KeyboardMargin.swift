@@ -34,6 +34,8 @@ private struct KeyboardMargin: ViewModifier {
 
     private var height: CGFloat {
         guard isTyping else { return 0 }
+        let probe = UserDefaults.standard.double(forKey: "ui-margin")
+        if probe > 0 { return probe }
         return dynamicTypeSize.isAccessibilitySize ? KeyboardMarginHeight.accessibility : KeyboardMarginHeight.standard
     }
 }

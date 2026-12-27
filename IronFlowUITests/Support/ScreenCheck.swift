@@ -240,11 +240,11 @@ final class ScreenCheck {
                 continue
             }
             let frame = element.frame
-            // Still moving, as a list does once the keyboard closes: the reading would not know the element as a
-            // part of the list, and a tap on one under the header would land on "Concluir".
+            // Still moving, as a list does once the keyboard closes: the reading is from before. Taken for a fixed one,
+            // an element of the list under the header would be tapped there, and the header would get the tap.
             guard frame == before else { continue }
             let middle = CGPoint(x: frame.midX, y: frame.midY)
-            let isFixed = !(reading.pieces.contains { $0.scrolls && $0.frame == frame })
+            let isFixed = !(reading.pieces.contains { $0.scrolls && Self.isSame($0.frame, frame) })
             if element.isHittable, isFixed || (middle.y > reading.top && middle.y < reading.bottom) {
                 return true
             }
@@ -315,6 +315,13 @@ final class ScreenCheck {
         for problem in problems { print("DUO|problema|\(area)|\(size)|\(problem)") }
         test.recordMeasurement("Medição: telas de \(area) em \(size)\(textSize)", problems.isEmpty ? "tudo no lugar" : problems.joined(separator: "\n"))
         XCTAssertTrue(problems.isEmpty, "\(area) em \(size)\(textSize):\n" + problems.joined(separator: "\n"), file: file, line: line)
+    }
+
+    /// The same place read twice: at scale 3, the thirds of a point come rounded differently in the reading of the whole
+    /// screen and in that of one element.
+    private static func isSame(_ one: CGRect, _ other: CGRect) -> Bool {
+        abs(one.minX - other.minX) < 0.5 && abs(one.minY - other.minY) < 0.5
+            && abs(one.width - other.width) < 0.5 && abs(one.height - other.height) < 0.5
     }
 
     private static func number(_ value: CGFloat) -> String {
