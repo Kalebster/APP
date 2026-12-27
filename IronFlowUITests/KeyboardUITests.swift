@@ -25,6 +25,20 @@ final class KeyboardUITests: IronFlowUITestCase {
             .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: screen.midX, dy: screen.maxY * 0.38)))
     }
 
+    /// Moves the list by `distance`, down when positive, from its left margin, and holds it so that it stops there.
+    @MainActor
+    private func dragList(by distance: CGFloat, in app: XCUIApplication) {
+        let window = app.windows.firstMatch
+        let middle = window.frame.midY
+        let origin = window.coordinate(withNormalizedOffset: .zero)
+        origin.withOffset(CGVector(dx: 8, dy: middle - distance / 2)).press(
+            forDuration: 0.05,
+            thenDragTo: origin.withOffset(CGVector(dx: 8, dy: middle + distance / 2)),
+            withVelocity: .slow,
+            thenHoldForDuration: 0.3
+        )
+    }
+
     /// Types in the last of `fields` with the screen at its end and measures its room to the OK: with the
     /// keyboard just open, after the first number, and where the field is once the keyboard has closed.
     @MainActor
@@ -32,16 +46,22 @@ final class KeyboardUITests: IronFlowUITestCase {
         for _ in 0..<4 {
             dragListUp(in: app)
         }
-        // On the iPhone SE at the largest text size, the buttons after the last field fill the screen: back up to it.
-        // The ones under the header do not count: a tap there reaches the header.
-        let headerEnd = app.windows.firstMatch.frame.maxY * 0.25
-        func isInSight(_ field: XCUIElement) -> Bool {
-            field.isHittable && field.frame.minY > headerEnd
+        // Near the end of the screen, where the keyboard comes over the field: iOS leaves where it is one already above the
+        // keyboard (ROTEIRO, Pendências). On the iPhone SE at the largest text size, the buttons after the last field fill
+        // the screen, so the list goes back until the field is there.
+        let screen = app.windows.firstMatch.frame
+        func isNearTheEnd(_ field: XCUIElement) -> Bool {
+            field.isHittable && field.frame.midY > screen.maxY * 0.7
         }
-        for _ in 0..<4 where !fields.allElementsBoundByIndex.contains(where: isInSight) {
-            app.swipeDown(velocity: .slow)
+        for _ in 0..<8 where !fields.allElementsBoundByIndex.contains(where: isNearTheEnd) {
+            guard let last = fields.allElementsBoundByIndex.last else {
+                app.swipeDown(velocity: .slow)
+                continue
+            }
+            let limit = screen.maxY * 0.3
+            dragList(by: max(-limit, min(limit, screen.maxY * 0.8 - last.frame.midY)), in: app)
         }
-        let target = try XCTUnwrap(fields.allElementsBoundByIndex.last(where: isInSight), "No field at the end of the screen")
+        let target = try XCTUnwrap(fields.allElementsBoundByIndex.last(where: isNearTheEnd), "No field at the end of the screen")
         let before = target.frame
         let identifier = target.identifier
         let label = target.label
