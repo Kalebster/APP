@@ -24,6 +24,8 @@ final class ScreenCheck {
         /// The main list or scrolling content in sight.
         let scroller: CGRect?
         let pieces: [Piece]
+        /// Where what is fixed at the top ends: a title, a header or the navigation bar.
+        let top: CGFloat
         /// Where what is fixed at the bottom starts: the buttons kept there, the tab bar or the keyboard.
         let bottom: CGFloat
         /// iOS 27 draws a sheet shorter than the screen a little smaller (0.957 on 375 points), with all it holds.
@@ -55,6 +57,8 @@ final class ScreenCheck {
     private static let controls: Set<XCUIElement.ElementType> = [.button, .switch, .textField, .searchField]
     /// The system's handle at the top of a sheet, 100 points wide when the sheet is not drawn smaller.
     private static let sheetHandles: Set<String> = ["Capturador de Folhas", "Sheet Grabber"]
+    /// The system's own compact date picker, 34 points tall.
+    private static let datePickers: Set<String> = ["Seletor de Data", "Date Picker"]
     /// Seven days in a row on 375 points: 43 of width each, the whole of their column.
     private static let columnsOfTheWeek: Set<String> = ["home.week.day", "home.week.today"]
 
@@ -65,12 +69,16 @@ final class ScreenCheck {
         var scroller: CGRect?
         var pieces: [Piece] = []
         var fixedTops: [CGFloat] = [screen.maxY]
+        var fixedEnds: [CGFloat] = [screen.minY]
 
         func walk(_ node: any XCUIElementSnapshot, scrolls: Bool, sideways: Bool) {
             let frame = node.frame
             if Self.bars.contains(node.elementType) {
                 if node.elementType == .tabBar || node.elementType == .keyboard, frame.height > 0, frame.minY < screen.maxY {
                     fixedTops.append(frame.minY)
+                }
+                if node.elementType == .navigationBar, frame.maxY < screen.midY {
+                    fixedEnds.append(frame.maxY)
                 }
                 return
             }
@@ -88,6 +96,9 @@ final class ScreenCheck {
                 scale = min(1, frame.width / 100)
                 return
             }
+            if node.elementType == .datePicker || Self.datePickers.contains(node.label) {
+                return
+            }
             let isPiece = Self.controls.contains(node.elementType) || node.elementType == .staticText
             if isPiece, frame.width > 0, frame.height > 0 {
                 let name = node.identifier.isEmpty ? "“\(node.label.prefix(60))”" : "\(node.identifier) “\(node.label.prefix(40))”"
@@ -99,13 +110,15 @@ final class ScreenCheck {
         }
         walk(root, scrolls: false, sideways: false)
         fixedTops += pieces.filter { !$0.scrolls && Self.controls.contains($0.type) && $0.frame.minY > screen.midY }.map(\.frame.minY)
-        return Reading(screen: screen, scroller: scroller, pieces: pieces, bottom: fixedTops.min() ?? screen.maxY, scale: scale)
+        fixedEnds += pieces.filter { !$0.scrolls && $0.frame.maxY < screen.midY }.map(\.frame.maxY)
+        return Reading(screen: screen, scroller: scroller, pieces: pieces, top: fixedEnds.max() ?? screen.minY, bottom: fixedTops.min() ?? screen.maxY, scale: scale)
     }
 
-    /// Drags the main content by most of what is in sight, from its left margin, where no row answers a drag.
+    /// Drags the main content by most of what is in sight, from its left margin, where no row answers a drag, and between
+    /// what is fixed at the top and at the bottom, where a drag moves nothing.
     private func drag(_ reading: Reading, up: Bool, by share: CGFloat = 0.55) {
         guard let area = reading.scroller else { return }
-        let top = max(area.minY, reading.screen.minY)
+        let top = max(area.minY, reading.top)
         let height = min(area.maxY, reading.bottom) - top
         guard height > 60 else { return }
         let x = area.minX + 6
@@ -198,14 +211,21 @@ final class ScreenCheck {
         for step in 0..<24 {
             let reading = try read()
             guard element.exists else {
-                // A row of a list out of sight is not there: first up to the start, then down to the end.
-                drag(reading, up: step >= 8)
+                // A row of a list out of sight is not there: first up to the start, then down to the end. A long list
+                // on a whole screen goes up faster; on a sheet a fast one could close it.
+                if step < 8, reading.scroller?.minY == reading.screen.minY {
+                    for _ in 0..<3 {
+                        app.swipeDown(velocity: 5000)
+                    }
+                } else {
+                    drag(reading, up: step >= 8)
+                }
                 continue
             }
             let frame = element.frame
             let middle = CGPoint(x: frame.midX, y: frame.midY)
             let isFixed = !(reading.pieces.contains { $0.scrolls && $0.frame == frame })
-            if element.isHittable, isFixed || middle.y < reading.bottom {
+            if element.isHittable, isFixed || (middle.y > reading.top && middle.y < reading.bottom) {
                 return true
             }
             let area = reading.scroller ?? reading.screen

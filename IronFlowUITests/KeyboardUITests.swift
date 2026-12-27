@@ -33,10 +33,15 @@ final class KeyboardUITests: IronFlowUITestCase {
             dragListUp(in: app)
         }
         // On the iPhone SE at the largest text size, the buttons after the last field fill the screen: back up to it.
-        for _ in 0..<4 where !fields.allElementsBoundByIndex.contains(where: \.isHittable) {
+        // The ones under the header do not count: a tap there reaches the header.
+        let headerEnd = app.windows.firstMatch.frame.maxY * 0.25
+        func isInSight(_ field: XCUIElement) -> Bool {
+            field.isHittable && field.frame.minY > headerEnd
+        }
+        for _ in 0..<4 where !fields.allElementsBoundByIndex.contains(where: isInSight) {
             app.swipeDown(velocity: .slow)
         }
-        let target = try XCTUnwrap(fields.allElementsBoundByIndex.last { $0.isHittable }, "No field at the end of the screen")
+        let target = try XCTUnwrap(fields.allElementsBoundByIndex.last(where: isInSight), "No field at the end of the screen")
         let before = target.frame
         let identifier = target.identifier
         let label = target.label

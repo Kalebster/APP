@@ -153,11 +153,14 @@ extension XCTestCase {
     /// lost (seen in CI: the tab never opened and the first button of its screen was never found), so a
     /// tab that is still not selected is tapped again, up to three taps. On a machine short of capacity
     /// a single query of the tab took 13 to 22 s and both taps of a 5 + 10 s wait were lost (run
-    /// 47457812845), so each new tap waits longer. Nothing waits when the first tap works.
+    /// 47457812845), so each new tap waits longer. Nothing waits when the first tap works. On the iPhone Duo closed,
+    /// iOS puts the tabs in a column on the right, which is not a tab bar for the tests.
     @MainActor
     func openTab(_ label: String, in app: XCUIApplication) {
-        let tab = app.tabBars.buttons[label]
-        XCTAssertTrue(tab.waitForExistence(timeout: 10), "Tab '\(label)' not found")
+        let inTheBar = app.tabBars.buttons[label]
+        let onTheSide = app.buttons[label].firstMatch
+        XCTAssertTrue(waitUntilTrue({ inTheBar.exists || onTheSide.exists }, timeout: 10), "Tab '\(label)' not found")
+        let tab = inTheBar.exists ? inTheBar : onTheSide
         for timeout: TimeInterval in [5, 15, 30] {
             tab.tap()
             if waitUntilSelected(tab, timeout: timeout) {

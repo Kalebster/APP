@@ -337,8 +337,14 @@ struct EditorAddSetRow: View {
     let onRest: @MainActor () -> Void
     let action: @MainActor () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
-        HStack(spacing: 8) {
+        // Side by side; with the accessibility text sizes, which leave no room for both, one below the other.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: 8))
+        layout {
             addButton
             RestCapsuleButton(seconds: restSeconds, isHighlighted: isRestHighlighted, action: onRest)
                 .padding(.bottom, 6)
@@ -376,6 +382,7 @@ struct RestCapsuleButton: View {
     let action: @MainActor () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .caption) private var height: CGFloat = 28
 
     var body: some View {
@@ -391,6 +398,9 @@ struct RestCapsuleButton: View {
             .labelStyle(TightLabelStyle(spacing: 5))
             .scaledFont(12, weight: .bold)
             .monospacedDigit()
+            .lineLimit(1)
+            // Only at the largest text size on the narrowest iPhones, where it is some points wider than the card.
+            .minimumScaleFactor(0.75)
             .foregroundStyle(hasTimer ? Theme.Colors.mediumText : Theme.Colors.dimText)
             .padding(.horizontal, 11)
             .frame(minHeight: height)
@@ -406,7 +416,7 @@ struct RestCapsuleButton: View {
         }
         .buttonStyle(.plain)
         .padding(.vertical, -max(0, 44 - height) / 2)
-        .fixedSize()
+        .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
         .accessibilityLabel(Text(verbatim: String(localized: "Descanso entre séries: \(RestDuration.spokenText(seconds))")))
         .accessibilityHint(Text("Toque para mudar"))
         .accessibilityIdentifier("workout.rest")
