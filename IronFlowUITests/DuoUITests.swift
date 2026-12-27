@@ -204,16 +204,49 @@ final class DuoUITests: IronFlowUITestCase {
         typeAndTurn("Remada do", in: app.textFields["exerciseForm.name"], "novo-exercicio", app)
     }
 
+    /// Over a screen pushed in a tab: the new name of a workout and the search of the exercises to add.
+    @MainActor
+    func testWhatIsTypedOverTheEditorStays() throws {
+        let app = launchClosed("Treinos", seed: ["workout:Push:Supino Reto (Barra)"])
+        openWorkout(named: "Push", in: app)
+        let rename = app.buttons["Renomear treino"]
+        tap(app.buttons["workout.menu"], in: app, until: { rename.exists }, "The menu did not open")
+        let name = app.textFields["workout.name.field"]
+        tap(rename, in: app, until: { name.exists }, "Renomear treino did not open")
+        typeAndTurn(" pesado", toHold: "Push pesado", in: name, "renomear", app)
+        let cancel = app.buttons["workout.name.cancel"]
+        tap(cancel, in: app, until: { !cancel.exists }, "Renomear treino did not close")
+
+        turn(.closed, app)
+        let search = app.textFields["picker.search"]
+        tap(app.buttons["workout.addExercises"], in: app, until: { search.exists }, "The picker did not open")
+        typeAndTurn("remada", in: search, "adicionar-ao-treino", app)
+    }
+
+    /// Over the session: the search of the exercises to add.
+    @MainActor
+    func testWhatIsTypedOverTheSessionStays() throws {
+        let app = launchClosed("Treinos", seed: ["workout:Push:Supino Reto (Barra)"])
+        startWorkout(named: "Push", in: app)
+        let search = app.textFields["picker.search"]
+        tap(app.buttons["session.addExercise"], in: app, until: { search.exists }, "The picker did not open")
+        typeAndTurn("remada", in: search, "adicionar-na-sessao", app)
+    }
+
     /// Types `text` with the iPhone closed and opens, closes and opens it with the keyboard there.
     @MainActor
-    private func typeAndTurn(_ text: String, in field: XCUIElement, _ name: String, _ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    private func typeAndTurn(
+        _ text: String, toHold held: String? = nil, in field: XCUIElement, _ name: String, _ app: XCUIApplication,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let held = held ?? text
         turn(.closed, app)
         field.tapAndWaitForKeyboardFocus()
         dismissKeyboardIntroductionIfShown(in: app)
-        field.typeAndWait(text)
+        field.typeAndWait(text, toHold: held)
         for fold in [Fold.open, .closed, .open] {
             turn(fold, app)
-            XCTAssertTrue(field.waitForValue(text), "\(name), \(fold.rawValue): “\(text)” is now \(String(describing: field.value))", file: file, line: line)
+            XCTAssertTrue(field.waitForValue(held), "\(name), \(fold.rawValue): “\(held)” is now \(String(describing: field.value))", file: file, line: line)
             attachScreen("digitando-\(name)", fold)
         }
     }
