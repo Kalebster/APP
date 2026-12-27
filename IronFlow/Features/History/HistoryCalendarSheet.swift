@@ -212,6 +212,8 @@ struct HistoryCalendarSheet: View {
     private var grid: some View {
         let layout = HistorySummary.calendarDays(month: month, trainedKeys: Set(sessionDays), today: today, calendar: calendar)
         let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
+        // A day with a session answers on 4 more points above it and below it: 44 to touch.
+        let extraTouch = max(0, (44 - dayHeight) / 2)
         return LazyVGrid(columns: columns, spacing: 6) {
             ForEach(Array(Self.weekdayLetters.enumerated()), id: \.offset) { _, letter in
                 Text(verbatim: letter)
@@ -222,7 +224,7 @@ struct HistoryCalendarSheet: View {
             }
             ForEach(0..<layout.leadingBlanks, id: \.self) { _ in
                 Color.clear
-                    .frame(height: cellHeight)
+                    .frame(height: dayHeight)
                     .accessibilityHidden(true)
             }
             ForEach(layout.days) { day in
@@ -231,8 +233,11 @@ struct HistoryCalendarSheet: View {
                         openDay(day.key)
                     } label: {
                         dayCell(day)
+                            .padding(.vertical, extraTouch)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .padding(.vertical, -extraTouch)
                     .accessibilityLabel(Text(verbatim: spokenDay(day)))
                     .accessibilityHint(Text("Abre o treino."))
                     .accessibilityIdentifier("history.calendar.trained")
@@ -248,6 +253,12 @@ struct HistoryCalendarSheet: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
+    /// The limit of the grid's text does not reach the sizes read by this view: without one of their own, at the
+    /// largest text size the circle of a day covered the days beside it. Never wider than a column of the smallest
+    /// iPhone.
+    private var daySide: CGFloat { min(circleSide, 46) }
+    private var dayHeight: CGFloat { min(cellHeight, 50) }
+
     private func dayCell(_ day: HistoryCalendarDay) -> some View {
         let isBold = day.isTrained || day.isToday
         let color: Color = day.isTrained ? Theme.Colors.primaryButtonText
@@ -258,15 +269,14 @@ struct HistoryCalendarSheet: View {
             .scaledFont(13, weight: isBold ? .bold : .regular)
             .monospacedDigit()
             .foregroundStyle(color)
-            .frame(width: circleSide, height: circleSide)
+            .frame(width: daySide, height: daySide)
             .background(day.isTrained ? Theme.Colors.primaryButton : Color.clear, in: Circle())
             .overlay {
                 if day.isToday {
                     Circle().strokeBorder(Theme.Colors.brightText, lineWidth: 2)
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: cellHeight)
-            .contentShape(Rectangle())
+            .frame(maxWidth: .infinity, minHeight: dayHeight)
     }
 
     /// "quinta-feira, 15 de outubro, com treino, hoje".

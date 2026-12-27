@@ -532,9 +532,12 @@ struct WorkoutEditorView: View {
                 .foregroundStyle(Theme.Colors.lightAccent)
                 .frame(maxWidth: .infinity, minHeight: addExercisesHeight)
                 .overlay(dashed.strokeBorder(Theme.Colors.dashedBorder, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
-                .contentShape(dashed)
+                // A point above and one below answer too: 44 points to touch.
+                .padding(.vertical, 1)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .padding(.vertical, -1)
             .accessibilityIdentifier("workout.addExercises")
 
             Button(action: start) {

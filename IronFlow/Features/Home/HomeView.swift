@@ -576,6 +576,8 @@ private struct TodayWorkoutCard: View {
         .accessibilityIdentifier(identifier(of: action))
         if isMain {
             button.buttonStyle(HighlightMainButtonStyle())
+                // The point above and the one below, which only answer.
+                .padding(.vertical, -1)
         } else {
             button.buttonStyle(HighlightGlassButtonStyle())
         }
@@ -613,7 +615,8 @@ private struct TodayWorkoutCard: View {
     }
 }
 
-/// The block's main action: a white button, full width, at least 42 points tall.
+/// The block's main action: a white button, full width, at least 42 points tall, with 1 more point above and
+/// below that responds to touches: 44 points.
 private struct HighlightMainButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
@@ -625,7 +628,8 @@ private struct HighlightMainButtonStyle: ButtonStyle {
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: 42)
             .background(Theme.Colors.primaryButton, in: shape)
-            .contentShape(shape)
+            .padding(.vertical, 1)
+            .contentShape(Rectangle())
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }

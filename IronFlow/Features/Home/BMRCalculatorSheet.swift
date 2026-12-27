@@ -100,7 +100,7 @@ struct BMRCalculatorSheet: View {
         identifier: @escaping (Option) -> String,
         choose: @escaping (Option) -> Void
     ) -> some View {
-        let layout = dynamicTypeSize >= .accessibility1 ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
+        let layout = dynamicTypeSize >= .accessibility1 ? AnyLayout(VStackLayout(spacing: -2)) : AnyLayout(HStackLayout(spacing: 4))
         return layout {
             ForEach(options, id: \.self) { option in
                 let isSelected = option == selected
@@ -124,6 +124,9 @@ struct BMRCalculatorSheet: View {
                                     )
                             }
                         }
+                        // 3 of the 4 points around the segment answer too: 44 points to touch. One above the
+                        // other, the segments stay 4 points apart.
+                        .padding(.vertical, 3)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -131,7 +134,8 @@ struct BMRCalculatorSheet: View {
                 .accessibilityIdentifier(identifier(option))
             }
         }
-        .padding(4)
+        .padding(.horizontal, 4)
+        .padding(.vertical, 1)
         .background(Theme.Colors.screenBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
