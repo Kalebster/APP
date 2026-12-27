@@ -36,12 +36,20 @@ final class ScreenCheck {
     private let app: XCUIApplication
     /// In the names of the screenshots, "" at the default text size.
     private let textSize: String
+    /// The Duo's tests keep their own: open, the screenshot of the app comes on its side.
+    private let keepsScreenshots: Bool
     private(set) var problems: [String] = []
 
-    init(_ test: XCTestCase, of app: XCUIApplication, textSize: String) {
+    init(_ test: XCTestCase, of app: XCUIApplication, textSize: String, keepsScreenshots: Bool = true) {
         self.test = test
         self.app = app
         self.textSize = textSize
+        self.keepsScreenshots = keepsScreenshots
+    }
+
+    /// Where the drags start: on the open iPhone Duo, those from the app itself follow its upright frame.
+    private var window: XCUIElement {
+        app.windows.firstMatch
     }
 
     private func note(_ screen: String, _ problem: String) {
@@ -130,7 +138,7 @@ final class ScreenCheck {
         let x = area.minX + 6
         let low = top + height * (0.5 + share / 2)
         let high = top + height * (0.5 - share / 2)
-        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let origin = window.coordinate(withNormalizedOffset: .zero)
         func point(_ y: CGFloat) -> XCUICoordinate {
             origin.withOffset(CGVector(dx: x - reading.screen.minX, dy: y - reading.screen.minY))
         }
@@ -142,7 +150,7 @@ final class ScreenCheck {
     /// The screenshot of a screen: "190-tela-peso-teclado-letra-maior". Not on the iPhone 17, where the other tests
     /// already keep the one of each screen.
     private func attach(_ name: String) {
-        guard Int(app.frame.width.rounded()) != 402 else { return }
+        guard keepsScreenshots, Int(app.frame.width.rounded()) != 402 else { return }
         test.attachScreenshot(named: "190-tela-\(name)\(textSize)", of: app)
     }
 
@@ -181,7 +189,7 @@ final class ScreenCheck {
             } else {
                 // A long list, like the one of the exercises: its rows are all alike, so on to its end.
                 for _ in 0..<3 {
-                    app.swipeUp(velocity: 5000)
+                    window.swipeUp(velocity: 5000)
                 }
             }
         }
@@ -222,7 +230,7 @@ final class ScreenCheck {
                 // on a whole screen goes up faster; on a sheet a fast one could close it.
                 if step < 8, reading.scroller?.minY == reading.screen.minY {
                     for _ in 0..<3 {
-                        app.swipeDown(velocity: 5000)
+                        window.swipeDown(velocity: 5000)
                     }
                 } else {
                     drag(reading, up: step >= 8)
@@ -298,7 +306,7 @@ final class ScreenCheck {
 
     /// Fails with everything found.
     func finish(_ area: String, file: StaticString = #filePath, line: UInt = #line) {
-        let size = "\(Self.number(app.frame.width)) × \(Self.number(app.frame.height))"
+        let size = "\(Self.number(window.frame.width)) × \(Self.number(window.frame.height))"
         test.recordMeasurement("Medição: telas de \(area) em \(size)\(textSize)", problems.isEmpty ? "tudo no lugar" : problems.joined(separator: "\n"))
         XCTAssertTrue(problems.isEmpty, "\(area) em \(size)\(textSize):\n" + problems.joined(separator: "\n"), file: file, line: line)
     }

@@ -139,7 +139,7 @@ final class DuoUITests: IronFlowUITestCase {
 
         // Typing, near the end of the list: the field, its text and the keyboard stay.
         let loads = app.textFields.matching(identifier: "session.set.weight")
-        app.swipeUp(velocity: .slow)
+        app.windows.firstMatch.swipeUp(velocity: .slow)
         let load = try XCTUnwrap(loads.allElementsBoundByIndex.last { $0.isHittable }, "No field in sight")
         let keyboard = app.keyboards.firstMatch
         tap(load, in: app, until: { keyboard.exists }, "The field did not open the keyboard")
@@ -250,7 +250,7 @@ final class DuoUITests: IronFlowUITestCase {
             withVelocity: .slow, thenHoldForDuration: 1.5
         )
         XCTAssertTrue(waitUntilTrue({ window.frame.width < whole * 0.6 }, timeout: 20), "The app still has \(window.frame.width) points of width")
-        let check = ScreenCheck(self, of: app, textSize: "")
+        let check = ScreenCheck(self, of: app, textSize: "", keepsScreenshots: false)
         for (tab, name) in [("Início", "inicio"), ("Treinos", "treinos"), ("Exercícios", "exercicios"), ("Histórico", "historico"), ("Ajustes", "ajustes")] {
             openTab(tab, in: app)
             attachScreen("dividido-\(name)", .open)
