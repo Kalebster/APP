@@ -64,7 +64,9 @@ final class ScreenCheck {
 
     private func read() throws -> Reading {
         let root = try app.snapshot()
-        let screen = root.frame
+        // The app's window: on the open iPhone Duo the frame of the app itself stays upright, and beside another app it
+        // stays the whole screen.
+        let screen = root.children.first { $0.elementType == .window }?.frame ?? root.frame
         var scale: CGFloat = 1
         var scroller: CGRect?
         var pieces: [Piece] = []

@@ -10,6 +10,8 @@ final class DuoUITests: IronFlowUITestCase {
 
     /// The widest the content gets (`Theme.Metrics.contentColumnWidth`).
     private let columnWidth: CGFloat = 466
+    /// What iOS takes at the side for the tabs and the clock.
+    private let tabsWidth: CGFloat = 84
 
     private enum Fold: String {
         case closed = "fechado"
@@ -191,11 +193,39 @@ final class DuoUITests: IronFlowUITestCase {
                 let card = app.descendants(matching: .any).matching(identifier: piece).firstMatch
                 XCTAssertTrue(card.waitForExistence(timeout: 10), "\(tab): no \(piece)")
                 let frame = card.frame
-                recordMeasurement("Medição: \(tab) no Duo aberto", "\(piece) em \(frame), tela \(app.frame)")
+                // Beside the tabs, which iOS puts in a column of their own. `app.frame` is no measure here: it stays
+                // upright, 669 × 951, with the window on its side.
+                let room = app.windows.firstMatch.frame.width - tabsWidth
+                recordMeasurement("Medição: \(tab) no Duo aberto", "\(piece) em \(frame), espaço de \(room)")
                 XCTAssertLessThanOrEqual(frame.width, columnWidth, "\(tab): \(piece) is wider than the column: \(frame)")
-                XCTAssertEqual(frame.midX, app.frame.midX, accuracy: 30, "\(tab): \(piece) is not in the middle: \(frame) in \(app.frame)")
+                // The first workout is the left one of two side by side.
+                let left = frame.minX - 16
+                XCTAssertEqual(left, (room - columnWidth) / 2, accuracy: 1, "\(tab): \(piece) is not in the column in the middle: \(frame) in \(room)")
             }
             attachScreen("aba-\(tab)", .open)
         }
+    }
+
+    /// Open and beside another app (here, the iPhone's own Home Screen), each tab goes from its start to its end with
+    /// nothing past the sides, covered or too small to touch.
+    @MainActor
+    func testBesideAnotherAppNothingIsCut() throws {
+        let app = launchClosed("Treinos", seed: [push, "plan-today:Push", "last-time:Push"])
+        turn(.open, app)
+        let window = app.windows.firstMatch
+        let whole = window.frame.width
+        // As a person does: up from the bottom edge and to the left side.
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.998)).press(
+            forDuration: 0.4, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)),
+            withVelocity: .slow, thenHoldForDuration: 1.5
+        )
+        XCTAssertTrue(waitUntilTrue({ window.frame.width < whole * 0.6 }, timeout: 20), "The app still has \(window.frame.width) points of width")
+        let check = ScreenCheck(self, of: app, textSize: "")
+        for (tab, name) in [("Início", "inicio"), ("Treinos", "treinos"), ("Exercícios", "exercicios"), ("Histórico", "historico"), ("Ajustes", "ajustes")] {
+            openTab(tab, in: app)
+            attachScreen("dividido-\(name)", .open)
+            try check.look(at: "duo-dividido-\(name)")
+        }
+        check.finish("Duo ao lado de outro app")
     }
 }
