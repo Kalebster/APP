@@ -39,6 +39,8 @@ final class ScreenCheck {
     /// The Duo's tests keep their own: open, the screenshot of the app comes on its side.
     private let keepsScreenshots: Bool
     private(set) var problems: [String] = []
+    /// Where the last element looked for was, for the message when it stays out of reach.
+    private(set) var whereItWas = "not on the screen"
 
     init(_ test: XCTestCase, of app: XCUIApplication, textSize: String, keepsScreenshots: Bool = true) {
         self.test = test
@@ -80,10 +82,14 @@ final class ScreenCheck {
         var pieces: [Piece] = []
         var fixedTops: [CGFloat] = [screen.maxY]
         var fixedEnds: [CGFloat] = [screen.minY]
+        var hasKeyboard = false
 
         func walk(_ node: any XCUIElementSnapshot, scrolls: Bool, sideways: Bool) {
             let frame = node.frame
             if Self.bars.contains(node.elementType) {
+                if node.elementType == .keyboard {
+                    hasKeyboard = true
+                }
                 if node.elementType == .tabBar || node.elementType == .keyboard, frame.height > 0, frame.minY < screen.maxY {
                     fixedTops.append(frame.minY)
                 }
@@ -119,6 +125,11 @@ final class ScreenCheck {
             }
         }
         walk(root, scrolls: false, sideways: false)
+        // The keyboard's OK, in a bar of the system, is over the content too: a tap on what is behind it closes the keyboard.
+        let ok = app.buttons["OK"]
+        if hasKeyboard, ok.exists {
+            fixedTops.append(ok.frame.minY)
+        }
         // What does not scroll is fixed at the top or at the bottom, by the half it is in of what is left in sight.
         let start = scroller?.minY ?? screen.minY
         let middle = (start + min(scroller?.maxY ?? screen.maxY, fixedTops.min() ?? screen.maxY)) / 2
@@ -243,6 +254,7 @@ final class ScreenCheck {
             // Still moving, as a list does once the keyboard closes: the reading is from before. Taken for a fixed one,
             // an element of the list under the header would be tapped there, and the header would get the tap.
             guard frame == before else { continue }
+            whereItWas = "at \(frame), in sight from \(reading.top) to \(reading.bottom)"
             let middle = CGPoint(x: frame.midX, y: frame.midY)
             let isFixed = !(reading.pieces.contains { $0.scrolls && Self.isSame($0.frame, frame) })
             if element.isHittable, isFixed || (middle.y > reading.top && middle.y < reading.bottom) {
@@ -338,6 +350,6 @@ extension XCTestCase {
     @MainActor
     func bringIntoReach(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) throws {
         let check = ScreenCheck(self, of: app, textSize: "", keepsScreenshots: false)
-        XCTAssertTrue(try check.reach(element), "\(element) out of reach", file: file, line: line)
+        XCTAssertTrue(try check.reach(element), "\(element) out of reach: \(check.whereItWas)", file: file, line: line)
     }
 }

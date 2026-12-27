@@ -118,9 +118,9 @@ final class PlanUpdateUITests: IronFlowUITestCase {
         tap(apply, in: app, until: { !apply.exists }, "Sheet not closed")
         openTab("Treinos", in: app)
         openWorkout(named: "Push", in: app)
-        XCTAssertTrue(
-            app.textFields.matching(identifier: "workout.set.weight").element(boundBy: 0).waitForValue("20", timeout: 10),
-            "Load not in the workout"
-        )
+        // On the iPhone SE the first set starts below the screen.
+        let planned = app.textFields.matching(identifier: "workout.set.weight").element(boundBy: 0)
+        swipeUpUntilExists(planned, in: app)
+        XCTAssertTrue(planned.waitForValue("20", timeout: 10), "Load not in the workout: \(planned.exists ? String(describing: planned.value) : "no field")")
     }
 }
