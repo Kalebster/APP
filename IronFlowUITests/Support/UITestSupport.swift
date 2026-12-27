@@ -156,7 +156,8 @@ extension XCTestCase {
     /// 47457812845), so each new tap waits longer. Nothing waits when the first tap works.
     @MainActor
     func openTab(_ label: String, in app: XCUIApplication) {
-        let tab = app.tabBars.buttons[label]
+        var tab = app.tabBars.buttons[label]
+        if !tab.waitForExistence(timeout: 10) { tab = app.buttons[label].firstMatch }
         XCTAssertTrue(tab.waitForExistence(timeout: 10), "Tab '\(label)' not found")
         for timeout: TimeInterval in [5, 15, 30] {
             tab.tap()
@@ -796,8 +797,8 @@ extension XCTestCase {
         add(attachment)
     }
 
-    /// Keeps a screenshot with the test result. Away from the iPhone 17 (402 pt), as in the job of the
-    /// screen widths, its name carries the width ("143-exercises-muscles-375"), and on iOS 26, in the job of
+    /// Keeps a screenshot with the test result. Away from the iPhone 17 (402 pt), as in the jobs of the
+    /// screen sizes, its name carries the width ("143-exercises-muscles-375"), and on iOS 26, in the job of
     /// that iOS, it ends in "-ios26", so the same test on each screen and iOS gives a screenshot of its own.
     @MainActor
     func attachScreenshot(named name: String, of app: XCUIApplication) {

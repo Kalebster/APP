@@ -269,16 +269,18 @@ struct PlannedSetRow: View {
         .accessibilityIdentifier("workout.set")
     }
 
-    /// The number in the colors of the set's type; a tap opens the set type sheet.
+    /// The number in the colors of the set's type; a tap opens the set type sheet. It answers on 44 points, wider
+    /// than its column.
     private var numberButton: some View {
         Button(action: onChooseType) {
             SetNumberSquare(number: number, type: plannedSet.setType, side: 26, fontSize: 12)
-                .frame(width: numberWidth)
+                .frame(width: max(44, numberWidth))
                 .frame(minHeight: max(44, fieldHeight))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .padding(.vertical, min(0, (fieldHeight - 44) / 2))
+        .padding(.horizontal, min(0, (numberWidth - 44) / 2))
         .accessibilityLabel(Text(verbatim: "\(String(localized: "Série \(number)")), \(String(localized: plannedSet.setType.displayName))"))
         .accessibilityHint(Text("Escolhe o tipo da série ou a remove."))
         .accessibilityIdentifier("workout.set.type")

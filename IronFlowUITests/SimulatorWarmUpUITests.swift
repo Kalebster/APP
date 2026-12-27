@@ -1,10 +1,10 @@
 import XCTest
 
 /// Not a test of the app: the warm-up of a simulator that has just booted, run alone before the tests of the
-/// jobs of 375 and 430 pt (it is under "separate" in ci/ui-test-shards.json, so in no part). For its first
+/// jobs of the screen sizes (it is under "separate" in ci/ui-test-shards.json, so in no part). For its first
 /// minutes such a simulator answers slowly: in 22 jobs of interface tests (main at 3b63b5e and the 4 commits
 /// before it), 35 of the 36 readings of the screen or waits for the app that took more than 10 s came in the
-/// first 6 minutes of tests, none after 10, whatever the test; in those two jobs the first tests are those of
+/// first 6 minutes of tests, none after 10, whatever the test; in the jobs of 375 and 430 pt of then the first tests were those of
 /// the workout editor. It works the app as they do (the editor opened and closed, the whole screen read)
 /// until every step has answered quickly for 3 minutes in a row, and gives up after 10: the tests then run
 /// all the same. Each slow step and the result are in the log as "Aquecimento". It runs only when the CI

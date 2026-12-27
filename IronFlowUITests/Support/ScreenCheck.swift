@@ -1,15 +1,17 @@
 import XCTest
 
 /// Goes through a screen from top to bottom and writes down what does not fit: something past a side of the screen, a
-/// text cut short, a button of less than 44 points, and an end that stays under what is fixed at the bottom. With the
-/// keyboard open: whether the field in use and the main button stay within reach. The test fails at its end with
-/// everything found, so one run shows the whole list (`ScreenSizeUITests`).
+/// button of less than 44 points, and an end that stays under what is fixed at the bottom. With the keyboard open:
+/// whether the field in use and the main button stay within reach. The test fails at its end with everything found, so
+/// one run shows the whole list (`ScreenSizeUITests`). A text cut short is for whoever looks at the screenshots: the
+/// system's own audit (`.textClipped`) gave nearly every text of the app as cut, whole ones included.
 @MainActor
 final class ScreenCheck {
     /// A piece of the screen, as one reading of the whole screen gives it.
     private struct Piece {
         let type: XCUIElement.ElementType
         let frame: CGRect
+        let identifier: String
         let name: String
         /// Inside the main list or scrolling content.
         let scrolls: Bool
@@ -24,6 +26,8 @@ final class ScreenCheck {
         let pieces: [Piece]
         /// Where what is fixed at the bottom starts: the buttons kept there, the tab bar or the keyboard.
         let bottom: CGFloat
+        /// iOS 27 draws a sheet shorter than the screen a little smaller (0.957 on 375 points), with all it holds.
+        let scale: CGFloat
     }
 
     private let test: XCTestCase
@@ -49,10 +53,15 @@ final class ScreenCheck {
     private static let bars: Set<XCUIElement.ElementType> = [.navigationBar, .tabBar, .toolbar, .keyboard, .statusBar]
     private static let scrollers: Set<XCUIElement.ElementType> = [.scrollView, .collectionView, .table]
     private static let controls: Set<XCUIElement.ElementType> = [.button, .switch, .textField, .searchField]
+    /// The system's handle at the top of a sheet, 100 points wide when the sheet is not drawn smaller.
+    private static let sheetHandles: Set<String> = ["Capturador de Folhas", "Sheet Grabber"]
+    /// Seven days in a row on 375 points: 43 of width each, the whole of their column.
+    private static let columnsOfTheWeek: Set<String> = ["home.week.day", "home.week.today"]
 
     private func read() throws -> Reading {
         let root = try app.snapshot()
         let screen = root.frame
+        var scale: CGFloat = 1
         var scroller: CGRect?
         var pieces: [Piece] = []
         var fixedTops: [CGFloat] = [screen.maxY]
@@ -75,10 +84,14 @@ final class ScreenCheck {
                     sideways = true
                 }
             }
+            if node.elementType == .button, Self.sheetHandles.contains(node.label) {
+                scale = min(1, frame.width / 100)
+                return
+            }
             let isPiece = Self.controls.contains(node.elementType) || node.elementType == .staticText
             if isPiece, frame.width > 0, frame.height > 0 {
                 let name = node.identifier.isEmpty ? "“\(node.label.prefix(60))”" : "\(node.identifier) “\(node.label.prefix(40))”"
-                pieces.append(Piece(type: node.elementType, frame: frame, name: name, scrolls: scrolls, isInSidewaysRow: sideways))
+                pieces.append(Piece(type: node.elementType, frame: frame, identifier: node.identifier, name: name, scrolls: scrolls, isInSidewaysRow: sideways))
             }
             for child in node.children {
                 walk(child, scrolls: scrolls, sideways: sideways)
@@ -86,7 +99,7 @@ final class ScreenCheck {
         }
         walk(root, scrolls: false, sideways: false)
         fixedTops += pieces.filter { !$0.scrolls && Self.controls.contains($0.type) && $0.frame.minY > screen.midY }.map(\.frame.minY)
-        return Reading(screen: screen, scroller: scroller, pieces: pieces, bottom: fixedTops.min() ?? screen.maxY)
+        return Reading(screen: screen, scroller: scroller, pieces: pieces, bottom: fixedTops.min() ?? screen.maxY, scale: scale)
     }
 
     /// Drags the main content by most of what is in sight, from its left margin, where no row answers a drag.
@@ -117,21 +130,28 @@ final class ScreenCheck {
     /// Looks at the screen now open, from where it is down to its end, with a screenshot of its start and its end.
     func look(at screen: String) throws {
         var last: Reading?
-        for page in 0..<30 {
+        var stillAt = 0
+        for page in 0..<40 {
             let reading = try read()
-            // Nothing moved: the end.
+            print("PASSO|\(screen)\(textSize)|\(page)|\(reading.scroller.map { "\($0)" } ?? "nil") fixo \(reading.bottom) escala \(reading.scale)|\(reading.pieces.first { $0.scrolls }.map { "\($0.name) \($0.frame)" } ?? "-")")
+            // Nothing moved in two drags in a row (one alone can be lost): the end.
             if let last, last.pieces.map(\.frame) == reading.pieces.map(\.frame) {
-                checkTheEnd(of: screen, reading)
-                if page > 1 {
-                    attach("\(screen)-fim")
+                stillAt += 1
+                if stillAt == 2 {
+                    checkTheEnd(of: screen, reading)
+                    if page > 2 {
+                        attach("\(screen)-fim")
+                    }
+                    return
                 }
-                return
+                drag(reading, up: true)
+                continue
             }
+            stillAt = 0
             if page == 0 {
                 attach(screen)
             }
             check(screen, reading)
-            try checkTheTexts(of: screen)
             guard reading.scroller != nil else {
                 checkTheEnd(of: screen, reading)
                 return
@@ -141,10 +161,12 @@ final class ScreenCheck {
                 drag(reading, up: true)
             } else {
                 // A long list, like the one of the exercises: its rows are all alike, so on to its end.
-                app.swipeUp(velocity: 5000)
+                for _ in 0..<3 {
+                    app.swipeUp(velocity: 5000)
+                }
             }
         }
-        note(screen, "não chegou ao fim em 30 passos")
+        note(screen, "não chegou ao fim em 40 passos")
     }
 
     private func check(_ screen: String, _ reading: Reading) {
@@ -153,17 +175,11 @@ final class ScreenCheck {
             if !piece.isInSidewaysRow, frame.minX < reading.screen.minX - 1 || frame.maxX > reading.screen.maxX + 1 {
                 note(screen, "\(piece.name) passa da lateral: \(Self.text(frame))")
             }
-            if piece.type == .button || piece.type == .switch, min(frame.width, frame.height) < 43.5 {
-                note(screen, "\(piece.name) tem \(Self.number(frame.width)) × \(Self.number(frame.height))")
+            // The system's own switch is 28 points tall.
+            let leastWidth: CGFloat = Self.columnsOfTheWeek.contains(piece.identifier) ? 43 : 44
+            if piece.type == .button, frame.width < leastWidth * reading.scale - 0.5 || frame.height < 44 * reading.scale - 0.5 {
+                note(screen, "\(piece.name) tem \(Self.number(frame.width / reading.scale)) × \(Self.number(frame.height / reading.scale))")
             }
-        }
-    }
-
-    /// A text cut short, as the system's own audit of the screen finds it.
-    private func checkTheTexts(of screen: String) throws {
-        try app.performAccessibilityAudit(for: [.textClipped]) { issue in
-            self.note(screen, "texto cortado: \(issue.element.map { "\($0.identifier) “\($0.label.prefix(60))”" } ?? "?") (\(issue.compactDescription))")
-            return true
         }
     }
 

@@ -40,40 +40,16 @@ extension WindowProbe {
     }
 }
 
-/// The large title left halfway by the keyboard: candidates to finish its way.
+/// Where the content rests and how much of the title went into the bar.
 struct TitleProbe: ViewModifier {
-    @State private var position = ScrollPosition()
-    @State private var phase = ScrollPhase.idle
-    @State private var whole: CGFloat = 0
-    struct Now: Equatable { var top: CGFloat; var offset: CGFloat; var bottom: CGFloat; var height: CGFloat; var content: CGFloat }
-
     func body(content: Content) -> some View {
-        if Probe.has("-probe-titulo-nada") {
-            content
-        } else {
-            content
-                .scrollPosition($position)
-                .onScrollPhaseChange { old, new in
-                    phase = new
-                    Probe.log("titulo", "fase \(old) -> \(new)")
-                }
-                .onScrollGeometryChange(for: Now.self) { g in
-                    Now(top: g.contentInsets.top, offset: g.contentOffset.y, bottom: g.contentInsets.bottom, height: g.containerSize.height, content: g.contentSize.height)
-                } action: { old, new in
-                    Probe.log("titulo", "topo \(new.top) deslocamento \(new.offset) baixo \(new.bottom) altura \(new.height) conteudo \(new.content) fase \(phase)")
-                    whole = max(whole, new.top)
-                    let hidden = whole - new.top
-                    guard phase == .idle, hidden > 1, hidden < 51 else { return }
-                    if Probe.has("-probe-titulo-a") {
-                        Probe.log("titulo", "A: faltam \(52 - hidden)")
-                        position.scrollTo(y: 52 - hidden)
-                    } else if Probe.has("-probe-titulo-b") {
-                        Task { @MainActor in
-                            Probe.log("titulo", "B: faltam \(52 - hidden)")
-                            withAnimation(.default) { position.scrollTo(y: 52 - hidden) }
-                        }
-                    }
-                }
+        content.onScrollPhaseChange { old, new, context in
+            let g = context.geometry
+            let hidden: CGFloat = g.contentOffset.y + g.contentInsets.top
+            var line = "\(old) -> \(new) escondido \(hidden)"
+            line += " topo \(g.contentInsets.top) baixo \(g.contentInsets.bottom)"
+            line += " altura \(g.containerSize.height) conteudo \(g.contentSize.height)"
+            Probe.log("titulo", line)
         }
     }
 }

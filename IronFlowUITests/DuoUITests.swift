@@ -15,38 +15,46 @@ final class DuoUITests: IronFlowUITestCase {
         case open = "aberto"
     }
 
+    override func setUp() async throws {
+        try await super.setUp()
+        let hasHinge = await MainActor.run { DuoUITests.hasHinge }
+        try XCTSkipUnless(hasHinge, "Only on the iPhone Duo")
+    }
+
+    #if compiler(>=6.4)
     @MainActor
     func testAProbe() throws {
-        print("DUO|telas \(XCUIScreen.screens.count): \(XCUIScreen.screens.map { "\($0.screenshot().image.size) x\($0.screenshot().image.scale)" })")
-        print("DUO|dobradica \(String(describing: XCUIDevice.shared.hinge))")
-        let app = launchOnTab("Treinos", seed: [push])
-        print("DUO|fechado \(app.frame)")
-        attachScreen("prova-a", .closed)
-        attachScreen("prova-b", .open)
-        if let hinge = XCUIDevice.shared.hinge {
-            hinge.angle = .pi
-            for _ in 0..<10 {
-                print("DUO|depois de abrir \(app.frame)")
-                RunLoop.current.run(until: Date().addingTimeInterval(1))
-            }
-            print("DUO|telas \(XCUIScreen.screens.map { "\($0.screenshot().image.size)" })")
-            attachScreen("prova-c", .closed)
-            attachScreen("prova-d", .open)
-            let bar = app.tabBars.buttons.allElementsBoundByIndex.map { "\($0.label) \($0.frame)" }
-            print("DUO|abas \(bar)")
-            // Another app beside: the gesture from the bottom edge.
-            let window = app.windows.firstMatch
-            window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.995))
-                .press(forDuration: 0.6, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 1)
-            RunLoop.current.run(until: Date().addingTimeInterval(3))
-            print("DUO|dividido \(app.frame) estado \(app.state.rawValue)")
-            attachScreen("dividido", .open)
-            print("DUO|angulo 0")
-            hinge.angle = 0
-            RunLoop.current.run(until: Date().addingTimeInterval(3))
-            print("DUO|fechado de novo \(app.frame)")
+        continueAfterFailure = true
+        let app = launchApp(seed: [push, "plan-today:Push"])
+        func tree(_ when: String) {
+            for line in app.debugDescription.split(separator: "\n").prefix(170) { print("ARVORE|\(when)|\(line)") }
         }
+        print("DUO|fechado \(app.frame)")
+        attachScreen("prova-inicio", .closed)
+        tree("fechado")
+        let hinge = try XCTUnwrap(XCUIDevice.shared.hinge)
+        hinge.angle = .pi
+        for _ in 0..<8 {
+            print("DUO|depois de abrir \(app.frame)")
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+        }
+        attachScreen("prova-inicio", .open)
+        attachScreen("prova-tela-de-fora", .closed)
+        tree("aberto")
+        // Another app beside: the gesture from the bottom edge.
+        let window = app.windows.firstMatch
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.995))
+            .press(forDuration: 0.6, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 1)
+        RunLoop.current.run(until: Date().addingTimeInterval(3))
+        print("DUO|dividido \(app.frame) estado \(app.state.rawValue)")
+        attachScreen("prova-dividido", .open)
+        app.activate()
+        hinge.angle = 0
+        RunLoop.current.run(until: Date().addingTimeInterval(4))
+        print("DUO|fechado de novo \(app.frame)")
+        attachScreen("prova-fechado-de-novo", .closed)
     }
+    #endif
 
     @MainActor
     private static var hasHinge: Bool {
@@ -76,7 +84,7 @@ final class DuoUITests: IronFlowUITestCase {
         let screens = XCUIScreen.screens
         guard let screen = fold == .open ? screens.last : screens.first else { return }
         let attachment = XCTAttachment(screenshot: screen.screenshot())
-        attachment.name = "duo-\(name)-\(fold.rawValue)"
+        attachment.name = "192-duo-\(name)-\(fold.rawValue)"
         attachment.lifetime = .keepAlways
         add(attachment)
     }

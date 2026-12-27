@@ -20,7 +20,7 @@ jobs:
   prova:
     name: ${{ matrix.parte }}
     runs-on: xcode-27
-    timeout-minutes: 90
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -50,46 +50,29 @@ jobs:
       - name: Ícone
         if: matrix.parte == 'icone'
         run: |
-          app="$DERIVED_DATA_PATH/Build/Products/Debug-iphonesimulator/IronFlow.app"
-          plutil -extract CFBundleIcons json -o - "$app/Info.plist"; echo
-          xcrun assetutil --info "$app/Assets.car" | grep -E '"(Name|AssetType|Appearance|Idiom)"' | sort | uniq -c | sort -rn | head -60
-          ls "$app" | head -40
-          ci/prova.sh unidade 400 IronFlowTests/AppConfigurationTests IronFlowTests/AppIconTests
-          ci/prova.sh telas 700 IronFlowUITests/HomeScreenUITests/testScheduledWorkoutAndTheWeekRing IronFlowUITests/RestUITests/testFirstRestOffersTheNoticeAndAllowing
           ci/prova.sh alternativos 600 IronFlowUITests/AppIconUITests/testTheAlternativeIcons
           ci/prova.sh modos 600 IronFlowUITests/AppIconUITests/testTheIconInTheModesOfTheHomeScreen
       - name: Duo
         if: matrix.parte == 'duo'
         run: |
-          xcrun simctl help 2>&1 | grep -iE "fold|hinge|posture|ui " || true
-          xcrun simctl ui "$SIMULATOR_UDID" 2>&1 | tail -30 || true
-          xcrun simctl io "$SIMULATOR_UDID" enumerate 2>&1 | grep -iE "display|size|class|Port" | head -60 || true
-          open -a "$XCODE_PATH/Contents/Developer/Applications/Simulator.app" --args -CurrentDeviceUDID "$SIMULATOR_UDID" || true
-          sleep 20
-          for menu in Device Features I/O; do
-            osascript -e "tell application \"System Events\" to tell process \"Simulator\" to get name of every menu item of menu 1 of menu bar item \"$menu\" of menu bar 1" 2>&1 | sed "s|^|MENU $menu: |" || true
-          done
           ci/prova.sh prova 500 IronFlowUITests/DuoUITests/testAProbe
-          ci/prova.sh duo 1200 IronFlowUITests/DuoUITests/testOpenTheContentIsAColumnInTheMiddle IronFlowUITests/DuoUITests/testTheSessionGoesOnWithTheRestAndTheKeyboard IronFlowUITests/DuoUITests/testASheetKeepsWhatWasTyped IronFlowUITests/DuoUITests/testAListStaysAtItsPlace
+          ci/prova.sh duo 1500 IronFlowUITests/DuoUITests/testOpenTheContentIsAColumnInTheMiddle IronFlowUITests/DuoUITests/testTheSessionGoesOnWithTheRestAndTheKeyboard IronFlowUITests/DuoUITests/testASheetKeepsWhatWasTyped IronFlowUITests/DuoUITests/testAListStaysAtItsPlace
       - name: Título
         if: matrix.parte == 'titulo-812' || matrix.parte == 'se'
         run: |
-          for way in nada so-registro a b; do
+          for way in nada corrigido; do
             echo "-probe-titulo-$way" > /tmp/iron-args.txt
-            ci/prova.sh "titulo-$way" 400 IronFlowUITests/KeyboardUITests/testTheKeyboardNeverLeavesTheTitleOverCancelar
+            ci/prova.sh "titulo-$way" 500 IronFlowUITests/KeyboardUITests/testTheKeyboardNeverLeavesTheTitleOverCancelar
           done
-          echo "-probe-titulo-nada" > /tmp/iron-args.txt
-      - name: Letra maior
-        if: matrix.parte == 'titulo-812' || matrix.parte == 'se'
-        run: |
           k=IronFlowUITests/KeyboardUITests
-          ci/prova.sh letra 900 $k/testTheOKStaysBelowTheFieldInTheSessionWithTheLargestText $k/testTheOKStaysBelowTheFieldInTheEditorWithTheLargestText $k/testTheOKStaysBelowTheFieldInCorrigirWithTheLargestText $k/testProbeTheLargestCommonText
+          ci/prova.sh letra 400 $k/testTheOKStaysBelowTheFieldInTheEditorWithTheLargestText $k/testTheOKStaysBelowTheFieldInCorrigirWithTheLargestText
       - name: Telas
         if: matrix.parte == 'se'
         run: |
           s=IronFlowUITests/ScreenSizeUITests
           ci/prova.sh telas 1500 $s/testTheHome $s/testTheWorkouts $s/testTheSession $s/testTheExercises $s/testTheHistory
-          ci/prova.sh telas-maior 1500 $s/testTheHomeWithTheLargestText $s/testTheWorkoutsWithTheLargestText $s/testTheSessionWithTheLargestText $s/testTheExercisesWithTheLargestText $s/testTheHistoryWithTheLargestText
+          ci/prova.sh telas-maior 1100 $s/testTheHomeWithTheLargestText $s/testTheWorkoutsWithTheLargestText
+          ci/prova.sh telas-maior-2 1500 $s/testTheSessionWithTheLargestText $s/testTheExercisesWithTheLargestText $s/testTheHistoryWithTheLargestText
       - name: Imagens
         if: always()
         run: ci/imagens.sh
@@ -111,7 +94,5 @@ jobs:
       - run: ci/select-xcode.sh
       - run: xcrun simctl list devices available > /dev/null
       - run: |
-          # The probe's own Duo test needs the SDK of 27.3.
-          rm IronFlowUITests/DuoUITests.swift
           ci/build-for-testing.sh
           plutil -extract CFBundleIcons json -o - "$DERIVED_DATA_PATH/Build/Products/Debug-iphonesimulator/IronFlow.app/Info.plist"

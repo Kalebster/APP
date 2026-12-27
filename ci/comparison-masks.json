@@ -8,8 +8,8 @@
   ],
   "statusBars": { "402x874": 62, "375x812": 50, "430x932": 59, "375x667": 20, "440x956": 62 },
   "masks": [
-    { "why": "tempo do treino", "screens": "^\\d+-(session|rest|swap-session|long-name-session|exercise-detail-from-session)", "x": [54, 118], "fromTop": [30, 50] },
-    { "why": "tempo do treino, no texto maior", "screens": "^(66|67|165)-", "x": [36, 128], "fromTop": [90, 130] },
+    { "why": "tempo do treino", "screens": "^\\d+-(session|rest|swap-session|long-name-session|exercise-detail-from-session|tela-treino-(?!.*letra-maior))", "x": [54, 118], "fromTop": [30, 50] },
+    { "why": "tempo do treino, no texto maior", "screens": "^((66|67|165)-|190-tela-treino-.*letra-maior)", "x": [36, 128], "fromTop": [90, 130] },
     { "why": "tempo do descanso", "screens": "^\\d+-(session|rest|swap-session|long-name-session)", "x": [16, 126], "fromBottom": [104, 60] },
     { "why": "tempo do descanso, no texto maior", "screens": "^67-", "x": [24, 142], "fromBottom": [174, 112] },
     { "why": "+15 do descanso acendendo", "screens": "^63-", "x": [288, 318], "fromBottom": [84, 70] },
