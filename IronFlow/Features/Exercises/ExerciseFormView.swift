@@ -25,7 +25,6 @@ struct ExerciseFormView: View {
     @State private var errorMessage: String?
     @FocusState private var isNameFocused: Bool
 
-    @ScaledMetric(relativeTo: .body) private var buttonHeight: CGFloat = 46
     @ScaledMetric(relativeTo: .body) private var fieldHeight: CGFloat = 46
 
     init(form: ExerciseForm, editing: Exercise? = nil, onSaved: @escaping @MainActor (Exercise) -> Void) {
@@ -88,7 +87,6 @@ struct ExerciseFormView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             bottomBar
         }
-        .contentColumn()
         .screenBackground()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("exerciseForm.screen")
@@ -299,39 +297,10 @@ struct ExerciseFormView: View {
     // MARK: - Bottom
 
     private var bottomBar: some View {
-        let canSave = form.canSave(taken: taken) && !isSaved
-        return VStack(spacing: 0) {
-            Theme.Colors.rowSeparator
-                .frame(height: 1)
-                .accessibilityHidden(true)
-            VStack(spacing: 8) {
-                if let missing = form.missingText {
-                    Text(verbatim: missing)
-                        .scaledFont(12, lineHeight: 16.0 / 12)
-                        .foregroundStyle(Theme.Colors.secondaryText)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("exerciseForm.missing")
-                }
-                Button(action: save) {
-                    Text(verbatim: form.buttonTitle)
-                        .scaledFont(15, weight: .bold)
-                        .foregroundStyle(Theme.Colors.primaryButtonText)
-                        .frame(maxWidth: .infinity, minHeight: buttonHeight)
-                        .background(Theme.Colors.primaryButton, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-                        .contentShape(Rectangle())
-                }
-                // Unavailable, the whole white button at 35 %, as in the prototype.
-                .buttonStyle(PrototypeButtonStyle())
-                .disabled(!canSave)
-                .accessibilityIdentifier("exerciseForm.save")
-            }
-            .padding(.horizontal, Theme.Metrics.screenPadding)
-            .padding(.top, 10)
-            .padding(.bottom, 14)
-        }
-        // Opaque, so the form never shows through the button.
-        .background(Theme.Colors.screenBackground)
+        MainActionBar(
+            title: Text(verbatim: form.buttonTitle), note: form.missingText, noteIdentifier: "exerciseForm.missing",
+            isEnabled: form.canSave(taken: taken) && !isSaved, identifier: "exerciseForm.save", action: save
+        )
     }
 
     // MARK: - Actions

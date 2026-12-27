@@ -109,8 +109,12 @@ final class ScreenCheck {
             }
         }
         walk(root, scrolls: false, sideways: false)
-        fixedTops += pieces.filter { !$0.scrolls && Self.controls.contains($0.type) && $0.frame.minY > screen.midY }.map(\.frame.minY)
-        fixedEnds += pieces.filter { !$0.scrolls && $0.frame.maxY < screen.midY }.map(\.frame.maxY)
+        // What does not scroll is fixed at the top or at the bottom, by the half it is in of what is left in sight.
+        let start = scroller?.minY ?? screen.minY
+        let middle = (start + min(scroller?.maxY ?? screen.maxY, fixedTops.min() ?? screen.maxY)) / 2
+        let fixed = pieces.filter { !$0.scrolls }.map(\.frame)
+        fixedTops += fixed.filter { $0.minY > middle }.map(\.minY)
+        fixedEnds += fixed.filter { $0.maxY < middle }.map(\.maxY)
         return Reading(screen: screen, scroller: scroller, pieces: pieces, top: fixedEnds.max() ?? screen.minY, bottom: fixedTops.min() ?? screen.maxY, scale: scale)
     }
 

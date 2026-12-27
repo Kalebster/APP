@@ -38,6 +38,7 @@ struct AddToWorkoutSheet: View {
     @Query(sort: [SortDescriptor(\Workout.createdAt), SortDescriptor(\Workout.name)]) private var workouts: [Workout]
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var isNaming = false
     /// The outcome, handed over once the sheet has closed.
     @State private var outcome: AddToWorkoutOutcome?
@@ -120,19 +121,19 @@ struct AddToWorkoutSheet: View {
     }
 
     /// A row: the name (15 bold), the line below it (11 `secondaryText`) and, when it takes the exercises,
-    /// the round white + on the right.
+    /// the round white + on the right. One line each; at the accessibility text sizes they wrap, never cut.
     private func row(name: String, detail: String, accepts: Bool) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: name)
                     .scaledFont(15, weight: .bold)
                     .foregroundStyle(Theme.Colors.brightText)
-                    .lineLimit(1)
                 Text(verbatim: detail)
                     .scaledFont(11, webKitLine: true)
                     .foregroundStyle(Theme.Colors.secondaryText)
-                    .lineLimit(1)
             }
+            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+            .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             if accepts {
                 AppIcon(.plus, size: 14, relativeTo: .subheadline)
