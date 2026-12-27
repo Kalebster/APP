@@ -26,7 +26,6 @@ jobs:
       matrix:
         include:
           - {parte: duo, device: iPhone Duo}
-          - {parte: se, device: iPhone SE (3rd generation)}
     env:
       XCODE_PATH: /Applications/Xcode_27.3.app
       XCODE_VERSION: "27.3"
@@ -60,19 +59,23 @@ jobs:
       - run: ci/boot-simulator.sh
       - run: sleep 60
       - name: Duo
-        if: matrix.parte == 'duo'
         run: |
+          chmod +x ci/amostra.sh
           d=IronFlowUITests/DuoUITests
-          ci/prova.sh prova 500 $d/testAProbe
-          ci/prova.sh coluna 500 $d/testOpenTheContentIsAColumnInTheMiddle
-          ci/prova.sh duo 1500 $d/testTheSessionGoesOnWithTheRestAndTheKeyboard $d/testASheetKeepsWhatWasTyped $d/testAListStaysAtItsPlace
-          ci/prova.sh dividido 400 $d/testBesideAnotherApp
-      - name: Telas
-        if: matrix.parte != 'duo'
-        run: |
-          s=IronFlowUITests/ScreenSizeUITests
-          ci/prova.sh telas 1100 $s/testTheExercises $s/testTheWorkouts
-          ci/prova.sh telas-maior 1500 $s/testTheExercisesWithTheLargestText $s/testTheWorkoutsWithTheLargestText
+          t="$d/testOpenOverTheSession $d/testOpenOverTheSessionWithRest $d/testOpenOverASheet $d/testOpenOverASheetWithTheKeyboard $d/testOpenWithTheKeyboardAndNoSheet"
+          ci/amostra.sh com & watch=$!
+          ci/prova.sh com 1500 $t
+          kill $watch; ci/amostra.sh sem & watch=$!
+          echo "-sem-coluna" > /tmp/iron-args.txt
+          ci/prova.sh sem 1500 $t
+          kill $watch; rm -f /tmp/iron-args.txt
+          cat build/amostras.txt || true
+          for file in build/amostra-*.txt; do
+            [ -f "$file" ] || continue
+            echo "======== $file"
+            sed -n '/Call graph/,/Total number in stack/p' "$file" | head -n 260 | cut -c1-330
+            sed -n '/Sort by top of stack/,/Binary Images/p' "$file" | head -n 30
+          done
       - name: Imagens
         if: always()
         run: ci/imagens.sh

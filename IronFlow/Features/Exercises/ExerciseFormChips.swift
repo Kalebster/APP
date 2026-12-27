@@ -19,6 +19,7 @@ struct FormChip: View {
     var horizontalPadding: CGFloat = 14
     let action: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = 36
     @ScaledMetric(relativeTo: .body) private var iconSide: CGFloat = 15
 
@@ -32,7 +33,9 @@ struct FormChip: View {
                 }
                 Text(verbatim: title)
                     .scaledFont(fontSize, weight: .semibold)
-                    .lineLimit(1)
+                    // "Posteriores de coxa" is wider than a small iPhone at the largest text sizes.
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                    .multilineTextAlignment(.leading)
                 if let note {
                     Text(verbatim: note)
                         .scaledFont(11, weight: .semibold)

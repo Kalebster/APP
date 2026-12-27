@@ -9,8 +9,13 @@ extension View {
     /// reaches the edges, the system's bars and sheets stay as the system lays them out, and the screen is the same one
     /// when the iPhone is opened or closed, so nothing typed or scrolled is lost. It goes on the screen itself: around a
     /// `NavigationStack`, the room at the sides does not reach the list inside.
+    @ViewBuilder
     func contentColumn() -> some View {
+        #if DEBUG
+        if Probe.has("-sem-coluna") { self } else { modifier(ContentColumn()) }
+        #else
         modifier(ContentColumn())
+        #endif
     }
 }
 

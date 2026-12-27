@@ -31,60 +31,61 @@ final class DuoUITests: IronFlowUITestCase {
     }
 
     #if compiler(>=6.4)
+    /// Opens the iPhone over what `start` left on screen; the script outside samples the app if it stops answering.
     @MainActor
-    func testAProbe() throws {
-        continueAfterFailure = true
-        let app = launchClosed("Treinos", seed: [push, "plan-today:Push", "last-time:Push"])
-        func say(_ when: String, _ names: [String]) {
-            print("DUO|\(when)|app \(app.frame) janelas \(app.windows.allElementsBoundByIndex.map(\.frame)) orientacao \(XCUIDevice.shared.orientation.rawValue)")
-            for name in names {
-                let found = app.descendants(matching: .any).matching(identifier: name)
-                print("DUO|\(when)|\(name) \(found.allElementsBoundByIndex.prefix(3).map(\.frame))")
-            }
-            for tab in ["Início", "Ajustes"] where app.buttons[tab].firstMatch.exists { print("DUO|\(when)|\(tab) \(app.buttons[tab].firstMatch.frame)") }
-        }
-        say("fechado", ["workouts.card", "tab.workouts.root"])
+    private func openOver(_ what: String, rest: Bool = false, _ start: (XCUIApplication) -> Void) {
+        continueAfterFailure = false
+        let app = launchClosed("Treinos", seed: [push, "plan-today:Push"] + (rest ? ["rest:Push:300"] : []), extraArguments: ["-ui-notifications", "authorized"])
+        start(app)
+        func mark(_ text: String) { try? Data(text.utf8).write(to: URL(fileURLWithPath: "/tmp/iron-passo.txt")) }
+        defer { mark("fim") }
+        print("PASSO|\(what): pronto, abrindo")
+        mark("abrindo \(what)")
         turn(.open, app)
-        say("aberto", ["workouts.card", "tab.workouts.root"])
-        print("DUO|imagem \(XCUIScreen.screens.map { screen in screen == XCUIScreen.main }) \(String(describing: XCUIScreen.screens.first?.screenshot().image.imageOrientation.rawValue)) \(String(describing: XCUIScreen.screens.first?.screenshot().image.size))")
-        for line in app.debugDescription.split(separator: "\n").prefix(130) { print("ARVORE|aberto|\(line)") }
-        app.buttons["workouts.add"].tap()
-        XCTAssertTrue(app.textFields["workout.name.field"].waitForExistence(timeout: 10))
-        dismissKeyboardIntroductionIfShown(in: app)
-        say("folha", ["workout.name.field", "workout.name.save"])
-        attachScreen("prova-folha", .open)
-        app.buttons["workout.name.cancel"].tap()
-        XCTAssertTrue(app.textFields["workout.name.field"].waitForNonExistence(timeout: 10))
-        app.descendants(matching: .any).matching(identifier: "workouts.card").firstMatch.tap()
-        _ = app.textFields.firstMatch.waitForExistence(timeout: 10)
-        say("editor", ["workout.back", "workout.title", "workout.addExercises", "workout.start"])
-        attachScreen("prova-editor", .open)
+        mark("aberto \(what)")
+        print("PASSO|\(what): aberto \(app.windows.firstMatch.frame)")
+        attachScreen("trava-\(what)", .open)
+        mark("fechando \(what)")
         turn(.closed, app)
-        attachScreen("prova-editor", .closed)
+        mark("fechado \(what)")
+        print("PASSO|\(what): fechado")
         turn(.open, app)
-        app.terminate()
+        print("PASSO|\(what): aberto de novo")
     }
 
-    /// Another app beside this one, by the gesture from the bottom edge.
     @MainActor
-    func testBesideAnotherApp() throws {
-        continueAfterFailure = true
-        let app = launchClosed("Treinos", seed: [push, "plan-today:Push", "last-time:Push"])
-        turn(.open, app)
-        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
-        settings.launch()
-        _ = settings.wait(for: .runningForeground, timeout: 10)
-        app.activate()
-        let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let window = app.windows.firstMatch
-        for (n, target) in [CGVector(dx: 0.02, dy: 0.5), CGVector(dx: 0.98, dy: 0.5)].enumerated() {
-            window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.998))
-                .press(forDuration: 0.4, thenDragTo: window.coordinate(withNormalizedOffset: target), withVelocity: .slow, thenHoldForDuration: 1.5)
-            RunLoop.current.run(until: Date().addingTimeInterval(3))
-            print("DUO|dividido \(n)|app \(app.frame) estado \(app.state.rawValue) ajustes \(settings.state.rawValue)")
-            attachScreen("prova-dividido-\(n)", .open)
-            for line in board.debugDescription.split(separator: "\n").filter({ $0.contains("label") || $0.contains("identifier") }).prefix(40) { print("PASSO|dividido \(n)|\(line)") }
-            app.activate()
+    func testOpenOverTheSession() { openOver("treino") { startWorkout(named: "Push", in: $0) } }
+
+    @MainActor
+    func testOpenOverTheSessionWithRest() {
+        openOver("treino-descanso", rest: true) { app in
+            startWorkout(named: "Push", in: app)
+            app.buttons.matching(identifier: "session.set.check").firstMatch.tap()
+            XCTAssertTrue(element("session.rest.time", in: app).waitForExistence(timeout: 10))
+        }
+    }
+
+    @MainActor
+    func testOpenOverASheet() {
+        openOver("folha") { app in
+            openTab("Início", in: app)
+            tap(app.buttons["home.chooseWorkout"], in: app, until: { app.buttons["Cancelar"].exists }, "No sheet")
+        }
+    }
+
+    @MainActor
+    func testOpenOverASheetWithTheKeyboard() {
+        openOver("folha-teclado") { app in
+            tap(app.buttons["workouts.add"], in: app, until: { app.textFields["workout.name.field"].exists }, "No sheet")
+            dismissKeyboardIntroductionIfShown(in: app)
+        }
+    }
+
+    @MainActor
+    func testOpenWithTheKeyboardAndNoSheet() {
+        openOver("busca-teclado") { app in
+            openTab("Exercícios", in: app)
+            app.textFields["exercises.search"].tapAndWaitForKeyboardFocus()
         }
     }
     #endif
