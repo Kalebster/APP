@@ -73,7 +73,6 @@ struct RootView: View {
                         .accessibilityIdentifier("tab.home.root")
                         .navigationTitle("Início")
                 }
-                .contentColumn()
                 .tint(Color.accentColor)
                 .id(homeStackID)
             }
@@ -88,7 +87,6 @@ struct RootView: View {
                         .navigationTitle("Treinos")
                 }
                 .activeSessionBar(currentSession, rest: rest) { openSession() }
-                .contentColumn()
                 .tint(Color.accentColor)
             }
 
@@ -100,7 +98,6 @@ struct RootView: View {
                         .navigationTitle("Exercícios")
                 }
                 .activeSessionBar(currentSession, rest: rest) { openSession() }
-                .contentColumn()
                 .tint(Color.accentColor)
             }
 
@@ -112,7 +109,6 @@ struct RootView: View {
                         .navigationTitle("Histórico")
                 }
                 .activeSessionBar(currentSession, rest: rest) { openSession() }
-                .contentColumn()
                 .tint(Color.accentColor)
             }
 
@@ -124,7 +120,6 @@ struct RootView: View {
                         .navigationTitle("Ajustes")
                 }
                 .activeSessionBar(currentSession, rest: rest) { openSession() }
-                .contentColumn()
                 .tint(Color.accentColor)
             }
         }
@@ -144,7 +139,6 @@ struct RootView: View {
             } onClose: {
                 openedSession = nil
             }
-            .contentColumn()
             .tint(Color.accentColor)
         }
         .sheet(item: $planUpdate) { update in
@@ -299,6 +293,8 @@ private extension View {
         safeAreaInset(edge: .bottom, spacing: 0) {
             if let session {
                 ActiveSessionBarHost(session: session, rest: rest, onOpen: open)
+                    // Over the column of the screen above it (`contentColumn`).
+                    .frame(maxWidth: Theme.Metrics.contentColumnWidth)
             }
         }
     }

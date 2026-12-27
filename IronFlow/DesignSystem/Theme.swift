@@ -191,9 +191,10 @@ extension View {
         .listRowBackground(Color.clear)
     }
 
-    /// The screen background, extended under the bars.
+    /// The background of a screen, extended under the bars, with the content in its column (`contentColumn`). Every
+    /// screen has it, after its own top row and bottom bar.
     func screenBackground() -> some View {
-        background {
+        contentColumn().background {
             Theme.Colors.screenBackground.ignoresSafeArea()
         }
     }

@@ -55,6 +55,7 @@ struct PersistenceErrorView: View {
             .padding(.top, 48)
             .frame(maxWidth: .infinity)
         }
+        .contentColumn()
     }
 }
 

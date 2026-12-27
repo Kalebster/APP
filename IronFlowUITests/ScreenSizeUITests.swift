@@ -175,8 +175,6 @@ final class ScreenSizeUITests: IronFlowUITestCase {
     @MainActor
     private func goThroughTheExercises(_ size: TextSize) throws {
         let (app, check) = launch("Exercícios", seed: workouts + ["prototype-history"], size)
-        try check.look(at: "exercicios")
-
         try check.open(app.buttons["exercises.new"], showing: app.buttons["exerciseForm.save"], "Novo exercício")
         try check.lookAtTheKeyboard(of: "novo-exercicio", in: app.textFields["exerciseForm.name"], main: app.buttons["exerciseForm.save"])
         app.typeText("\n")
@@ -201,6 +199,12 @@ final class ScreenSizeUITests: IronFlowUITestCase {
         try check.open(element("exercise.machine", in: app), showing: app.buttons["machineTypes.done"], "Tipos de máquina")
         try check.look(at: "tipos-de-maquina")
         try check.close(app.buttons["machineTypes.done"], "Tipos de máquina")
+        try check.close(app.buttons["exercise.back"], "Leg Press")
+        XCTAssertTrue(try check.reach(clear), "No ✕ on the search")
+        clear.tap()
+        // The whole list last: from its end, more than a hundred exercises down, there is nothing to come back to.
+        XCTAssertTrue(clear.waitForNonExistence(timeout: 10), "The search was not cleared")
+        try check.look(at: "exercicios")
         check.finish("Exercícios")
     }
 

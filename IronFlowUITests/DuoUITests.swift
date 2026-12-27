@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 /// The iPhone Duo opened and closed in the middle of the use: the session with the rest running and the keyboard open,
 /// a sheet with a name half typed, a list scrolled. Nothing typed is lost, the list stays at its place and the clock and
@@ -19,6 +20,14 @@ final class DuoUITests: IronFlowUITestCase {
         try await super.setUp()
         let hasHinge = await MainActor.run { DuoUITests.hasHinge }
         try XCTSkipUnless(hasHinge, "Only on the iPhone Duo")
+        // Open since a test that failed halfway, the iPhone would start the next one open.
+        await MainActor.run { DuoUITests.setHinge(.closed) }
+    }
+
+    override func tearDown() async throws {
+        // First the record of a failure, with the iPhone as it was.
+        try await super.tearDown()
+        await MainActor.run { DuoUITests.setHinge(.closed) }
     }
 
     @MainActor
@@ -30,25 +39,39 @@ final class DuoUITests: IronFlowUITestCase {
         #endif
     }
 
-    /// Opens or closes the iPhone and waits until the app has the size of the other screen.
+    /// iOS 27.2 of the simulator ignores it; 27.3 opens and closes the iPhone.
     @MainActor
-    private func turn(_ fold: Fold, _ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        let before = app.frame.width
+    private static func setHinge(_ fold: Fold) {
         #if compiler(>=6.4)
         XCUIDevice.shared.hinge?.angle = fold == .open ? .pi : 0
         #endif
+    }
+
+    /// Opens or closes the iPhone and waits until the app has the size of the other screen.
+    @MainActor
+    private func turn(_ fold: Fold, _ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        Self.setHinge(fold)
         XCTAssertTrue(
-            waitUntilTrue({ fold == .open ? app.frame.width > before : app.frame.width < before }, timeout: 20),
-            "The app kept \(before) points of width with the iPhone \(fold.rawValue)", file: file, line: line
+            waitUntilTrue({ (app.frame.width > columnWidth) == (fold == .open) }, timeout: 20),
+            "The app has \(app.frame.width) points of width with the iPhone \(fold.rawValue)", file: file, line: line
         )
     }
 
-    /// The screen in use: closed, the outer one; open, the inner one, which `app.screenshot()` does not show.
+    /// The Exercícios, Treinos… tab with the iPhone closed.
+    @MainActor
+    private func launchClosed(_ tab: String, seed: [String] = [], extraArguments: [String] = []) -> XCUIApplication {
+        let app = launchApp(seed: seed, extraArguments: extraArguments)
+        turn(.closed, app)
+        openTab(tab, in: app)
+        return app
+    }
+
+    /// The screen in use, upright: the first of the two, closed or open (the other one is off and gives no image).
     @MainActor
     private func attachScreen(_ name: String, _ fold: Fold) {
-        let screens = XCUIScreen.screens
-        guard let screen = fold == .open ? screens.last : screens.first else { return }
-        let attachment = XCTAttachment(screenshot: screen.screenshot())
+        guard let image = XCUIScreen.screens.first?.screenshot().image else { return }
+        let upright = UIGraphicsImageRenderer(size: image.size).image { _ in image.draw(at: .zero) }
+        let attachment = XCTAttachment(image: upright)
         attachment.name = "192-duo-\(name)-\(fold.rawValue)"
         attachment.lifetime = .keepAlways
         add(attachment)
@@ -66,8 +89,7 @@ final class DuoUITests: IronFlowUITestCase {
     @MainActor
     func testTheSessionGoesOnWithTheRestAndTheKeyboard() throws {
         continueAfterFailure = false
-        let app = launchOnTab("Treinos", seed: [push, "rest:Push:300"], extraArguments: ["-ui-notifications", "authorized"])
-        defer { closeTheIPhone() }
+        let app = launchClosed("Treinos", seed: [push, "rest:Push:300"], extraArguments: ["-ui-notifications", "authorized"])
         startWorkout(named: "Push", in: app)
         attachScreen("treino", .closed)
         app.buttons.matching(identifier: "session.set.check").firstMatch.tap()
@@ -114,11 +136,11 @@ final class DuoUITests: IronFlowUITestCase {
     @MainActor
     func testASheetKeepsWhatWasTyped() throws {
         continueAfterFailure = false
-        let app = launchOnTab("Treinos", seed: [push])
-        defer { closeTheIPhone() }
+        let app = launchClosed("Treinos", seed: [push])
         let field = app.textFields["workout.name.field"]
         tap(app.buttons["workouts.add"], in: app, until: { field.exists }, "Novo treino did not open")
         field.typeAndWait("Peito e om")
+        dismissKeyboardIntroductionIfShown(in: app)
         attachScreen("novo-treino", .closed)
         for fold in [Fold.open, .closed, .open] {
             turn(fold, app)
@@ -135,8 +157,7 @@ final class DuoUITests: IronFlowUITestCase {
     @MainActor
     func testAListStaysAtItsPlace() throws {
         continueAfterFailure = false
-        let app = launchOnTab("Exercícios")
-        defer { closeTheIPhone() }
+        let app = launchClosed("Exercícios")
         let cards = app.descendants(matching: .any).matching(identifier: "exercises.card")
         XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 10), "No exercises")
         for _ in 0..<3 { app.swipeUp() }
@@ -160,11 +181,10 @@ final class DuoUITests: IronFlowUITestCase {
     /// Open, the content of each tab is a column in the middle, never wider than the closed iPhone.
     @MainActor
     func testOpenTheContentIsAColumnInTheMiddle() throws {
-        let app = launchOnTab("Treinos", seed: [push, "plan-today:Push", "last-time:Push"])
-        defer { closeTheIPhone() }
+        let app = launchClosed("Treinos", seed: [push, "plan-today:Push", "last-time:Push"])
         turn(.open, app)
         for (tab, piece) in [
-            ("Início", "home.today"), ("Treinos", "workouts.card"), ("Exercícios", "exercises.card"), ("Histórico", "history.session"), ("Ajustes", ""),
+            ("Início", "home.week"), ("Treinos", "workouts.card"), ("Exercícios", "exercises.card"), ("Histórico", "history.session"), ("Ajustes", ""),
         ] {
             openTab(tab, in: app)
             if !piece.isEmpty {
@@ -177,13 +197,5 @@ final class DuoUITests: IronFlowUITestCase {
             }
             attachScreen("aba-\(tab)", .open)
         }
-    }
-
-    /// Leaves the simulator closed for the next test.
-    @MainActor
-    private func closeTheIPhone() {
-        #if compiler(>=6.4)
-        XCUIDevice.shared.hinge?.angle = 0
-        #endif
     }
 }
