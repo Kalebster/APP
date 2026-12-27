@@ -185,8 +185,15 @@ struct FittedSheet<Content: View, Bottom: View>: View {
             largeHeight = height
             fit()
         }
+        #if DEBUG
+        .modifier(DetentProbe(detent: $detent))
+        #else
         .presentationDetents([detent], selection: $detent)
+        #endif
         .presentationDragIndicator(.visible)
+        #if DEBUG
+        .modifier(IdentityProbe(name: "moldura"))
+        #endif
     }
 
     private var scrollingContent: some View {
@@ -210,6 +217,22 @@ struct FittedSheet<Content: View, Bottom: View>: View {
         detent = height < largeHeight ? .height(height) : .large
     }
 }
+
+#if DEBUG
+/// Temporary: the heights of the sheet as they are, without the selection, or none.
+private struct DetentProbe: ViewModifier {
+    @Binding var detent: PresentationDetent
+    func body(content: Content) -> some View {
+        if Probe.has("-sem-alturas") {
+            content
+        } else if Probe.has("-sem-escolha") {
+            content.presentationDetents([detent])
+        } else {
+            content.presentationDetents([detent], selection: $detent)
+        }
+    }
+}
+#endif
 
 extension View {
     /// The bar of buttons at the bottom of a sheet: a margin around them, with no background of its own

@@ -69,11 +69,12 @@ jobs:
             ci/prova.sh "$name" 1500 "$@"
             kill $watch
           }
-          round corrigida1 "" $d
-          round antiga "-coluna-antiga" $two
-          round semcoluna "-sem-coluna" $two
-          round moldura "-coluna-moldura" $two $d/testOpenTheContentIsAColumnInTheMiddle
-          round corrigida2 "" $d
+          sheet=$d/testASheetKeepsWhatWasTyped
+          round normal "" $d
+          round semalturas "-sem-alturas" $sheet
+          round semescolha "-sem-escolha" $sheet
+          round semfoco "-sem-foco" $sheet
+          round rascunho "-rascunho" $sheet
           rm -f /tmp/iron-args.txt
           cat build/amostras.txt || true
           for file in build/amostra-*.txt; do

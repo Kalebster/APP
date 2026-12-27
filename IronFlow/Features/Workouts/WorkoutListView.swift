@@ -72,6 +72,9 @@ struct WorkoutListView: View {
         .statusBarBackground()
         .screenBackground()
         .toolbar(.hidden, for: .navigationBar)
+        #if DEBUG
+        .modifier(IdentityProbe(name: "Treinos"))
+        #endif
         .sheet(isPresented: $isCreating, onDismiss: openCreatedWorkout) {
             WorkoutNameSheet(title: "Novo treino", saveTitle: "Criar treino") { name in
                 createdWorkout = try WorkoutService(context: context).createWorkout(name: name)

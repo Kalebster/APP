@@ -31,7 +31,11 @@ struct WorkoutNameSheet: View {
         self.initialName = initialName
         self.saveTitle = saveTitle
         self.onSave = onSave
+        #if DEBUG
+        _name = State(initialValue: Probe.has("-rascunho") ? Probe.draft ?? initialName : initialName)
+        #else
         _name = State(initialValue: initialName)
+        #endif
     }
 
     var body: some View {
@@ -65,12 +69,23 @@ struct WorkoutNameSheet: View {
             // The keyboard is always open here: at the largest text sizes the buttons left no room for the field.
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
-        .onChange(of: name) {
+        .onChange(of: name) { old, new in
+            #if DEBUG
+            Probe.log("janela", "nome \"\(old)\" -> \"\(new)\"")
+            Probe.draft = new
+            #endif
             errorMessage = nil
         }
         .onAppear {
+            #if DEBUG
+            if Probe.has("-sem-foco") { return }
+            #endif
             isNameFocused = true
         }
+        #if DEBUG
+        .onChange(of: isNameFocused) { _, new in Probe.log("janela", "foco \(new)") }
+        .modifier(IdentityProbe(name: "folha"))
+        #endif
     }
 
     /// The name, 16 semibold in a dark field 46 points tall; its border turns light gray while typing.
