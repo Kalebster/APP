@@ -12,12 +12,37 @@ extension View {
     @ViewBuilder
     func contentColumn() -> some View {
         #if DEBUG
-        if Probe.has("-sem-coluna") { self } else { modifier(ContentColumn()) }
+        if Probe.has("-sem-coluna") {
+            self
+        } else if Probe.has("-coluna-antiga") {
+            modifier(OldContentColumn())
+        } else if Probe.has("-coluna-moldura") {
+            frame(maxWidth: Theme.Metrics.contentColumnWidth).frame(maxWidth: .infinity)
+        } else {
+            modifier(ContentColumn())
+        }
         #else
         modifier(ContentColumn())
         #endif
     }
 }
+
+#if DEBUG
+/// Temporary: the column as it was when the app stopped answering.
+private struct OldContentColumn: ViewModifier {
+    @State private var sideRoom: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .safeAreaPadding(.horizontal, sideRoom)
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                max(0, (proxy.size.width - Theme.Metrics.contentColumnWidth) / 2)
+            } action: { room in
+                sideRoom = room
+            }
+    }
+}
+#endif
 
 private struct ContentColumn: ViewModifier {
     /// The room on each side, inside the safe area, which may be different on each side.

@@ -62,11 +62,19 @@ jobs:
         run: |
           chmod +x ci/amostra.sh
           d=IronFlowUITests/DuoUITests
-          for n in 1 2 3; do
-            ci/amostra.sh "v$n" & watch=$!
-            ci/prova.sh "v$n" 1500 $d
+          two="$d/testASheetKeepsWhatWasTyped $d/testTheSessionGoesOnWithTheRestAndTheKeyboard"
+          round() { # <name> <option> <tests...>
+            name="$1"; echo "$2" > /tmp/iron-args.txt; shift 2
+            ci/amostra.sh "$name" & watch=$!
+            ci/prova.sh "$name" 1500 "$@"
             kill $watch
-          done
+          }
+          round corrigida1 "" $d
+          round antiga "-coluna-antiga" $two
+          round semcoluna "-sem-coluna" $two
+          round moldura "-coluna-moldura" $two $d/testOpenTheContentIsAColumnInTheMiddle
+          round corrigida2 "" $d
+          rm -f /tmp/iron-args.txt
           cat build/amostras.txt || true
           for file in build/amostra-*.txt; do
             [ -f "$file" ] || continue
