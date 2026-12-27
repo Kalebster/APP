@@ -23,7 +23,7 @@ final class DuoUITests: IronFlowUITestCase {
 
     override func setUp() async throws {
         try await super.setUp()
-        let hasHinge = await MainActor.run { DuoUITests.hasHinge }
+        let hasHinge = await MainActor.run { DuoUITests.hinge != nil }
         try XCTSkipUnless(hasHinge, "Only on the iPhone Duo")
         // Open since a test that failed halfway, the iPhone would start the next one open.
         await MainActor.run { DuoUITests.setHinge(.closed) }
@@ -35,21 +35,19 @@ final class DuoUITests: IronFlowUITestCase {
         await MainActor.run { DuoUITests.setHinge(.closed) }
     }
 
+    /// The hinge of the iPhone Duo, nil on the others. Read by its name: naming its class, which only the Xcode 27 has,
+    /// would keep all the interface tests from loading in the job of iOS 26.5, which runs them with the Xcode 26.6.
     @MainActor
-    private static var hasHinge: Bool {
-        #if compiler(>=6.4)
-        XCUIDevice.shared.hinge != nil
-        #else
-        false
-        #endif
+    private static var hinge: NSObject? {
+        let device = XCUIDevice.shared
+        guard device.responds(to: NSSelectorFromString("hinge")) else { return nil }
+        return device.value(forKey: "hinge") as? NSObject
     }
 
     /// iOS 27.2 of the simulator ignores it; 27.3 opens and closes the iPhone.
     @MainActor
     private static func setHinge(_ fold: Fold) {
-        #if compiler(>=6.4)
-        XCUIDevice.shared.hinge?.angle = fold == .open ? .pi : 0
-        #endif
+        hinge?.setValue(fold == .open ? Double.pi : 0, forKey: "angle")
     }
 
     /// Opens or closes the iPhone and waits until the app has the size of the other screen: its window grows or shrinks

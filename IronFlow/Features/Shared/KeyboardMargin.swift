@@ -6,7 +6,8 @@ import SwiftUI
 ///
 /// The OK takes 41 points above the keyboard at every text size; the field grows with the text around what the
 /// system keeps in sight, so the accessibility sizes need more room. At the default size the field stays 9 or more
-/// above the OK.
+/// above the OK. From the third time the keyboard opens on, iOS 27.2 leaves the field 48 points lower, whatever the
+/// room here (ROTEIRO, Pendências).
 private enum KeyboardMarginHeight {
     static let standard: CGFloat = 50
     static let accessibility: CGFloat = 74
@@ -34,8 +35,6 @@ private struct KeyboardMargin: ViewModifier {
 
     private var height: CGFloat {
         guard isTyping else { return 0 }
-        let probe = UserDefaults.standard.double(forKey: "ui-margin")
-        if probe > 0 { return probe }
         return dynamicTypeSize.isAccessibilitySize ? KeyboardMarginHeight.accessibility : KeyboardMarginHeight.standard
     }
 }

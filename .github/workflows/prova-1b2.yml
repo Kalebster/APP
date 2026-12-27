@@ -25,8 +25,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {parte: treino, device: iPhone 17}
-          - {parte: se, device: iPhone SE (3rd generation)}
+          - {parte: duo, device: iPhone Duo}
     env:
       XCODE_PATH: /Applications/Xcode_27.3.app
       XCODE_VERSION: "27.3"
@@ -56,19 +55,71 @@ jobs:
           if xcrun simctl list runtimes | grep -q '^iOS 27\.3 '; then echo "IOS_VERSION=27.3" >> "$GITHUB_ENV"; fi
       - run: ci/create-simulator.sh
       - run: ci/build-for-testing.sh
-      - run: ci/build-warnings.sh || true
       - run: ci/boot-simulator.sh
+        if: matrix.parte == 'duo'
       - run: sleep 60
-      - name: Letra maior
+        if: matrix.parte == 'duo'
+      - name: Duo
+        if: matrix.parte == 'duo'
+        run: ci/prova.sh duo 3000 IronFlowUITests/DuoUITests
+
+  pacote:
+    name: pacote
+    runs-on: xcode-27
+    timeout-minutes: 40
+    env:
+      XCODE_PATH: /Applications/Xcode_27.3.app
+      XCODE_VERSION: "27.3"
+      XCODE_BUILD: 27C47
+      IOS_VERSION: "27.2"
+      SIMULATOR_DESTINATION: "platform=iOS Simulator,arch=arm64,name=iPhone 17,OS=27.2"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ci/select-xcode.sh
+      - run: xcrun simctl list devices available
+      - run: ci/build-for-testing.sh
+      - name: Pacote
         run: |
-          k=IronFlowUITests
-          if [ "${{ matrix.parte }}" = treino ]; then
-            ci/prova.sh teclado 1500 $k/KeyboardUITests
-            ci/prova.sh atualizar 700 $k/PlanUpdateUITests
-          else
-            for n in 1 2 3 4; do ci/prova.sh "se-$n" 700 $k/PlanUpdateUITests/testPlanUpdateWithTheLargestText $k/KeyboardUITests/testTheOKStaysBelowTheFieldInTheSessionWithTheLargestText; done
-            ci/prova.sh teclado 1200 $k/KeyboardUITests
-          fi
-      - name: Imagens
-        if: always()
-        run: ci/imagens.sh
+          tar -czf build/products.tgz -C "$DERIVED_DATA_PATH/Build" Products
+          nm -u "$DERIVED_DATA_PATH"/Build/Products/Debug-iphonesimulator/IronFlowUITests-Runner.app/PlugIns/IronFlowUITests.xctest/IronFlowUITests* | grep -i "XCUI" | sed 's/^/SIMBOLO|/' || true
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: products
+          path: build/products.tgz
+          compression-level: 0
+          retention-days: 1
+
+  ios26:
+    name: ios26
+    needs: pacote
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      XCODE_PATH: /Applications/Xcode_26.6.app
+      XCODE_VERSION: "26.6"
+      XCODE_BUILD: 17F113
+      IOS_VERSION: "26.5"
+      SIMULATOR_DESTINATION: "platform=iOS Simulator,arch=arm64,name=iPhone 17,OS=26.5"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ci/select-xcode.sh
+      - run: xcrun simctl list devices available
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: products
+          path: build/package
+      - run: |
+          tar -xzf build/package/products.tgz -C build/package
+          rm build/package/products.tgz
+          runs=(build/package/Products/*.xctestrun)
+          echo "XCTESTRUN=${runs[0]}" >> "$GITHUB_ENV"
+      - run: ci/boot-simulator.sh
+      - name: Interface no iOS 26.5
+        run: |
+          mkdir -p build/diagnostics
+          python3 ci/ui_tests.py arguments --part ios26 --output build/diagnostics/test-arguments.txt
+          ci/prova.sh ios26 3900 $(sed 's/^-only-testing://' build/diagnostics/test-arguments.txt)

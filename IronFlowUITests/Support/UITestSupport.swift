@@ -536,22 +536,8 @@ extension XCTestCase {
                 break
             }
         }
-        showTheScreen(failure, app)
         XCTFail(failure, file: file, line: line)
         return false
-    }
-
-    /// Temporary: what is on the screen, in the log.
-    @MainActor
-    func showTheScreen(_ name: String, _ app: XCUIApplication) {
-        for alert in app.alerts.allElementsBoundByIndex {
-            print("DUO|alerta|\(name)|\(alert.frame)|\(alert.staticTexts.allElementsBoundByIndex.map(\.label))|\(alert.buttons.allElementsBoundByIndex.map(\.label))")
-        }
-        for field in app.textFields.allElementsBoundByIndex {
-            print("DUO|campo|\(name)|\(field.identifier)|\(field.frame)|\(String(describing: field.value))")
-        }
-        for line in app.debugDescription.split(separator: "\n").prefix(260) { print("ARVORE|\(line)") }
-        attachScreenshot(named: "prova-\(name)", of: app)
     }
 
     /// Whether a tap can reach `element`: hittable, or with its middle out of the screen, where the tap

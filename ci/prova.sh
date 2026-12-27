@@ -3,9 +3,10 @@
 name="$1"; limit="$2"; shift 2
 only=(); for test in "$@"; do only+=("-only-testing:$test"); done
 rm -rf build/TestResults.xcresult build/screenshots; : > /tmp/iron-titulo.txt; : > /tmp/iron-janela.txt
-perl -e 'alarm shift; exec @ARGV' "$limit" xcodebuild test-without-building -project IronFlow.xcodeproj -scheme IronFlow \
-  -configuration Debug -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -derivedDataPath "$DERIVED_DATA_PATH" \
-  -resultBundlePath build/TestResults.xcresult "${only[@]}" CODE_SIGNING_ALLOWED=NO > "build/$name.log" 2>&1
+what=(-project IronFlow.xcodeproj -scheme IronFlow -configuration Debug -derivedDataPath "$DERIVED_DATA_PATH" CODE_SIGNING_ALLOWED=NO)
+[ -n "$XCTESTRUN" ] && what=(-xctestrun "$XCTESTRUN")
+perl -e 'alarm shift; exec @ARGV' "$limit" xcodebuild test-without-building "${what[@]}" \
+  -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -resultBundlePath build/TestResults.xcresult "${only[@]}" > "build/$name.log" 2>&1
 echo "======== RODADA $name: $(grep -c "' passed (" "build/$name.log") passaram, $(grep -c "' failed (" "build/$name.log") falharam"
 grep -E "' (passed|failed|skipped) \(|error: -\[|^MEDIDA\||^TITULO\||^DUO\||^ARVORE\||^PASSO\||✘|✔" "build/$name.log" | cut -c1-3000
 [ "$(grep -c "' \(passed\|failed\) (" "build/$name.log")" = 0 ] && tail -n 40 "build/$name.log" | cut -c1-600
