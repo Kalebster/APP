@@ -108,8 +108,9 @@ final class PlanUpdateUITests: IronFlowUITestCase {
         XCTAssertTrue(apply.waitForExistence(timeout: 10), "Atualizar o treino Push? not shown")
         let row = app.buttons["planUpdate.change.0"]
         XCTAssertTrue(waitUntilSettled(apply), "Sheet still moving")
-        // Everything can be reached: the row and both buttons, whole on the screen.
-        XCTAssertTrue(row.isHittable, "Row out of reach")
+        // Everything can be reached: the row, which on the iPhone SE the sheet scrolls to, and both buttons, whole on
+        // the screen.
+        try bringIntoReach(row, in: app)
         XCTAssertTrue(app.frame.contains(apply.frame), "Atualizar o treino cut: \(apply.frame)")
         XCTAssertTrue(app.frame.contains(app.buttons["planUpdate.skip"].frame), "Só desta vez cut")
         attachScreenshot(named: "174-plan-update-accessibility", of: app)
