@@ -43,6 +43,7 @@ struct HistorySessionScreen: View {
             .navigationTitle(correction == nil ? Text(verbatim: detail?.name ?? "") : Text("Corrigir treino"))
             // While correcting, "Cancelar" takes the place of the back button, and the swipe back goes with it.
             .navigationBarBackButtonHidden(correction != nil)
+            .keepsNavigationBar(correction != nil)
             .toolbar {
                 toolbarContent
             }
@@ -95,7 +96,10 @@ struct HistorySessionScreen: View {
             .sharedBackgroundVisibility(.hidden)
             ToolbarItem(placement: .confirmationAction) {
                 Button(action: save) {
+                    // In one line, as wide as the word: beside the title, on the iPhone Duo, it was cut ("S…").
                     Text("Salvar")
+                        .lineLimit(1)
+                        .fixedSize()
                 }
                 .buttonStyle(CorrectionSaveButtonStyle())
                 .disabled(correction.problem != nil)
@@ -223,6 +227,24 @@ struct HistorySessionScreen: View {
         if correction == nil {
             detail = HistorySessionDetail(session)
         }
+    }
+}
+
+private extension View {
+    /// Keeps the navigation bar in place as the list scrolls. On the iPhone Duo (iOS 27.1 on) the system takes the bar
+    /// away with the title when its buttons are words, and "Cancelar" and "Salvar" went with it; symbols stay at the side.
+    /// Xcode 26.6, which builds the unit tests of iOS 26.5 in the CI, does not know this modifier.
+    @ViewBuilder
+    func keepsNavigationBar(_ keeps: Bool) -> some View {
+        #if compiler(>=6.4)
+        if #available(iOS 27.1, *) {
+            toolbarMinimizationBehavior(keeps ? .never : .automatic, for: .navigationBar)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
     }
 }
 

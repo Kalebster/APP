@@ -98,6 +98,11 @@ struct RestTimerBar: View {
         max(0, 44 - buttonHeight) / 2
     }
 
+    /// The same at the sides of "−15" and "+15", 40 points wide: it fits in the 8 between the buttons.
+    private var sideTouchExtra: CGFloat {
+        max(0, 44 - buttonMinWidth) / 2
+    }
+
     private var buttons: some View {
         HStack(spacing: 8) {
             stepButton("−15", label: Text("Menos 15 segundos"), identifier: "session.rest.minus") {
@@ -139,10 +144,12 @@ struct RestTimerBar: View {
                 .frame(minWidth: buttonMinWidth, minHeight: buttonHeight)
                 .background(Theme.Colors.cardBorder, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .padding(.vertical, touchExtra)
+                .padding(.horizontal, sideTouchExtra)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .padding(.vertical, -touchExtra)
+        .padding(.horizontal, -sideTouchExtra)
         .accessibilityShowsLargeContentViewer()
         .accessibilityLabel(label)
         .accessibilityIdentifier(identifier)

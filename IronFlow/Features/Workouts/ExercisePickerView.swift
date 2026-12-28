@@ -86,8 +86,6 @@ struct ExercisePickerView: View {
         let form: ExerciseForm
     }
 
-    @ScaledMetric(relativeTo: .body) private var addButtonHeight: CGFloat = 46
-
     init(workoutExerciseIDs: Set<UUID>, onAdd: @escaping @MainActor ([Exercise]) throws -> Void) {
         purpose = .add(onAdd: onAdd)
         _selection = State(initialValue: ExerciseSelection(workoutExerciseIDs: workoutExerciseIDs))
@@ -328,50 +326,17 @@ struct ExercisePickerView: View {
         return start.map(BaseTap.sheet)
     }
 
-    /// "Cancelar" and the title, which stays centered: the space of "Cancelar" is kept on the other side too.
     private var topBar: some View {
-        HStack(spacing: 8) {
-            cancelButton
-            Group {
-                if swap != nil {
-                    Text("Substituir exercício")
-                } else if isBuilding {
-                    Text("Montar treino")
-                } else {
-                    Text("Adicionar exercícios")
-                }
-            }
-            .scaledFont(16, weight: .heavy)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityIdentifier("picker.title")
-            cancelButton
-                .hidden()
-                .accessibilityHidden(true)
+        let title = if swap != nil {
+            String(localized: "Substituir exercício")
+        } else if isBuilding {
+            String(localized: "Montar treino")
+        } else {
+            String(localized: "Adicionar exercícios")
         }
-        .padding(.horizontal, Theme.Metrics.screenPadding)
-        // A row of 36, 8 below the top, as in the model (and as the exercise form's).
-        .frame(minHeight: 36)
-        .padding(.top, 8)
-        .background(Theme.Colors.screenBackground)
-    }
-
-    private var cancelButton: some View {
-        Button {
+        return CancelTopBar(title: title, titleIdentifier: "picker.title", cancelIdentifier: "picker.cancel") {
             dismiss()
-        } label: {
-            Text("Cancelar")
-                .scaledFont(15)
-                .foregroundStyle(Theme.Colors.lightAccent)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .fixedSize()
-        // The 44 points of touch take no more room than the 36-point row.
-        .padding(.vertical, -4)
-        .accessibilityIdentifier("picker.cancel")
     }
 
     /// "Substituir exercício": what happens, under the title, centered; 24 above the search, as the
@@ -390,35 +355,16 @@ struct ExercisePickerView: View {
 
     /// "Adicionar (N)" or "Continuar (N)" over a line, off at 35 % while nothing is chosen.
     private var addBar: some View {
-        let isEnabled = selection.count > 0 && !isAdded
-        return VStack(spacing: 0) {
-            Theme.Colors.rowSeparator
-                .frame(height: 1)
-                .accessibilityHidden(true)
-            Button(action: confirm) {
-                Group {
-                    switch (isBuilding, selection.count) {
-                    case (true, 0): Text("Continuar")
-                    case (true, let count): Text("Continuar (\(count))")
-                    case (false, 0): Text("Adicionar")
-                    case (false, let count): Text("Adicionar (\(count))")
-                    }
-                }
-                .scaledFont(15, weight: .bold)
-                .foregroundStyle(Theme.Colors.primaryButtonText)
-                .frame(maxWidth: .infinity, minHeight: addButtonHeight)
-                .background(Theme.Colors.primaryButton, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(PrototypeButtonStyle())
-            .disabled(!isEnabled)
-            .accessibilityIdentifier("picker.add")
-            .padding(.horizontal, Theme.Metrics.screenPadding)
-            .padding(.top, 10)
-            .padding(.bottom, 14)
+        MainActionBar(title: addTitle, isEnabled: selection.count > 0 && !isAdded, identifier: "picker.add", action: confirm)
+    }
+
+    private var addTitle: Text {
+        switch (isBuilding, selection.count) {
+        case (true, 0): Text("Continuar")
+        case (true, let count): Text("Continuar (\(count))")
+        case (false, 0): Text("Adicionar")
+        case (false, let count): Text("Adicionar (\(count))")
         }
-        // Opaque, so the list never shows through the button.
-        .background(Theme.Colors.screenBackground)
     }
 
     /// The library exercises of the store and when each was last done, read once when the picker opens.

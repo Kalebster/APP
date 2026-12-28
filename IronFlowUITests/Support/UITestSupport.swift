@@ -153,11 +153,14 @@ extension XCTestCase {
     /// lost (seen in CI: the tab never opened and the first button of its screen was never found), so a
     /// tab that is still not selected is tapped again, up to three taps. On a machine short of capacity
     /// a single query of the tab took 13 to 22 s and both taps of a 5 + 10 s wait were lost (run
-    /// 47457812845), so each new tap waits longer. Nothing waits when the first tap works.
+    /// 47457812845), so each new tap waits longer. Nothing waits when the first tap works. On the iPhone Duo closed,
+    /// iOS puts the tabs in a column on the right, which is not a tab bar for the tests.
     @MainActor
     func openTab(_ label: String, in app: XCUIApplication) {
-        let tab = app.tabBars.buttons[label]
-        XCTAssertTrue(tab.waitForExistence(timeout: 10), "Tab '\(label)' not found")
+        let inTheBar = app.tabBars.buttons[label]
+        let onTheSide = app.buttons[label].firstMatch
+        XCTAssertTrue(waitUntilTrue({ inTheBar.exists || onTheSide.exists }, timeout: 10), "Tab '\(label)' not found")
+        let tab = inTheBar.exists ? inTheBar : onTheSide
         for timeout: TimeInterval in [5, 15, 30] {
             tab.tap()
             if waitUntilSelected(tab, timeout: timeout) {
@@ -796,14 +799,16 @@ extension XCTestCase {
         add(attachment)
     }
 
-    /// Keeps a screenshot with the test result. Away from the iPhone 17 (402 pt), as in the job of the
-    /// screen widths, its name carries the width ("143-exercises-muscles-375"), and on iOS 26, in the job of
+    /// Keeps a screenshot with the test result. Away from the iPhone 17 (402 pt), as in the jobs of the
+    /// screen sizes, its name carries the width ("143-exercises-muscles-375"), and on iOS 26, in the job of
     /// that iOS, it ends in "-ios26", so the same test on each screen and iOS gives a screenshot of its own.
     @MainActor
     func attachScreenshot(named name: String, of app: XCUIApplication) {
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         let width = Int(app.frame.width.rounded())
         var fullName = width == 402 ? name : "\(name)-\(width)"
+        // The two iPhones of 375 points: the iPhone SE, shorter, carries its height too.
+        if width == 375, app.frame.height < 700 { fullName += "x\(Int(app.frame.height.rounded()))" }
         if #unavailable(iOS 27.0) { fullName += "-ios26" }
         screenshot.name = fullName
         screenshot.lifetime = .keepAlways

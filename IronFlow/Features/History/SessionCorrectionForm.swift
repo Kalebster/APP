@@ -16,6 +16,10 @@ struct SessionCorrectionForm: View {
 
     @FocusState private var focus: Field?
     @State private var typeSheet: TypeSheetTarget?
+    @State private var position = ScrollPosition()
+
+    /// The height of the system's large title, which goes into the bar as the content moves up by it.
+    private static let largeTitleHeight: CGFloat = 52
 
     enum Field: Hashable {
         case duration
@@ -61,6 +65,12 @@ struct SessionCorrectionForm: View {
             // On what scrolls, so a drag that starts in the place of the button scrolls too.
             .repeatedTapShield()
         }
+        .scrollPosition($position)
+        .onScrollPhaseChange { _, phase, context in
+            if phase == .idle {
+                finishTheTitle(context.geometry)
+            }
+        }
         .scrollDismissesKeyboard(.interactively)
         .keyboardMargin(isTyping: focus != nil)
         .screenBackground()
@@ -85,6 +95,19 @@ struct SessionCorrectionForm: View {
                     correction.removeSet(id: target.id, fromExercise: target.exerciseID)
                 }
             )
+        }
+    }
+
+    /// The keyboard brings the field in use up by no more than it needs. On the iPhones of 375 points that is less
+    /// than the height of the large title, which stopped halfway, over "Cancelar" (iOS 27.2). The content then goes on
+    /// until the title is in the bar, as when a finger lets go of it halfway.
+    private func finishTheTitle(_ geometry: ScrollGeometry) {
+        let hidden = geometry.contentOffset.y + geometry.contentInsets.top
+        // The container is already without the insets (the bar, the keyboard and its margin).
+        let furthest = geometry.contentSize.height - geometry.containerSize.height
+        guard hidden > 0.5, hidden < Self.largeTitleHeight - 0.5, furthest >= Self.largeTitleHeight else { return }
+        withAnimation {
+            position.scrollTo(y: Self.largeTitleHeight)
         }
     }
 

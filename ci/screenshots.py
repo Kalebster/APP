@@ -27,6 +27,7 @@ import sys
 INFO = "info.json"
 COMPARISON = "comparison.json"
 COMPARISON_FOLDER = "comparacao"
+SIZES_SUFFIX = "-tamanhos"
 SECTIONS = [
     ("mudou", "Telas que mudaram"),
     ("nova", "Telas novas (não existem no main)"),
@@ -139,11 +140,15 @@ def publish(arguments):
         images.update({screen["name"]: os.path.join(folder, f"{screen['name']}.jpg") for screen in screens if screen["state"] != "igual"})
     comparison.sort(key=lambda screen: order(screen["name"]))
     main_info = read_json(os.path.join(root, "main", INFO), None)
-    gone = sorted(set(screens_of(os.path.join(root, "main"))) - set(new), key=order)
+    # The run of the other sizes never has the screens of main.
+    sizes = arguments.branch.endswith(SIZES_SUFFIX)
+    gone = [] if sizes else sorted(set(screens_of(os.path.join(root, "main"))) - set(new), key=order)
 
     # The folders of the branches that no longer exist go away; main always stays.
     with open(arguments.branches) as f:
         kept = {"main"} | {folder_of(line.strip()) for line in f if line.strip()}
+    # Each branch has a second folder, with the run of the other sizes of iPhone.
+    kept |= {f"{name}{SIZES_SUFFIX}" for name in kept}
     for name in os.listdir(root):
         path = os.path.join(root, name)
         if name != ".git" and (not os.path.isdir(path) or name not in kept):

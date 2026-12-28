@@ -93,12 +93,21 @@ private struct LockScreenPreview: View {
         .accessibilityHidden(true)
     }
 
+    /// The app's icon as the iPhone shows it in the notice, the one it comes with ("Escuro"): the F over a
+    /// gradient from the top, with a faint outline.
+    private var appIcon: some View {
+        let shape = RoundedRectangle(cornerRadius: iconSide * 0.225, style: .continuous)
+        // The F takes 700 of the icon's 1024.
+        return AppIcon(.logo, size: 34 * 700 / 1024, relativeTo: .body)
+            .foregroundStyle(Theme.Colors.brightText)
+            .frame(width: iconSide, height: iconSide)
+            .background(LinearGradient(colors: [Theme.Colors.appIconTop, Theme.Colors.appIconBottom], startPoint: .top, endPoint: .bottom), in: shape)
+            .overlay(shape.strokeBorder(Theme.Colors.appIconBorder, lineWidth: 1))
+    }
+
     private var notice: some View {
         HStack(alignment: .top, spacing: 10) {
-            AppIcon(.logo, size: 19)
-                .foregroundStyle(.white)
-                .frame(width: iconSide, height: iconSide)
-                .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            appIcon
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(verbatim: RestAlertText.title)

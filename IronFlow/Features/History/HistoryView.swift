@@ -31,9 +31,6 @@ struct HistoryView: View {
             oldestMonth: $oldestMonth
         )
         .updatingCurrentDate($now)
-        .navigationDestination(for: Session.self) { session in
-            HistorySessionScreen(session: session)
-        }
     }
 }
 
@@ -143,7 +140,39 @@ private struct HistoryScreen: View {
         let version: Int?
     }
 
+    // The sheets open from the stack: from the screen inside it, iOS makes their content again, without what was
+    // typed or chosen, when the iPhone Duo opens.
     var body: some View {
+        NavigationStack {
+            screen
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("tab.history.root")
+                .navigationTitle("Histórico")
+        }
+        .sheet(isPresented: $isCustomizing) {
+            HistoryCustomizeSheet(storedMetrics: $storedMetrics)
+        }
+        .sheet(item: $filterChoice) { choice in
+            HistoryFilterSheet(chosen: filter, choice: choice) { names in
+                guard names != filter else { return }
+                PerformanceTrace.begin(.historyFilter)
+                filter = names
+            }
+        }
+        .sheet(isPresented: $isShowingCalendar, onDismiss: actOnCalendarOutcome) {
+            HistoryCalendarSheet(today: now, calendar: calendar, snapshots: snapshots, filter: filter) { outcome in
+                calendarOutcome = outcome
+            }
+        }
+        .sheet(item: $dayChoice, onDismiss: openChosenSession) { choice in
+            HistoryDaySheet(choice: choice) { id in
+                chosenSessionID = id
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var screen: some View {
         let records = sessions.map { HistoryRecord($0) }
         let periodRecords = HistorySummary.records(records, in: period, today: now, calendar: calendar)
 
@@ -177,25 +206,8 @@ private struct HistoryScreen: View {
         .statusBarBackground()
         .screenBackground()
         .toolbar(.hidden, for: .navigationBar)
-        .sheet(isPresented: $isCustomizing) {
-            HistoryCustomizeSheet(storedMetrics: $storedMetrics)
-        }
-        .sheet(item: $filterChoice) { choice in
-            HistoryFilterSheet(chosen: filter, choice: choice) { names in
-                guard names != filter else { return }
-                PerformanceTrace.begin(.historyFilter)
-                filter = names
-            }
-        }
-        .sheet(isPresented: $isShowingCalendar, onDismiss: actOnCalendarOutcome) {
-            HistoryCalendarSheet(today: now, calendar: calendar, snapshots: snapshots, filter: filter) { outcome in
-                calendarOutcome = outcome
-            }
-        }
-        .sheet(item: $dayChoice, onDismiss: openChosenSession) { choice in
-            HistoryDaySheet(choice: choice) { id in
-                chosenSessionID = id
-            }
+        .navigationDestination(for: Session.self) { session in
+            HistorySessionScreen(session: session)
         }
         .navigationDestination(item: $openedSession) { session in
             HistorySessionScreen(session: session)
@@ -228,28 +240,37 @@ private struct HistoryScreen: View {
 
     /// "Histórico", "Últimos 30 dias", the filter and the calendar.
     private var header: some View {
-        HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Histórico")
-                    .scaledFont(29, weight: .heavy, lineHeight: 1.05)
-                    .tracking(-0.5)
-                    .accessibilityAddTraits(.isHeader)
-                Text(verbatim: period.subtitle)
-                    .scaledFont(13)
-                    .foregroundStyle(Theme.Colors.secondaryText)
-                    .accessibilityIdentifier("history.subtitle")
+        let titles = VStack(alignment: .leading, spacing: 3) {
+            Text("Histórico")
+                .scaledFont(29, weight: .heavy, lineHeight: 1.05)
+                .tracking(-0.5)
+                .accessibilityAddTraits(.isHeader)
+            Text(verbatim: period.subtitle)
+                .scaledFont(13)
+                .foregroundStyle(Theme.Colors.secondaryText)
+                .accessibilityIdentifier("history.subtitle")
+        }
+        // 27 between the two icons: each answers 44 points to the touch.
+        let buttons = HStack(spacing: 0) {
+            HistoryFilterButton(isOn: !filter.isEmpty) {
+                // One sheet, even with a double tap.
+                guard filterChoice == nil else { return }
+                filterChoice = .read(in: context)
             }
-            Spacer(minLength: 8)
-            // 27 between the two icons: each answers 44 points to the touch.
-            HStack(spacing: 0) {
-                HistoryFilterButton(isOn: !filter.isEmpty) {
-                    // One sheet, even with a double tap.
-                    guard filterChoice == nil else { return }
-                    filterChoice = .read(in: context)
-                }
-                HistoryCalendarButton {
-                    isShowingCalendar = true
-                }
+            HistoryCalendarButton {
+                isShowingCalendar = true
+            }
+        }
+        // Side by side when they fit; with the largest text sizes the buttons go below the title, as in Exercícios.
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 10) {
+                titles
+                Spacer(minLength: 8)
+                buttons
+            }
+            VStack(alignment: .leading, spacing: 12) {
+                titles
+                buttons
             }
         }
     }

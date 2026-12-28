@@ -5,7 +5,9 @@ name: iOS CI
 # no code) are left out. There is no pull_request
 # trigger: a pull request shows the result of the push run of its head commit, and main runs again
 # on every merge. Started by hand, it is the full CI too, unless tests are typed: then it is the short
-# diagnostic run (see the job ui-tests), which never counts as the green CI of a stage.
+# diagnostic run (see the job ui-tests), which never counts as the green CI of a stage. With "tamanhos", it is
+# instead the run of the iPhone sizes the full CI leaves out, of the iPhone Duo and of the icon on the Home Screen
+# (see the job ui-sizes): once in a stage that touches sizes, before the TestFlight and before the launch.
 on:
   push:
     branches-ignore:
@@ -32,15 +34,24 @@ on:
         default: iPhone 17
         options:
           - iPhone 17
+          - iPhone SE (3rd generation)
           - iPhone 13 mini
           - iPhone 16 Plus
+          - iPhone 17 Pro Max
+          - iPhone Duo
+      tamanhos:
+        description: "Rodada dos outros tamanhos de iPhone, do iPhone Duo e do ícone na tela de início. Não vale como o CI completo."
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  # The short diagnostic run has a group of its own: it never cancels a full run, nor is cancelled by one.
-  group: ios-ci-${{ github.ref }}${{ inputs.testes && '-diagnostico' || '' }}
+  # The short diagnostic run and the run of the sizes have a group of their own: they never cancel a full run, nor
+  # are cancelled by one.
+  group: ios-ci-${{ github.ref }}${{ inputs.testes && '-diagnostico' || inputs.tamanhos && '-tamanhos' || '' }}
   # Never cancel runs on main, so every commit there gets a result.
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
@@ -63,17 +74,17 @@ jobs:
   # ci/ui-test-shards.json puts every test in exactly one part, balanced by the time each test took in
   # recent runs. Every machine builds for itself: the build (about 2 minutes) is shorter than booting the
   # simulator (about 3), and machines sharing one build could only start after it, plus its upload and
-  # download. On iOS 27.2 the tests take 1.2 to 1.35 times as long as on 26.5: in 3 parts, each would take some
-  # 79 minutes, past the limit below; in 4, about 45 of tests plus 10 of build, boot and results. Started by hand with tests typed, this job is instead the short diagnostic
-  # run: one machine runs only those tests, and the other jobs do not run.
+  # download. On iOS 27.2 the 4 parts take 45 to 50 minutes of tests each, plus some 12 of build, boot and
+  # results. Started by hand with tests typed, this job is instead the short diagnostic run: one machine runs only
+  # those tests, and the other jobs do not run.
   ui-tests:
     name: ${{ matrix.part == 'diagnostico' && 'Diagnóstico — rodada curta (não vale como CI da etapa)' || format('UI tests {0}/4 (iPhone 17)', matrix.part) }}
+    if: ${{ !inputs.tamanhos }}
     runs-on: xcode-27
-    # A part is expected to take about 55 minutes, more when a test fails (with the 5 minutes of the simulator
-    # log). 75, as the job of the
-    # screen widths, leave room for a slow machine plus the log, so the results are still uploaded. The
+    # A part is expected to take about 60 minutes, more when a test fails (with the 5 minutes of the simulator
+    # log). 90 leave room for a slow machine plus the log, so the results are still uploaded. The
     # short run is limited to about 60 minutes of tests by ci/ui_tests.py.
-    timeout-minutes: ${{ matrix.part == 'diagnostico' && 90 || 75 }}
+    timeout-minutes: 90
     strategy:
       # A part that fails does not stop the others, so every test still gets a result.
       fail-fast: false
@@ -120,6 +131,8 @@ jobs:
         if: ${{ matrix.part == 'diagnostico' && inputs.aparelho != 'iPhone 17' }}
         env:
           DEVICE_NAME: ${{ inputs.aparelho }}
+          # The iPhone Duo opens and closes only from iOS 27.3 on.
+          IOS_VERSION: ${{ inputs.aparelho == 'iPhone Duo' && '27.3' || env.IOS_VERSION }}
         run: ci/create-simulator.sh
 
       - name: Build for testing
@@ -282,33 +295,50 @@ jobs:
           UI_OUTCOME: ${{ steps.ui_tests.outcome }}
         run: python3 ci/ci_diagnostics.py
 
-  # The screens that depend most on the width, on the narrowest and the widest screens of the app, each on
-  # its own machine: the iPhone 13 mini (375 points) and the iPhone 16 Plus (430). They are the muscles in
-  # view (MusclesUITests), the swipe of a set (SetSwipeUITests), the field above the keyboard's OK
-  # (KeyboardUITests), moving the workout of the day (MoveWorkoutUITests), "Atualizar o treino"
-  # (PlanUpdateUITests), ordering by holding in the editor (EditorHoldUITests) and the Histórico's
-  # Corrigir, filter and year (HistoryEditUITests). Those tests also run on the iPhone 17 in their part
-  # of ui-tests; here their screenshots carry the width in the name ("143-exercises-muscles-375"), and they go to ci-screenshots
-  # with the others. The machine may not have these simulators: the one of the job is then created, on the
-  # same iOS as the other jobs. Its tests are not counted by ui-tests-complete, which checks the parts.
+  # The screens that depend most on the size, on the smallest and the largest iPhones of the app, each on its own
+  # machine: 375 x 667 (iPhone SE) and 440 x 956 (iPhone 17 Pro Max). They are the classes listed under "sizes" in
+  # ci/ui-test-shards.json: every screen from its start to its end at the default text size and at the largest
+  # (ScreenSizeUITests), the muscles in view, the swipe of a set, the field above the keyboard's OK, moving the workout
+  # of the day, "Atualizar o treino", ordering by holding in the editor and the Histórico's Corrigir, filter and year.
+  # Those tests also run on the iPhone 17 in their part of ui-tests; here their screenshots carry the size in the name
+  # ("143-exercises-muscles-440"), and they go to ci-screenshots with the others. The machine may not have these
+  # simulators: the one of the job is then created, on the same iOS as the other jobs. Its tests are not counted by
+  # ui-tests-complete, which checks the parts.
+  # Started by hand with "tamanhos", this job alone runs, once for each of the other sizes, for the iPhone Duo and for
+  # the icon on the Home Screen; the iPhone 11, which iOS 27 left behind, runs iOS 26.5 with its Xcode.
   # GitHub's free plan runs at most 5 macOS jobs at once: the 4 parts and unit-and-release take them first, and
   # the other jobs share the machines as those end.
-  ui-widths:
-    name: ${{ inputs.testes && format('UI tests {0} pt (não roda na rodada curta)', matrix.width) || format('UI tests {0} pt ({1})', matrix.width, matrix.device) }}
+  ui-sizes:
+    name: ${{ inputs.testes && format('UI tests {0} (não roda na rodada curta)', matrix.size) || format('UI tests {0} ({1})', matrix.size, matrix.device) }}
     needs: unit-and-release
     if: ${{ !cancelled() && !inputs.testes }}
-    runs-on: xcode-27
-    # Build, simulator, 3 to 10 minutes of warm-up and about 24 minutes of tests: some 50 minutes; 75
+    runs-on: ${{ matrix.image || 'xcode-27' }}
+    # Build, simulator, 3 to 10 minutes of warm-up and about 80 minutes of tests: some 95 minutes; 130
     # leave room for a slow machine.
-    timeout-minutes: 75
+    timeout-minutes: 130
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - width: 375
-            device: iPhone 13 mini
-          - width: 430
-            device: iPhone 16 Plus
+        include: >-
+          ${{ fromJSON(inputs.tamanhos && '[
+            {"size": "375x812", "device": "iPhone 13 mini"},
+            {"size": "390x844", "device": "iPhone 14"},
+            {"size": "393x852", "device": "iPhone 16"},
+            {"size": "414x896", "device": "iPhone 11", "image": "macos-26", "xcode": "26.6", "build": "17F113", "ios": "26.5"},
+            {"size": "420x912", "device": "iPhone Air"},
+            {"size": "428x926", "device": "iPhone 14 Plus"},
+            {"size": "430x932", "device": "iPhone 16 Plus"},
+            {"size": "iPhone Duo", "device": "iPhone Duo", "tests": "duo", "ios": "27.3"},
+            {"size": "icone", "device": "iPhone 17", "tests": "icon"}
+          ]' || '[
+            {"size": "375x667", "device": "iPhone SE (3rd generation)"},
+            {"size": "440x956", "device": "iPhone 17 Pro Max"}
+          ]') }}
+    env:
+      XCODE_PATH: ${{ format('/Applications/Xcode_{0}.app', matrix.xcode || '27.3') }}
+      XCODE_VERSION: ${{ matrix.xcode || '27.3' }}
+      XCODE_BUILD: ${{ matrix.build || '27C47' }}
+      IOS_VERSION: ${{ matrix.ios || '27.2' }}
 
     steps:
       - name: Check out repository
@@ -319,7 +349,24 @@ jobs:
       - name: Select and verify pinned Xcode
         run: ci/select-xcode.sh
 
-      # Created only when missing, on the runtime of the pinned iOS, so ci/boot-simulator.sh finds exactly one.
+      - name: Choose tests
+        env:
+          TESTS: ${{ matrix.tests || 'sizes' }}
+        run: |
+          set -euo pipefail
+          mkdir -p build/diagnostics
+          python3 ci/ui_tests.py arguments --part "$TESTS" --output build/diagnostics/test-arguments.txt
+
+      # As in the other jobs, the simulators are listed before the build: without it, xcodebuild may find none.
+      - name: Show environment
+        run: |
+          set -euo pipefail
+          sw_vers
+          xcrun simctl list runtimes
+          xcrun simctl list devices available
+
+      # Created only when missing, on the runtime of the pinned iOS, so ci/boot-simulator.sh finds exactly one. The
+      # iPhone Duo is on iOS 27.3, downloaded here when the machine does not have it: on 27.2 it never opens.
       - name: Create simulator if missing
         env:
           DEVICE_NAME: ${{ matrix.device }}
@@ -376,6 +423,8 @@ jobs:
         id: ui_tests
         run: |
           set -euo pipefail
+          tests=()
+          while IFS= read -r argument; do tests+=("$argument"); done < build/diagnostics/test-arguments.txt
           xcodebuild test-without-building \
             -project IronFlow.xcodeproj \
             -scheme IronFlow \
@@ -383,13 +432,7 @@ jobs:
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
             -derivedDataPath "$DERIVED_DATA_PATH" \
             -resultBundlePath "$RESULT_BUNDLE_PATH" \
-            -only-testing:IronFlowUITests/MusclesUITests \
-            -only-testing:IronFlowUITests/SetSwipeUITests \
-            -only-testing:IronFlowUITests/KeyboardUITests \
-            -only-testing:IronFlowUITests/MoveWorkoutUITests \
-            -only-testing:IronFlowUITests/PlanUpdateUITests \
-            -only-testing:IronFlowUITests/EditorHoldUITests \
-            -only-testing:IronFlowUITests/HistoryEditUITests \
+            "${tests[@]}" \
             CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee build/ui-test.log
 
@@ -404,9 +447,15 @@ jobs:
         if: always()
         run: ci/build-warnings.sh
 
+      # The run of the other sizes has some hundreds of screenshots: half the size is enough to look at them.
       - name: Export screenshots
         if: always()
-        run: ci/export-screenshots.sh
+        run: |
+          set -euo pipefail
+          ci/export-screenshots.sh
+          if [ "${{ inputs.tamanhos }}" = true ]; then
+            find build/screenshots -name '*.png' -exec sips -Z 1400 {} \; > /dev/null
+          fi
 
       # As in ui-tests.
       - name: Compare with the screenshots of main
@@ -422,7 +471,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: build-logs-ui-width-${{ matrix.width }}
+          name: build-logs-ui-size-${{ matrix.size }}
           path: |
             build/*.log
             build/diagnostics/
@@ -433,7 +482,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: test-results-ui-width-${{ matrix.width }}
+          name: test-results-ui-size-${{ matrix.size }}
           path: |
             ${{ env.RESULT_BUNDLE_PATH }}
             build/WarmUpResults.xcresult
@@ -445,7 +494,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: screenshots-ui-width-${{ matrix.width }}
+          name: screenshots-ui-size-${{ matrix.size }}
           path: |
             build/screenshots
           if-no-files-found: warn
@@ -455,7 +504,7 @@ jobs:
         if: ${{ !cancelled() && steps.comparison.outcome == 'success' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: comparison-ui-width-${{ matrix.width }}
+          name: comparison-ui-size-${{ matrix.size }}
           path: |
             build/comparison
           if-no-files-found: warn
@@ -473,7 +522,7 @@ jobs:
   performance:
     name: ${{ inputs.testes && 'Desempenho com 3 anos (não roda na rodada curta)' || 'Desempenho com 3 anos (iPhone 17)' }}
     needs: ui-tests
-    if: ${{ !cancelled() && !inputs.testes }}
+    if: ${{ !cancelled() && !inputs.testes && !inputs.tamanhos }}
     runs-on: xcode-27
     # Build, simulator, the 3 years written at the first launch, the test and the migration: about 30
     # minutes with the optimized build; 60 leave room for a slow machine.
@@ -638,7 +687,7 @@ jobs:
   # the result of the full run on the same commit.
   unit-and-release:
     name: ${{ inputs.testes && 'Unit tests and Release (não roda na rodada curta)' || 'Unit tests and Release' }}
-    if: ${{ !inputs.testes }}
+    if: ${{ !inputs.testes && !inputs.tamanhos }}
     runs-on: xcode-27
     # Green runs of these steps took 8 to 14 minutes on one machine.
     timeout-minutes: 45
@@ -815,9 +864,9 @@ jobs:
           # Every launch argument the test hooks read, each only inside #if DEBUG, and texts of the hooks' code.
           for marker in "-simulate-persistence-failure" "-ui-testing" "-ui-seed" "-ui-store" "-ui-store-new" \
             "-ui-notifications" "-ui-notification-answer" "-ui-rest-ready-seconds" "-ui-tap-shield-seconds" "-ui-toast-seconds" "-ui-now" \
-            "-ui-perf-empty" "-ui-perf" \
+            "-ui-perf-empty" "-ui-perf" "-ui-app-icon" \
             "-ui-delete-tapped-session" "interface-test-touches" "br.com.fiolift.app.ui-testing" "UI test seed failed" "UITestSeed" \
-            "The test hook could not delete the session"; do
+            "The test hook could not delete the session" "The app has no icon"; do
             in_debug=não
             in_release=não
             if grep -qF -- "$marker" build/diagnostics/debug-app-text.txt; then in_debug=sim; fi
@@ -837,6 +886,29 @@ jobs:
             exit 1
           fi
           echo "The Release app is dark only and holds none of the test hooks."
+
+          # The app's icon ("Escuro") and the three alternatives: named in the Info.plist, and drawn in the catalog.
+          plutil -extract CFBundleIcons json -o build/diagnostics/release-icons.json "$release_app/Info.plist"
+          xcrun assetutil --info "$release_app/Assets.car" > build/diagnostics/release-assets.json
+          python3 - build/diagnostics/release-icons.json build/diagnostics/release-assets.json <<'PY'
+          import json, os, sys
+          icons, assets = (json.load(open(path)) for path in sys.argv[1:])
+          named = {icons["CFBundlePrimaryIcon"].get("CFBundleIconName")} | set(icons.get("CFBundleAlternateIcons", {}))
+          drawn = {}
+          for asset in assets:
+              if asset.get("Name") in named:
+                  drawn.setdefault(asset["Name"], set()).add(asset.get("AssetType", "?"))
+          expected = {"AppIcon", "Sombra", "Claro", "Noite"}
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              for name in sorted(expected):
+                  line = f"Ícone {name}: {', '.join(sorted(drawn.get(name, []))) or 'não está no app'}"
+                  print(line)
+                  summary.write(f"\n- {line}")
+              summary.write("\n")
+          if named != expected or set(drawn) != expected:
+              print(f"::error::Expected the icons {sorted(expected)}, found {sorted(map(str, named))} named and {sorted(drawn)} drawn")
+              sys.exit(1)
+          PY
 
           # The size of the Release app: the bundle as built, and zipped, close to what is downloaded (the
           # App Store also thins it for each device).
@@ -910,10 +982,11 @@ jobs:
   ios-26:
     name: ${{ inputs.testes && 'iOS 26.5 (não roda na rodada curta)' || 'iOS 26.5, com o app do Xcode 27 (iPhone 17)' }}
     needs: unit-and-release
-    if: ${{ !cancelled() && !inputs.testes }}
+    if: ${{ !cancelled() && !inputs.testes && !inputs.tamanhos }}
     runs-on: macos-26
-    # Download, build, simulator, about 2 minutes of unit tests and 32 of interface tests: some 50 minutes.
-    timeout-minutes: 75
+    # Download, build, simulator, about 3 minutes of unit tests and 40 to 58 of interface tests: 55 to 75 minutes; 100
+    # leave room for a slow machine and for the simulator's log when a test fails.
+    timeout-minutes: 100
     env:
       XCODE_PATH: /Applications/Xcode_26.6.app
       XCODE_VERSION: "26.6"
@@ -1012,8 +1085,24 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee build/unit-test.log
 
-      # The unit tests, which run inside the app, already opened it on this simulator. Runs even when one of
-      # them fails, so the results of both are always reported.
+      # The unit tests ran inside another copy of the app: while the simulator puts the one of the package in its place,
+      # it refuses to open it ("Busy", run 52171030505), and the first interface test failed for that. Only an aid.
+      - name: Open the app of the interface tests once
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          app="build/package/Products/Debug-iphonesimulator/IronFlow.app"
+          bundle_id="$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")"
+          xcrun simctl install "$SIMULATOR_UDID" "$app"
+          for try in 1 2 3 4 5 6; do
+            xcrun simctl launch "$SIMULATOR_UDID" "$bundle_id" -ui-testing && break
+            sleep 10
+          done
+          xcrun simctl terminate "$SIMULATOR_UDID" "$bundle_id"
+
+      # Runs even when a unit test fails, so the results of both are always reported.
       - name: Run UI tests
         id: ui_tests
         if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
@@ -1113,7 +1202,7 @@ jobs:
   ui-tests-complete:
     name: ${{ inputs.testes && 'Interface tests complete (não roda na rodada curta)' || 'Interface tests complete' }}
     needs: [ui-tests, unit-and-release]
-    if: ${{ !cancelled() && !inputs.testes }}
+    if: ${{ !cancelled() && !inputs.testes && !inputs.tamanhos }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
 
@@ -1143,12 +1232,16 @@ jobs:
 
   # Publishes the screenshots of a green push run, and the screens that changed since main, to the "ci-screenshots"
   # branch, so they can be viewed in the GitHub app without downloading artifacts: main/ keeps those of the last
-  # main, <branch>/ those of the branch, and comparacao/ inside each the screens that changed (ci/screenshots.py).
+  # main, <branch>/ those of the branch, and comparacao/ inside each the screens that changed (ci/screenshots.py). Those
+  # of the run of the sizes go to <branch>-tamanhos/, whatever its result: it is made to be looked at.
   # That branch holds only images and has a single commit, replaced on every publish; no code lives there.
   publish-screenshots:
     name: Publish screenshots to ci-screenshots branch
-    needs: [ui-tests, ui-widths, ios-26, unit-and-release, ui-tests-complete]
-    if: github.event_name == 'push' && needs.ui-tests.result == 'success' && needs.ui-widths.result == 'success' && needs.ios-26.result == 'success' && needs.unit-and-release.result == 'success' && needs.ui-tests-complete.result == 'success'
+    needs: [ui-tests, ui-sizes, ios-26, unit-and-release, ui-tests-complete]
+    if: >-
+      ${{ !cancelled() && !inputs.testes && (inputs.tamanhos || (github.event_name == 'push'
+      && needs.ui-tests.result == 'success' && needs.ui-sizes.result == 'success' && needs.ios-26.result == 'success'
+      && needs.unit-and-release.result == 'success' && needs.ui-tests-complete.result == 'success')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -1178,6 +1271,7 @@ jobs:
       - name: Publish to ci-screenshots branch
         env:
           GH_TOKEN: ${{ github.token }}
+          SUFFIX: ${{ inputs.tamanhos && '-tamanhos' || '' }}
         run: |
           set -euo pipefail
           url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
@@ -1189,7 +1283,7 @@ jobs:
             python3 ci/screenshots.py publish \
               --screenshots screenshot-parts --comparisons comparison-parts \
               --branch-copy publish --branches branches.txt \
-              --branch "$GITHUB_REF_NAME" --commit "$GITHUB_SHA" \
+              --branch "$GITHUB_REF_NAME$SUFFIX" --commit "$GITHUB_SHA" \
               --run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
               --date "$(date -u '+%Y-%m-%d %H:%M')" --xcode "$XCODE_VERSION" --ios "$IOS_VERSION" > publish.log
             git -C publish checkout -q --orphan next

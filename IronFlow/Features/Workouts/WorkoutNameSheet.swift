@@ -53,13 +53,17 @@ struct WorkoutNameSheet: View {
         } bottom: {
             VStack(spacing: 8) {
                 SheetButton(Text(saveTitle), kind: .primary, action: save)
+                    .accessibilityShowsLargeContentViewer()
                     .accessibilityIdentifier("workout.name.save")
                 SheetButton(Text("Cancelar"), kind: .secondary) {
                     dismiss()
                 }
+                .accessibilityShowsLargeContentViewer()
                 .accessibilityIdentifier("workout.name.cancel")
             }
             .sheetButtonBar()
+            // The keyboard is always open here: at the largest text sizes the buttons left no room for the field.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
         .onChange(of: name) {
             errorMessage = nil

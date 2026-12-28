@@ -5,7 +5,7 @@ import XCTest
 /// calendar's "Ano", a day trained that opens its session or the choice between two; "Mostrar meses
 /// anteriores"; "Desde o começo"; and the largest text. On an in-memory store with the prototype's history
 /// (`prototype-history-list`), at the prototype's today (16 October 2026), with the notices kept 15 s so
-/// they can be read. Also runs on the narrowest and the widest screens (job of the widths).
+/// they can be read. Also runs on the other sizes of iPhone (jobs of the screen sizes).
 final class HistoryEditUITests: IronFlowUITestCase {
     /// The prototype's exercise of the user's own, in its last 6 "Pull".
     private let ownExercise = "own-exercise:Puxada na Máquina Articulada:back:machine:lever:lats:biceps|upperBack"

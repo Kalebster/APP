@@ -12,9 +12,10 @@ final class PlanUpdateUITests: IronFlowUITestCase {
         app.textFields.matching(identifier: "session.set.weight")
     }
 
-    /// Starts "Push", does its first set with `load` kg (none when nil) and saves the session.
+    /// Starts "Push", does its first set with `load` kg (none when nil) and saves the session. With the largest text, the
+    /// ✓ of the set is above the field and the keyboard leaves no room for both: it is closed first, with its OK.
     @MainActor
-    private func finishPushWithTheFirstSet(load: String?, in app: XCUIApplication) {
+    private func finishPushWithTheFirstSet(load: String?, closingTheKeyboard: Bool = false, in app: XCUIApplication) throws {
         openTab("Treinos", in: app)
         startWorkout(named: "Push", in: app)
         if let load {
@@ -22,7 +23,13 @@ final class PlanUpdateUITests: IronFlowUITestCase {
             tapAboveTheTextAndWaitForFocus(of: weight)
             weight.typeAndWait(load)
         }
-        app.buttons.matching(identifier: "session.set.check").element(boundBy: 0).tap()
+        if closingTheKeyboard {
+            let keyboard = app.keyboards.firstMatch
+            tap(app.buttons["OK"], in: app, until: { !keyboard.exists }, "Keyboard still shown")
+        }
+        let check = app.buttons.matching(identifier: "session.set.check").element(boundBy: 0)
+        try bringIntoReach(check, in: app)
+        check.tap()
         saveSessionFromTheFinishSheet(in: app)
     }
 
@@ -30,7 +37,7 @@ final class PlanUpdateUITests: IronFlowUITestCase {
     func testTheLoadOfTodayUpdatesTheWorkoutOnce() throws {
         continueAfterFailure = false
         let app = launchOnTab("Treinos", seed: seed, extraArguments: longToastArguments)
-        finishPushWithTheFirstSet(load: "20", in: app)
+        try finishPushWithTheFirstSet(load: "20", in: app)
 
         // Over the Início, once the session screen has closed: one row, checked.
         let apply = app.buttons["planUpdate.apply"]
@@ -69,7 +76,7 @@ final class PlanUpdateUITests: IronFlowUITestCase {
 
         // The next session starts from the new load and, done as planned, offers nothing.
         goBackFromEditor(in: app)
-        finishPushWithTheFirstSet(load: nil, in: app)
+        try finishPushWithTheFirstSet(load: nil, in: app)
         XCTAssertTrue(waitForToast("Treino salvo · 1 série · 240 kg", in: app), "No notice after saving the second session")
         XCTAssertFalse(apply.waitForExistence(timeout: 3), "Offered an update with nothing different")
     }
@@ -78,7 +85,7 @@ final class PlanUpdateUITests: IronFlowUITestCase {
     func testOnlyThisTimeKeepsTheWorkout() throws {
         continueAfterFailure = false
         let app = launchOnTab("Treinos", seed: seed, extraArguments: longToastArguments)
-        finishPushWithTheFirstSet(load: "20", in: app)
+        try finishPushWithTheFirstSet(load: "20", in: app)
 
         let skip = app.buttons["planUpdate.skip"]
         XCTAssertTrue(skip.waitForExistence(timeout: 10), "Atualizar o treino Push? not shown")
@@ -100,14 +107,15 @@ final class PlanUpdateUITests: IronFlowUITestCase {
             seed: seed,
             extraArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         )
-        finishPushWithTheFirstSet(load: "20", in: app)
+        try finishPushWithTheFirstSet(load: "20", closingTheKeyboard: true, in: app)
 
         let apply = app.buttons["planUpdate.apply"]
         XCTAssertTrue(apply.waitForExistence(timeout: 10), "Atualizar o treino Push? not shown")
         let row = app.buttons["planUpdate.change.0"]
         XCTAssertTrue(waitUntilSettled(apply), "Sheet still moving")
-        // Everything can be reached: the row and both buttons, whole on the screen.
-        XCTAssertTrue(row.isHittable, "Row out of reach")
+        // Everything can be reached: the row, which on the iPhone SE the sheet scrolls to, and both buttons, whole on
+        // the screen.
+        try bringIntoReach(row, in: app)
         XCTAssertTrue(app.frame.contains(apply.frame), "Atualizar o treino cut: \(apply.frame)")
         XCTAssertTrue(app.frame.contains(app.buttons["planUpdate.skip"].frame), "Só desta vez cut")
         attachScreenshot(named: "174-plan-update-accessibility", of: app)
@@ -115,9 +123,9 @@ final class PlanUpdateUITests: IronFlowUITestCase {
         tap(apply, in: app, until: { !apply.exists }, "Sheet not closed")
         openTab("Treinos", in: app)
         openWorkout(named: "Push", in: app)
-        XCTAssertTrue(
-            app.textFields.matching(identifier: "workout.set.weight").element(boundBy: 0).waitForValue("20", timeout: 10),
-            "Load not in the workout"
-        )
+        // On the iPhone SE the first set starts below the screen.
+        let planned = app.textFields.matching(identifier: "workout.set.weight").element(boundBy: 0)
+        swipeUpUntilExists(planned, in: app)
+        XCTAssertTrue(planned.waitForValue("20", timeout: 10), "Load not in the workout: \(planned.exists ? String(describing: planned.value) : "no field")")
     }
 }

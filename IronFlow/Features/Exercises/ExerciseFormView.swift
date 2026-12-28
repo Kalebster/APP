@@ -25,7 +25,6 @@ struct ExerciseFormView: View {
     @State private var errorMessage: String?
     @FocusState private var isNameFocused: Bool
 
-    @ScaledMetric(relativeTo: .body) private var buttonHeight: CGFloat = 46
     @ScaledMetric(relativeTo: .body) private var fieldHeight: CGFloat = 46
 
     init(form: ExerciseForm, editing: Exercise? = nil, onSaved: @escaping @MainActor (Exercise) -> Void) {
@@ -81,7 +80,9 @@ struct ExerciseFormView: View {
         }
         .scrollDismissesKeyboard(.immediately)
         .safeAreaInset(edge: .top, spacing: 0) {
-            ExerciseFormTopBar(title: form.title, cancelIdentifier: "exerciseForm.cancel", onCancel: cancel)
+            CancelTopBar(
+                title: form.title, titleIdentifier: "exerciseForm.title", cancelIdentifier: "exerciseForm.cancel", onCancel: cancel
+            )
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             bottomBar
@@ -296,39 +297,10 @@ struct ExerciseFormView: View {
     // MARK: - Bottom
 
     private var bottomBar: some View {
-        let canSave = form.canSave(taken: taken) && !isSaved
-        return VStack(spacing: 0) {
-            Theme.Colors.rowSeparator
-                .frame(height: 1)
-                .accessibilityHidden(true)
-            VStack(spacing: 8) {
-                if let missing = form.missingText {
-                    Text(verbatim: missing)
-                        .scaledFont(12, lineHeight: 16.0 / 12)
-                        .foregroundStyle(Theme.Colors.secondaryText)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("exerciseForm.missing")
-                }
-                Button(action: save) {
-                    Text(verbatim: form.buttonTitle)
-                        .scaledFont(15, weight: .bold)
-                        .foregroundStyle(Theme.Colors.primaryButtonText)
-                        .frame(maxWidth: .infinity, minHeight: buttonHeight)
-                        .background(Theme.Colors.primaryButton, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-                        .contentShape(Rectangle())
-                }
-                // Unavailable, the whole white button at 35 %, as in the prototype.
-                .buttonStyle(PrototypeButtonStyle())
-                .disabled(!canSave)
-                .accessibilityIdentifier("exerciseForm.save")
-            }
-            .padding(.horizontal, Theme.Metrics.screenPadding)
-            .padding(.top, 10)
-            .padding(.bottom, 14)
-        }
-        // Opaque, so the form never shows through the button.
-        .background(Theme.Colors.screenBackground)
+        MainActionBar(
+            title: Text(verbatim: form.buttonTitle), note: form.missingText, noteIdentifier: "exerciseForm.missing",
+            isEnabled: form.canSave(taken: taken) && !isSaved, identifier: "exerciseForm.save", action: save
+        )
     }
 
     // MARK: - Actions
@@ -422,47 +394,5 @@ struct ExerciseFormSectionTitle: View {
             .textCase(.uppercase)
             .foregroundStyle(Theme.Colors.brightText)
             .accessibilityAddTraits(.isHeader)
-    }
-}
-
-/// The top of the form, as the exercise picker's in the prototype: "Cancelar" on the left and the title
-/// centered on a 36-point row, 8 below the top of the screen. "Cancelar" keeps 44 points of touch.
-struct ExerciseFormTopBar: View {
-    let title: String
-    let cancelIdentifier: String
-    let onCancel: () -> Void
-
-    var body: some View {
-        HStack(spacing: 8) {
-            cancelButton
-            Text(verbatim: title)
-                .scaledFont(16, weight: .heavy)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("exerciseForm.title")
-            cancelButton
-                .hidden()
-                .accessibilityHidden(true)
-        }
-        .padding(.horizontal, Theme.Metrics.screenPadding)
-        .frame(minHeight: 36)
-        .padding(.top, 8)
-        .background(Theme.Colors.screenBackground)
-    }
-
-    private var cancelButton: some View {
-        Button(action: onCancel) {
-            Text("Cancelar")
-                .scaledFont(15)
-                .foregroundStyle(Theme.Colors.lightAccent)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .fixedSize()
-        // The 44 points of touch take no more room than the 36-point row.
-        .padding(.vertical, -4)
-        .accessibilityIdentifier(cancelIdentifier)
     }
 }

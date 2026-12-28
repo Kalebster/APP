@@ -42,7 +42,27 @@ struct ExerciseListView: View {
         let form: ExerciseForm
     }
 
+    // The sheets open from the stack: from the screen inside it, iOS makes their content again, without what was
+    // typed or chosen, when the iPhone Duo opens.
     var body: some View {
+        NavigationStack {
+            screen
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("tab.exercises.root")
+                .navigationTitle("Exercícios")
+        }
+        .fullScreenCover(item: $newExerciseForm, onDismiss: openCreatedExercise) { request in
+            ExerciseFormView(form: request.form) { exercise in
+                createdExercise = exercise
+            }
+        }
+        .fullScreenCover(isPresented: $isBuildingWorkout) {
+            ExercisePickerView(buildingWorkout: finishBuilding)
+        }
+    }
+
+    @ViewBuilder
+    private var screen: some View {
         let lists = cache.lists(for: customs)
         let items = lists.active
         let hasArchivedCustom = !lists.archived.isEmpty
@@ -114,14 +134,6 @@ struct ExerciseListView: View {
         }
         .navigationDestination(item: $openedExercise) { exercise in
             ExerciseDetailView(exercise: exercise, origin: .exercises)
-        }
-        .fullScreenCover(item: $newExerciseForm, onDismiss: openCreatedExercise) { request in
-            ExerciseFormView(form: request.form) { exercise in
-                createdExercise = exercise
-            }
-        }
-        .fullScreenCover(isPresented: $isBuildingWorkout) {
-            ExercisePickerView(buildingWorkout: finishBuilding)
         }
         .screenBackground()
         .toolbar(.hidden, for: .navigationBar)

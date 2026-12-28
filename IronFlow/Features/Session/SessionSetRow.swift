@@ -159,9 +159,11 @@ struct SessionSetRow: View {
 
     /// The number: a working set as before (in a white circle when current, light gray once done); the
     /// other types in a circle of their color, filled when current. A tap opens the set type sheet; it
-    /// answers on the whole height of the row.
+    /// answers on the whole height of the row and on 44 points of width, wider than its column.
     private var numberView: some View {
         let type = log.setType
+        let width = max(numberWidth, numberSide)
+        let touchWidth = max(44, width + 8)
         return Button(action: onChooseType) {
             Text(number.formatted())
                 .scaledFont(12, weight: .bold)
@@ -177,11 +179,11 @@ struct SessionSetRow: View {
                         Circle().fill(isCurrent ? type.numberColor : type.numberBackground)
                     }
                 }
-                .frame(width: max(numberWidth, numberSide) + 8, height: rowHeight)
+                .frame(width: touchWidth, height: rowHeight)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, -4)
+        .padding(.horizontal, (width - touchWidth) / 2)
         .accessibilityLabel(Text(verbatim: numberAccessibilityText(type)))
         .accessibilityHint(Text("Escolhe o tipo da série ou a remove."))
         .modifier(swipeActions)
