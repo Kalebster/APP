@@ -984,8 +984,9 @@ jobs:
     needs: unit-and-release
     if: ${{ !cancelled() && !inputs.testes && !inputs.tamanhos }}
     runs-on: macos-26
-    # Download, build, simulator, about 2 minutes of unit tests and 32 of interface tests: some 50 minutes.
-    timeout-minutes: 75
+    # Download, build, simulator, about 3 minutes of unit tests and 40 to 58 of interface tests: 55 to 75 minutes; 100
+    # leave room for a slow machine and for the simulator's log when a test fails.
+    timeout-minutes: 100
     env:
       XCODE_PATH: /Applications/Xcode_26.6.app
       XCODE_VERSION: "26.6"
@@ -1084,8 +1085,24 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee build/unit-test.log
 
-      # The unit tests, which run inside the app, already opened it on this simulator. Runs even when one of
-      # them fails, so the results of both are always reported.
+      # The unit tests ran inside another copy of the app: while the simulator puts the one of the package in its place,
+      # it refuses to open it ("Busy", run 52171030505), and the first interface test failed for that. Only an aid.
+      - name: Open the app of the interface tests once
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          app="build/package/Products/Debug-iphonesimulator/IronFlow.app"
+          bundle_id="$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")"
+          xcrun simctl install "$SIMULATOR_UDID" "$app"
+          for try in 1 2 3 4 5 6; do
+            xcrun simctl launch "$SIMULATOR_UDID" "$bundle_id" -ui-testing && break
+            sleep 10
+          done
+          xcrun simctl terminate "$SIMULATOR_UDID" "$bundle_id"
+
+      # Runs even when a unit test fails, so the results of both are always reported.
       - name: Run UI tests
         id: ui_tests
         if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
