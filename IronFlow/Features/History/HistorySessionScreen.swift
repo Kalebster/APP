@@ -233,13 +233,18 @@ struct HistorySessionScreen: View {
 private extension View {
     /// Keeps the navigation bar in place as the list scrolls. On the iPhone Duo (iOS 27.1 on) the system takes the bar
     /// away with the title when its buttons are words, and "Cancelar" and "Salvar" went with it; symbols stay at the side.
+    /// Xcode 26.6, which builds the unit tests of iOS 26.5 in the CI, does not know this modifier.
     @ViewBuilder
     func keepsNavigationBar(_ keeps: Bool) -> some View {
+        #if compiler(>=6.4)
         if #available(iOS 27.1, *) {
             toolbarMinimizationBehavior(keeps ? .never : .automatic, for: .navigationBar)
         } else {
             self
         }
+        #else
+        self
+        #endif
     }
 }
 
