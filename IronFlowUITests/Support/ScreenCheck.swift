@@ -228,10 +228,6 @@ final class ScreenCheck {
     /// Scrolled to the end, the last piece is above what is fixed at the bottom.
     private func checkTheEnd(of screen: String, _ reading: Reading) {
         guard let last = reading.pieces.filter({ $0.scrolls && !$0.isInSidewaysRow }).max(by: { $0.frame.maxY < $1.frame.maxY }) else { return }
-        print("MEDIDA|\(screen)|fim em \(last.frame.maxY)|fixo em \(reading.bottom)|na frente \(isInFront(reading))|\(last.name)")
-        if last.frame.maxY > reading.bottom + 1, !isInFront(reading) {
-            for line in app.debugDescription.split(separator: "\n").prefix(400) where screen != "aviso-do-descanso" { print("ARVORE|\(screen)|\(line.prefix(170))") }
-        }
         if last.frame.maxY > reading.bottom + 1, isInFront(reading) {
             note(screen, "o fim fica coberto: \(last.name) até \(Self.number(last.frame.maxY)), o que é fixo começa em \(Self.number(reading.bottom))")
         }

@@ -38,11 +38,14 @@ struct HistorySessionScreen: View {
         _detail = State(initialValue: Self.isGone(session) ? nil : HistorySessionDetail(session))
     }
 
+    static let prova = UserDefaults.standard.integer(forKey: "prova-barra")
+
     var body: some View {
         content
             .navigationTitle(correction == nil ? Text(verbatim: detail?.name ?? "") : Text("Corrigir treino"))
             // While correcting, "Cancelar" takes the place of the back button, and the swipe back goes with it.
             .navigationBarBackButtonHidden(correction != nil)
+            .modifier(ProvaBarra(n: correction == nil ? 0 : Self.prova))
             .toolbar {
                 toolbarContent
             }
@@ -73,6 +76,49 @@ struct HistorySessionScreen: View {
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         if let correction {
+            if Self.prova == 3 {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancelar", systemImage: "xmark", action: cancel)
+                        .accessibilityIdentifier("history.correct.cancel")
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Salvar", systemImage: "checkmark", action: save)
+                        .disabled(correction.problem != nil)
+                        .accessibilityIdentifier("history.correct.save")
+                }
+            } else if #available(iOS 27.1, *), Self.prova == 5 {
+            ToolbarItem(placement: .cancellationAction) {
+                Button(action: cancel) {
+                    // In one line, as wide as the word: the bar would otherwise break it in two.
+                    Text("Cancelar")
+                        .scaledFont(15)
+                        .foregroundStyle(Theme.Colors.lightAccent)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("history.correct.cancel")
+                // On the button itself, so the question points to it.
+                .confirmationDialog(Text("Descartar as correções?"), isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
+                    Button("Descartar", role: .destructive, action: endCorrection)
+                    Button("Cancelar", role: .cancel) {}
+                }
+            }
+            .sharedBackgroundVisibility(.hidden)
+            .axisBehavior(.verticalPreferred) // DUO-API
+            ToolbarItem(placement: .confirmationAction) {
+                Button(action: save) {
+                    Text("Salvar").lineLimit(1).fixedSize(horizontal: Self.prova > 1, vertical: false)
+                }
+                .buttonStyle(CorrectionSaveButtonStyle())
+                .disabled(correction.problem != nil)
+                .accessibilityIdentifier("history.correct.save")
+            }
+            .sharedBackgroundVisibility(.hidden)
+            .axisBehavior(.verticalPreferred) // DUO-API
+            } else {
             ToolbarItem(placement: .cancellationAction) {
                 Button(action: cancel) {
                     // In one line, as wide as the word: the bar would otherwise break it in two.
@@ -95,13 +141,14 @@ struct HistorySessionScreen: View {
             .sharedBackgroundVisibility(.hidden)
             ToolbarItem(placement: .confirmationAction) {
                 Button(action: save) {
-                    Text("Salvar")
+                    Text("Salvar").lineLimit(1).fixedSize(horizontal: Self.prova > 1, vertical: false)
                 }
                 .buttonStyle(CorrectionSaveButtonStyle())
                 .disabled(correction.problem != nil)
                 .accessibilityIdentifier("history.correct.save")
             }
             .sharedBackgroundVisibility(.hidden)
+            }
         } else if detail != nil {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -248,6 +295,21 @@ private struct CorrectionSaveButtonStyle: ButtonStyle {
                 .opacity(configuration.isPressed ? 0.7 : 1)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
+        }
+    }
+}
+
+private struct ProvaBarra: ViewModifier {
+    let n: Int
+
+    func body(content: Content) -> some View {
+        if #available(iOS 27.1, *), n == 2 {
+            content.toolbarMinimizationBehavior(.never, for: .navigationBar)
+        } else if #available(iOS 27.1, *), n == 4 {
+            content
+                .toolbarVerticalBehavior(.disabled) // DUO-API
+        } else {
+            content
         }
     }
 }

@@ -25,8 +25,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {parte: onze, device: iPhone 11, image: macos-26, xcode: "26.6", build: 17F113, ios: "26.5"}
-          - {parte: treino, device: iPhone 17, image: xcode-27, xcode: "27.3", build: 27C47, ios: "27.2"}
+          - {parte: duo, device: iPhone Duo, image: xcode-27, xcode: "27.3", build: 27C47, ios: "27.3"}
     env:
       XCODE_PATH: /Applications/Xcode_${{ matrix.xcode }}.app
       XCODE_VERSION: ${{ matrix.xcode }}
@@ -39,12 +38,23 @@ jobs:
         with:
           persist-credentials: false
       - run: ci/select-xcode.sh
-      - run: xcrun simctl list devices available
+      - name: Nomes no SDK
+        run: |
+          sdk="$(xcrun --sdk iphonesimulator --show-sdk-path)"
+          find "$sdk/System/Library/Frameworks" "$sdk/System/Library/SubFrameworks" -name 'arm64-apple-ios-simulator.swiftinterface' -path '*SwiftUI*' 2>/dev/null | while read -r f; do
+            grep -nE -B3 'func toolbarVertical|func axisBehavior|func toolbarMinimizationBehavior|var toolbarVerticalEdge|struct ToolbarItemAxisBehavior|struct ToolbarVerticalBehavior' "$f" | cut -c1-260 | sed 's/^/SDK|/'
+          done || true
       - run: ci/create-simulator.sh
-      - run: ci/build-for-testing.sh
+      - name: Build
+        run: |
+          ci/build-for-testing.sh > build.txt 2>&1 && { echo "BUILD|com tudo"; exit 0; }
+          grep -E 'error:' build.txt | sort -u | head -20 | sed 's/^/BUILD|/'
+          sed -i '' '/DUO-API/d' IronFlow/Features/History/HistorySessionScreen.swift
+          ci/build-for-testing.sh > build.txt 2>&1 && { echo "BUILD|sem as formas 4 e 5"; exit 0; }
+          grep -E 'error:' build.txt | sort -u | head -20 | sed 's/^/BUILD|/'; exit 1
       - run: ci/boot-simulator.sh
       - run: sleep 60
-      - run: t=IronFlowUITests/ScreenSizeUITests; ci/prova.sh telas 2700 $t/testTheSession $t/testTheWorkouts $t/testTheHome $t/testTheSessionWithTheLargestText
+      - run: ci/prova.sh barra 3600 IronFlowUITests/ProvaBarraUITests
       - name: Imagens
         if: always()
         run: ci/imagens.sh
