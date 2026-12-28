@@ -28,7 +28,7 @@ final class ProvaBarraUITests: IronFlowUITestCase {
         continueAfterFailure = true
         fold(0)
         let size = largest ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : []
-        let app = launchOnTab("Histórico", seed: ["prototype-history-list"], extraArguments: periodNowArguments + size + ["-prova-barra", "\(n)"])
+        let app = launchOnTab("Histórico", seed: ["own-exercise:Puxada na Máquina Articulada:back:machine:lever:lats:biceps|upperBack", "prototype-history-list"], extraArguments: periodNowArguments + size + ["-prova-barra", "\(n)"])
         let name = "b\(n)\(largest ? "-maior" : "")"
         let row = app.buttons.matching(identifier: "history.session").firstMatch
         for _ in 0..<12 where !(row.exists && row.isHittable && row.frame.maxY < app.windows.firstMatch.frame.maxY - 60) {
