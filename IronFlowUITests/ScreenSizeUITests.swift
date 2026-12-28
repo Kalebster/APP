@@ -250,6 +250,9 @@ final class ScreenSizeUITests: IronFlowUITestCase {
         app.buttons["OK"].tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Keyboard still shown")
         try check.look(at: "corrigir")
+        // At the end of the list. The bar of the iPhone Duo left with the title, and "Salvar" was cut beside it.
+        XCTAssertTrue(app.buttons["history.correct.cancel"].isHittable, "\"Cancelar\" left with the list")
+        XCTAssertGreaterThan(app.buttons["history.correct.save"].frame.width, 74, "\"Salvar\" is cut")
         try check.close(app.buttons["history.correct.cancel"], "Corrigir treino")
 
         openTab("Ajustes", in: app)
