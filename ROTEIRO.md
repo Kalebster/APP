@@ -57,9 +57,9 @@ Regras de todas as rodadas:
 
 ### Rodada 1 — Base firme (a 1A e a 1B estão no Concluído)
 
-- 1C — Notas e esforço, e Séries avançadas (V10):
+- 1C — Notas, bi-set e tri-set, descanso por série, drop set e rest-pause (V10):
   - M3 — Nota fixa por exercício.
-  - Notas do treino e RPE/RIR por série.
+  - Nota do treino, ao concluir, no Histórico e em "Corrigir treino".
   - M7 — Bi-set e tri-set.
   - Descanso por série: cada série pode ter o próprio tempo de descanso (por exemplo, 1:30 nas primeiras e 3:00 na última), com o tempo do exercício como padrão.
   - M16 — Tipos de série drop set e rest-pause.
@@ -91,12 +91,13 @@ Regras de todas as rodadas:
   - Só em exercício com carga em kg; no treino, só antes da primeira série feita, com as séries já preenchidas. Ao concluir, o "Atualizar o treino?" oferece guardar o aquecimento, e as séries novas na frente não podem virar "carga nova" nas outras (usar a ligação de cada série com a do plano, com teste).
 - Parte da revisão de design de 21/12: nomes dos exercícios sem o equipamento no Histórico; distância dos títulos com link; unidade perto do número.
 - 2º PR — Mudanças do treino (aprovadas pelo dono em 23/12):
-  - No treino em andamento, só o exercício da vez fica aberto; os outros ocupam uma linha, com nome, séries e carga, e o próximo abre sozinho. Abrir outro não fecha o da vez: ficam dois abertos, e a seta do segundo fecha. Abrir um terceiro troca o segundo. Marcar uma série no segundo faz dele o da vez. Os de um bi-set abrem juntos.
+  - Os exercícios ficam todos abertos no treino em andamento, como hoje (dono, 29/12: saiu a ideia de um exercício aberto por vez).
   - Sai o pedido "Avisar quando o descanso acabar?" depois da 1ª série. O app oferece uma vez só, fora do treino, quando a pessoa escolhe um tempo de descanso ao montar o treino. "Sem timer" não pergunta, e quem já respondeu não é perguntado de novo.
-  - Aumentar o peso numa série válida, de falha ou rest-pause leva as válidas, de falha e rest-pause de baixo para o mesmo peso, no treino e no editor. Não mudam: as já feitas, as que já estavam mais pesadas e, no treino, as digitadas à mão. Ao baixar, nenhuma de baixo fica acima. Aquecimento e preparatória só puxam as do mesmo tipo que tinham a mesma carga; drop set não entra.
+  - Aumentar o peso numa série válida, de falha ou rest-pause leva as válidas, de falha e rest-pause de baixo para o mesmo peso, no treino e no editor. Não mudam: as já feitas, as que já estavam mais pesadas e, no treino, as digitadas à mão. Ao baixar, nenhuma de baixo fica acima. Aquecimento e preparatória só puxam as do mesmo tipo que tinham a mesma carga; drop set não entra. Mudança do dono em 29/12: o peso que passa para as séries de baixo vale só entre séries do mesmo tipo.
   - Resumo ao concluir, sempre: tempo, kg, séries, comparação com o último treino igual, boneco, recordes e compartilhar. O cartão "Concluído" do Início mostra os números, "Ver resumo", "Outro treino" e o próximo treino.
   - Histórico em duas partes, Evolução e Treinos, abrindo na Evolução.
-  - Editor do treino com os exercícios fechados numa linha, um aberto por vez, e "Iniciar" sempre à vista.
+  - Editor do treino com todos os exercícios abertos, como hoje, uma seta que fecha um (dono, 29/12), e "Iniciar" sempre à vista.
+  - O movimento ao marcar a série (dono, 29/12). A troca de tela fica a do próprio iOS: só conferir que nenhuma tela desliga a animação do sistema.
   - Os mesmos nomes de músculos nos filtros de Recordes, no Novo exercício e nas etiquetas dos treinos (Costas, Posteriores e Glúteos).
 
 ### Rodada 3 — Treino fora do app: tela bloqueada, Ilha Dinâmica (Live Activity) e widgets (M1 e M2)
@@ -133,6 +134,7 @@ Regras de todas as rodadas:
 - Meta por semana igual à programação ou um número escolhido (1 a 7), também pelo cartão da Programação semanal.
 - Treino sem exercícios: "Adicionar exercícios" no lugar de iniciar, no Início, na aba Treinos e no "Escolher treino".
 - "Meta de calorias" no lugar de "Calcular TMB". Sem peso ou altura, a calculadora diz o que falta e abre o campo, sem supor 80 kg e 180 cm.
+- A etiqueta "PADRÃO" dos tempos de descanso acompanha o "Descanso padrão", que de fábrica é "Sem timer" (dono, 29/12). Até lá ela fica em 1:30.
 - Volume do som do descanso (aprovado em 22/12): Baixo, Normal ou Alto. O iOS não deixa mudar o volume de um aviso, então cada som vai gravado em 3 volumes; com o app aberto, a sessão de áudio mistura com a música e respeita o modo silencioso. Vale também para as trocas de etapa do cardio intervalado.
 - Salvar como treino (aprovado em 22/12): ao concluir um treino livre, o app pergunta se quer guardar em Meus treinos e para de perguntar depois de 2 "Agora não" seguidos; no Histórico, pelo ⋯ do treino. Leva exercícios, ordem, tipos de série, cargas, descansos e grupos; as repetições feitas viram a meta. A pergunta vem depois da comemoração do recorde.
 - Duplicar treino (aprovado em 22/12): no ⋯ do treino, em Treinos e no editor. "Push 2" entra logo depois do original, sem cor e sem dia na Programação; mexer na cópia não muda o original.
@@ -184,6 +186,7 @@ Ideia 3 do dono; desenho no protótipo, aba Treinos › Cardio.
 - O cardio entra no backup e na planilha.
 - GPS (desenhado em 21/12): "Procurando o sinal do GPS…" até achar, com a distância em traço, e o aviso de sinal fraco. Com a localização aproximada, a folha "Localização exata desligada" oferece ligar só para aquele cardio ou a esteira.
 - Corrigir um cardio digitado (data, duração e distância); o medido pelo GPS e o do Apple Watch não mudam.
+- "Cardio na semana" como opção do Resumo rápido do Início (dono, 29/12).
 - "Trazer cardio do Saúde", nos Ajustes: entra no Histórico com "do Apple Watch" e as calorias medidas, sem repetir; apagar no app não apaga no Saúde.
 - Cardio na tela bloqueada e na Ilha: livre (tempo, distância, pace, Pausar) e intervalado (a contagem da etapa, Pausar, Pular). Finalizar fica só no app.
 
@@ -209,7 +212,9 @@ Ideia 3 do dono; desenho no protótipo, aba Treinos › Cardio.
 - Restaurar um backup atualiza também a conta.
 - Os dados também são validados no servidor.
 - Nenhuma chave de administrador no app, e o arquivo de configuração do servidor fora do repositório público.
+- Conferir a chegada do código por e-mail na caixa de entrada do Gmail, do Outlook e do iCloud (dono, 29/12).
 - Funcionar sem sinal e sincronizar depois, sem perder nem duplicar, inclusive com dois aparelhos; sincronizar só o que mudou e tentar de novo com espera crescente.
+- Sincronizar em lotes e comprimido; aviso ao dono se entrar ou sincronizar falhar muito (dono, 29/12).
 - Teste de carga no emulador do servidor.
 - Relatório de travamentos.
 - Avaliação do SDK do servidor (licença, tamanho e falhas conhecidas), com os alertas de dependências do GitHub ligados quando ele entrar.
@@ -280,6 +285,7 @@ Ideia 3 do dono; desenho no protótipo, aba Treinos › Cardio.
 - Skills e plugins (o dono instala antes da etapa): storekit.
 - Assinatura pela App Store (StoreKit), presa à conta e conferida no servidor pelos avisos da App Store: R$ 8,90 por mês ou R$ 69,90 por ano, com 2 semanas grátis para quem chega (decisões do dono, 21/12), "Restaurar compras" e "Gerenciar assinatura". Se a cobrança falhar, a pessoa continua usando enquanto a Apple tenta de novo (carência).
 - Um reembolso volta ao modo só leitura.
+- Uma compra de verdade antes de divulgar (dono, 29/12).
 - Sem assinatura, o histórico, os recordes e a exportação continuam liberados, só para ler; qualquer ação (iniciar ou montar treino, programação, cardio, corrigir o histórico, peso) abre a tela da assinatura, e um selo no Início lembra. Sempre liberados: restaurar compras, sair, apagar a conta e os dados, Fale com a gente, termos e privacidade. Os dados nunca são apagados.
 - A assinatura é sempre conferida com a Apple (transações assinadas do StoreKit), nunca por um valor salvo no iPhone.
 - Um único lugar inicia sessões (`RootView.startSession`): é ali que entra a conferência da assinatura.
@@ -301,15 +307,15 @@ Ideia 3 do dono; desenho no protótipo, aba Treinos › Cardio.
 - Projeto Android, com a mesma conta e a mesma sincronização (e a assinatura valendo nos dois).
 - Demonstração dos exercícios (só quando cobrir todos).
 
-Fora do plano: desafios entre amigos e feed social. Ideias avaliadas e não escolhidas: repetições por lado, mapa de recuperação e fotos de progresso.
+Fora do plano: desafios entre amigos, feed social e o esforço por série (RPE/RIR, "Quantas mais você faria?"; dono, 27/12). Ideias avaliadas e não escolhidas: repetições por lado, mapa de recuperação e fotos de progresso.
 
 ## Acabamentos
 
 Detalhes pequenos achados no caminho ficam aqui e não viram etapa sozinhos: cada um entra junto da próxima etapa que mexe naquela tela, com a aprovação do dono, como o resto do escopo.
 
-- Achados no iPhone SE (375 × 667), para conferir no app quando a etapa que cria cada tela chegar (na 1B-2, nenhuma das três existia ainda no app): com o teclado aberto, o campo da nota do exercício não pode ser espremido (quem rola é a folha); em "Compartilhar treino", o adesivo aparece inteiro, com a prévia mais baixa; em "Tipo da série", a linha "Descanso depois desta série" não é cortada.
-- Achados na auditoria do protótipo (22/12), para conferir no app quando a etapa mexer na tela: no iPhone de 375 pt, os três botões do gráfico do exercício ficam numa linha cada um; em "Corrigir treino", o campo da nota cresce com o texto; em "Última vez" e em "Descanso depois desta série", a explicação aparece inteira, sem reticências.
-- Botão principal desligado nas telas de antes da S4-C: o `SheetButton` primário das folhas de antes (por exemplo, "Salvar" do editor das métricas com o campo vazio) fica com opacidade 0,4 e o estilo `.plain`, que escurece o texto de novo e o deixa quase invisível (o "Adicionar" do seletor e as folhas novas já passaram ao `PrototypeButtonStyle` na lista base, e "Escolher treino" e a folha do dia da Programação na parte 2 do "Ajustar o treino na hora"; nas folhas de antes, basta `usesPrototypeStyle: true` no `SheetButton`). No protótipo, o botão branco inteiro fica a 35 % (`button:disabled { opacity: .35 }`), com o texto preto legível; o `PrototypeButtonStyle`, usado no formulário do exercício próprio e no "Restaurar" desde a S4-C, faz isso (achado do dono na S4-C).
+- Achados no iPhone SE (375 × 667), para conferir no app quando a etapa que cria cada tela chegar (na 1B-2, nenhuma das três existia ainda no app): em "Compartilhar treino", o adesivo aparece inteiro, com a prévia mais baixa.
+- Achados na auditoria do protótipo (22/12), para conferir no app quando a etapa mexer na tela: no iPhone de 375 pt, os três botões do gráfico do exercício ficam numa linha cada um; em "Última vez", a explicação aparece inteira, sem reticências.
+- Palavras quebradas no meio na maior letra, em 375 pt e no iPhone Duo fechado ("Variaç/ão", "SECU/NDÁR/IOS", "(opcion/al)", "Haltere/s"): só nos tamanhos de acessibilidade, o ícone, a etiqueta ou o boneco vai para cima do texto, em vez de ao lado (achado da 1B-2; resposta A do dono).
 - Medidas acima de 1 pt contra o protótipo, achadas na etapa Visual novo (screenshots do CI contra as referências do workflow "Referências do protótipo"). Na parte 2 do "Ajustar o treino na hora", com os mesmos dados, ficaram a até 1 pt: os cartões do resumo rápido (100 pt) e o "Programar semana" do Início, os cartões da grade e o "Nenhum treino ainda" de Treinos, o cartão da meta da Programação semanal, a barra de cima do seletor e as linhas do "Ordenar exercícios". O que fica:
   - Diferenças que vêm dos dados de exemplo, e não do app: o resumo rápido com "Adicionar" no lugar dos valores (1, 30, 31, 38, 53, 83 e outras), a semana sem plano ou com outros dias feitos (31, 50, 51, 54 e 83), o "HOJE" em outro treino e os grupos de Pernas (56 e 58), os kg e os descansos do editor, o primeiro exercício do treino em andamento com 3 séries em vez de 5 e os campos com o valor sugerido (63 a 69 e 107), e o fundo das folhas 172 e 173.
   - Editor do treino (75, 95 e 106): os textos das séries ficam 0,7 pt acima no primeiro cartão e 1,3 pt no segundo; os cartões e as linhas estão no lugar.
@@ -321,12 +327,7 @@ Detalhes pequenos achados no caminho ficam aqui e não viram etapa sozinhos: cad
   - Exercícios próprios (120 a 125), achadas na S4-C (a linha dos textos de 12 pt em duas linhas foi acertada na lista base):
     - folha dos músculos (120): no protótipo os chips aparecem com letra de uns 13,6 px, embora o CSS diga 13 px; no app (13 pt, como o CSS) cabem mais chips por linha, a folha tem uma linha de chips a menos e começa mais abaixo, e "Concluir" fica 15 pt mais abaixo. Decisão do dono na S4-C: fica 13 pt, como o CSS; a diferença vem do desenho da SF Pro no WebKit do Mac, sem o tracking do iOS, e não do tamanho;
     - exercício próprio de nome longo (123 e 124): o título em duas linhas (aceito pelo dono) desce o resto de 2,3 a 4 pt (medido de novo na lista base); em Meus (125) e em 71, o nome longo quebra em duas linhas no app (regra do app) e termina em "…" no protótipo.
-- "Remover série" da folha do tipo, no treino em andamento: ao remover a série que começou o descanso, o descanso continua (o "Apagar" do deslizar já encerra o descanso e limpa o aviso de descanso pronto, como pede o protótipo). Achado do /code-review na parte 2 do "Ajustar o treino na hora"; vem de antes da etapa.
-- Histórico, medidas acima de 1 pt contra o protótipo v84 (resposta B do dono ao 2º relatório do PR #47), para a próxima etapa que mexer no Histórico. Δ = app − protótipo, em 402 pt:
-  - detalhe do treino (156): título −2,7; data −1,7; cartões de exercício +1 pt a cada um (97,3 × 97 de altura e 10,7 × 10 entre eles), de +1,7 no 2º até +4,7 no 5º;
-  - "Desde o começo" (152, 153, 185 e 186): a linha embaixo do número +1,4 e o cartão 1,3 pt mais alto;
-  - as diferenças dos títulos das folhas (Mês, Ano, filtro e tipo da série) vêm das folhas nativas do iOS: o protótipo vai copiar o app.
-- Detalhe do treino (156): o número da série válida não tem círculo; no protótipo tem um círculo cinza (resposta J do dono ao 2º relatório do PR #47).
+- As diferenças dos títulos das folhas do Histórico (Mês, Ano, filtro e tipo da série) e do título do detalhe do treino (156, −3) vêm das folhas e da barra nativas do iOS: o protótipo vai copiar o app.
 - Folha Personalizar do Início, com 3 indicadores marcados: as outras opções ficam a 40 % e o texto pequeno perde contraste (1,9:1). No protótipo, o texto fica a 70 %, com a descrição em #8E8E93, e só o círculo continua apagado (rodada 4).
 
 ## Pendências da vistoria
@@ -398,5 +399,9 @@ Detalhes pequenos achados no caminho ficam aqui e não viram etapa sozinhos: cad
 - Respostas ao relatório da parte 2 do "Ajustar o treino na hora" (PR #45, 11/12): cada série do treino guarda a série do plano de onde veio, e cada exercício do treino o exercício que o plano tinha ali no começo (campos do V9, ainda não lançado); o "Atualizar o treino" compara por essa ligação e com o plano do começo do treino, e o que mudou no plano durante o treino não volta como mudança (1A e 2A); sem carga no plano, o texto mostra "— → 20 kg". "Ordenar segurando" com o exercício sob o dedo, soltar no lugar sem mudar a ordem e a lista rolando sozinha perto das bordas, com o VoiceOver nas setas: diferença proposital do protótipo, que o dono atualiza depois do merge (3B). Ficam o "Desfazer a troca de dia" depois que o dia de origem passou (4A), a borda branca a 55 % da região aberta (5A), a linha do treino movido escondida quando o treino de hoje já foi feito e o "Não há mais dias nesta semana" com os dias seguintes em trocas (7A). Os grupos da folha do dia da Programação em #9B9BA1 (6A). O job das larguras (375 e 430 pt) roda também deslizar, mover, M4 e ordenar segurando, com prazo de 75 min, e começa depois do "Unit tests and Release", para as 3 partes começarem primeiro no limite de 5 máquinas macOS do plano grátis (8A). A linha "Programação semanal" continua escondida no Treinos sem treino; o dono atualiza o protótipo (9A).
 - Ordem das 10 rodadas (dono, 21/12): o Cardio vem antes da Conta. A sincronização é feita uma vez só, com todos os dados prontos, e o que custa dinheiro fica para mais perto do lançamento.
 - Ícone e logo (dono, 22/12): o F inclinado de três faixas. Ícone do app em 4 cores (Escuro, Sombra, Claro e Noite); dentro do app, o F solto, branco, sem quadrado. O haltere continua só como símbolo de exercício.
+- iPhone Duo aberto (resposta do dono à 1B-2): aceito como está, com o conteúdo numa coluna no meio. Um desenho próprio fica para depois do lançamento.
+- Bi-set e tri-set (dono, 29/12): ao ordenar, os exercícios do grupo que continuam vizinhos seguem juntos; se não sobrar grupo, ele é desfeito, com aviso. Substituir um exercício no treino em andamento, com séries feitas, conta o antigo e o novo como um lugar só no grupo.
+- Regra do descanso, nesta ordem (dono, 29/12): meio da rodada de um grupo (nenhum), a próxima é drop set (nenhum), a próxima é rest-pause (15 s), o tempo da série, o tempo do exercício; depois da última série do treino, nenhum. Fora de um grupo, "a próxima" é a série seguinte do mesmo exercício.
+- Série nova depois de um aquecimento ou de uma preparatória (dono, 29/12): nasce válida, com a carga e as repetições da última série válida do exercício; sem nenhuma, vazia.
 - As 10 ideias da vistoria das telas (dono, 23/12) foram aprovadas com mudanças e estão nas rodadas 2, 4 e 5. Ficaram de fora os Ajustes em páginas, a sugestão de carga e a barra em cima do teclado.
 - Lançamento como pessoa física, com o TestFlight e a App Store só quando o dono pedir.
