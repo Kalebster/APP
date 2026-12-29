@@ -183,7 +183,8 @@ struct ExerciseService {
     }
 
     /// Applies the removal rules: built-in → error; with history → archived; without → deleted. Either
-    /// way the exercise leaves its planned workouts, whose other exercises are renumbered; the history
+    /// way the exercise leaves its planned workouts, whose other exercises are renumbered and whose group ends
+    /// when only one is left in it; the history
     /// keeps the name of its day. Only when `confirmedWorkoutIDs` are exactly the workouts affected now
     /// (the ones the user was shown); otherwise `confirmationRequired` is thrown with the current list and
     /// nothing changes.
@@ -203,8 +204,12 @@ struct ExerciseService {
         let removedItems = exercise.workoutExercises
         let removedIDs = Set(removedItems.map(\.id))
         for workout in workouts {
-            let remaining = workout.orderedExercises.filter { !removedIDs.contains($0.id) }
+            // The groups as `WorkoutService.removeExercise` leaves them.
+            let items = workout.orderedExercises
+            ExerciseGroups.settle(items, at: timestamp)
+            let remaining = items.filter { !removedIDs.contains($0.id) }
             SortIndexing.renumber(remaining, at: timestamp)
+            ExerciseGroups.settle(remaining, at: timestamp)
             workout.updatedAt = timestamp
         }
         for item in removedItems {

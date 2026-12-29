@@ -134,6 +134,27 @@ struct GroupedExercisesTests {
         #expect(planned == "---")
     }
 
+    @Test("An exercise of the person's own deleted from the library leaves its group, and does not put together the two around it")
+    func deletingTheExercise() throws {
+        try join(0, 1)
+        let first = try #require(workout.orderedExercises[0].exercise)
+        try harness.exercises.remove(first, confirmedWorkoutIDs: [workout.id])
+        #expect(planned == "aa-")
+        let second = try #require(workout.orderedExercises[0].exercise)
+        try harness.exercises.remove(second, confirmedWorkoutIDs: [workout.id])
+        #expect(planned == "--")
+    }
+
+    @Test("Deleting from the library the exercise between two that an order not finished took apart does not put them together")
+    func deletingAfterAnOrderNotFinished() throws {
+        try join(0)
+        try harness.workouts.moveExercises(in: workout, fromOffsets: [0], toOffset: 3)
+        #expect(planned == "a-a-")
+        let between = try #require(workout.orderedExercises[1].exercise)
+        try harness.exercises.remove(between, confirmedWorkoutIDs: [workout.id])
+        #expect(planned == "---")
+    }
+
     @Test("Replacing keeps the group")
     func replacing() throws {
         try join(0)

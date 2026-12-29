@@ -848,7 +848,7 @@ struct MigrationTests {
         #expect(try version10Snapshot(context) == added)
     }
 
-    @Test("A version 9 store with 3 years of training migrates to version 10 with every value it had, in a measured time")
+    @Test("A version 9 store with 3 years of training, a plan and a session in progress migrates to version 10 with every value it had, in a measured time")
     func v9StoreWithThreeYearsMigrates() throws {
         let directory = try makeTemporaryDirectory()
         defer { removeTemporaryDirectory(directory) }
@@ -856,10 +856,14 @@ struct MigrationTests {
         // As in the test of version 8: four sessions a week for 3 years, each with 5 exercises of 5 sets.
         let sessionCount = 3 * 52 * 4
         let sets: [(Double, Int, SetType)] = [(30, 12, .warmup), (60, 10, .working), (60, 9, .working), (60, 8, .working), (55, 12, .failure)]
-        let totals = SessionTotals(doneSetCount: 20, doneRepCount: 195, exerciseCount: 5, volumeKg: 5 * (60 * 27 + 55 * 12))
+        var history: [String] = []
+        var details: [String] = []
+        var activeID = UUID()
         do {
             let container = try makeStore(of: SchemaV9.self, at: storeURL)
             let context = container.mainContext
+            // A workout planned, one finished from it and one in progress, besides the 3 years.
+            activeID = FrozenV9Graph.insert(into: context).active.id
             let exercises = (1...5).map { SchemaV9.Exercise(name: "Exercício \($0)", muscleGroup: .chest, isCustom: true) }
             for exercise in exercises {
                 context.insert(exercise)
@@ -871,17 +875,19 @@ struct MigrationTests {
                 session.endedAt = start.addingTimeInterval(3_600)
                 session.dayKey = TrainingDay.key(for: start, in: .gmt)
                 session.timeZoneIdentifier = "GMT"
-                session.doneSetCount = totals.doneSetCount
-                session.doneRepCount = totals.doneRepCount
-                session.exerciseCount = totals.exerciseCount
-                session.volumeKg = totals.volumeKg
+                // Another load in each of 40 sessions in a row, so a set in the wrong one would show.
+                let extra = Double(index % 40)
+                session.doneSetCount = 20
+                session.doneRepCount = 195
+                session.exerciseCount = 5
+                session.volumeKg = 5 * ((60 + extra) * 27 + (55 + extra) * 12)
                 for (position, exercise) in exercises.enumerated() {
                     let performed = SchemaV9.SessionExercise(sortIndex: position, exerciseNameSnapshot: exercise.name, muscleGroupSnapshot: .chest)
                     context.insert(performed)
                     performed.session = session
                     performed.exercise = exercise
                     for (setIndex, values) in sets.enumerated() {
-                        let log = SchemaV9.SetLog(sortIndex: setIndex, weightKg: values.0, reps: values.1, setType: values.2)
+                        let log = SchemaV9.SetLog(sortIndex: setIndex, weightKg: values.0 + extra, reps: values.1, setType: values.2)
                         context.insert(log)
                         log.sessionExercise = performed
                         log.isCompleted = true
@@ -890,6 +896,8 @@ struct MigrationTests {
                 }
             }
             try context.save()
+            history = try frozenV9HistorySnapshot(context)
+            details = try frozenV9DetailSnapshot(context)
         }
         #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v9, "Not a version 9 store")
 
@@ -902,13 +910,14 @@ struct MigrationTests {
         print("Medição|Migração da versão 9 para a 10 com 3 anos (\(sessionCount) treinos, \(sessionCount * 25) séries)|\(milliseconds)")
 
         let context = migrated.mainContext
-        let sessions = try context.fetch(FetchDescriptor<Session>())
-        #expect(sessions.count == sessionCount)
-        #expect(sessions.allSatisfy { SessionTotals(recordedIn: $0) == totals })
-        #expect(sessions.allSatisfy { $0.note == nil && $0.timeZoneIdentifier == "GMT" })
-        #expect(try context.fetchCount(FetchDescriptor<SessionExercise>()) == sessionCount * 5)
-        #expect(try context.fetchCount(FetchDescriptor<SetLog>()) == sessionCount * 25)
-        #expect(try context.fetchCount(FetchDescriptor<SetLog>(predicate: #Predicate { $0.isCompleted && $0.restSeconds == nil })) == sessionCount * 25)
+        // Every record, value and link, as `Bool`: a difference would print the whole history.
+        #expect(try context.fetchCount(FetchDescriptor<Session>()) == sessionCount + 2)
+        let isHistoryKept = try historySnapshot(context) == history
+        #expect(isHistoryKept, "A record of the 3 years changed")
+        let areDetailsKept = try (detailSnapshot(context) + sessionRecordsSnapshot(context)).sorted() == details
+        #expect(areDetailsKept, "A rest, type, total, day or link of the 3 years changed")
+        try expectNothingOfVersion10(in: context)
+        #expect(try fetchSession(id: activeID, in: context)?.isActive == true)
         #expect(try storeFingerprint(at: storeURL) == FrozenSchemaFingerprints.v10, "Store not migrated to version 10")
     }
 

@@ -143,6 +143,7 @@ Regras de todas as rodadas:
 ### Rodada 5 — Exercícios
 
 - Lista nova, com 111 exercícios (aprovada pelo dono em 23/12): os parecidos viram um só (Tríceps na Polia, Crossover, Remada Baixa, Rosca Direta e Rosca de Punho), entram 10, e cada músculo tem famílias, do mais comum para o menos comum. A migração muda o exercício base e a variação; o histórico, os recordes e o nome da combinação ficam. Só o "Crucifixo Alto e Baixo (Polia)" muda de nome, para Crossover, com o nome antigo como apelido na busca.
+  - Nas junções, as notas dos dois exercícios ficam uma embaixo da outra e, acima de 200 letras, o fim é cortado: decidir no plano o que fazer com uma nota mais longa.
 - Tela nova de Exercícios (aprovada em 23/12), na aba e no seletor: os 12 bonecos dos músculos ficam sempre no lugar, e o tocado ganha o contorno e mostra a lista embaixo; equipamento num botão ao lado da busca; a busca acha pela variação e abre já nela; só os equipamentos comuns, com os outros em "Mais". Sai o filtro por regiões.
 - No seletor de um treino de plano pronto, os músculos dele vêm primeiro, sem nada marcado. Histórico vazio com uma mensagem só, no lugar de zeros.
 - Os 8 que voltam: Abdominal Remador, Escalador e Caminhada Lateral (exercícios base) e as variações Afundo Reverso e Lateral, Rosca Martelo Alternada, Puxada Atrás da Nuca e Desenvolvimento Atrás da Nuca. O exercício próprio com o nome de uma combinação nova é juntado a ela, sem perder nada.
@@ -249,6 +250,7 @@ Ideia 3 do dono; desenho no protótipo, aba Treinos › Cardio.
 - Regressão completa, uso offline, acessibilidade e desempenho.
 - Rodada manual dos tamanhos (375 × 812, 390 × 844, 393 × 852, 414 × 896, 420 × 912, 428 × 926, 430 × 932 e o iPhone Duo), que não estão no CI de todo dia: uma vez antes do TestFlight e outra antes do lançamento (dono, 24/12).
 - Build Release, tamanho do app e envio ao TestFlight.
+- No primeiro envio ao TestFlight, a V10 congela: `isLastVersionOpen` passa a `false` (`HistoricalStoreSupport.swift`), e toda mudança de banco depois disso é uma versão nova.
 - `ITSAppUsesNonExemptEncryption` no projeto, para a Apple não perguntar sobre criptografia a cada envio.
 - Nenhuma tela 'em breve' no envio à Apple, porque a revisão costuma recusar.
 - Conferir no iPhone de verdade a seleção de texto com toque duplo e a lupa nos campos de série do editor (o CI não testa).
