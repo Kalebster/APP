@@ -59,7 +59,7 @@ struct WorkoutEditorView: View {
     /// The exercise whose rest was chosen in the sheet, outlined once the sheet has closed.
     @State private var chosenRest: UUID?
     /// The exercise whose screen "Ver exercício" opened.
-    @State private var shownExercise: Exercise?
+    @State private var shownExercise: ShownExercise?
     /// The exercise "Substituir exercício" replaces, while its picker is open.
     @State private var swapTarget: SwapTarget?
     /// Set right before the workout is deleted, so the view stops reading it.
@@ -238,8 +238,8 @@ struct WorkoutEditorView: View {
                 rootFeedback?.show(ExerciseSwap.notice(newName: exercise.name, keepsDoneSets: false))
             }
         }
-        .navigationDestination(item: $shownExercise) { exercise in
-            ExerciseDetailView(exercise: exercise, origin: .workout(name: workout.name))
+        .navigationDestination(item: $shownExercise) { shown in
+            ExerciseDetailView(exercise: shown.exercise, origin: .workout(name: workout.name))
         }
         .sheet(isPresented: $isRenaming) {
             WorkoutNameSheet(title: "Renomear treino", initialName: workout.name) { name in
@@ -854,7 +854,7 @@ struct WorkoutEditorView: View {
     private func showExercise(of item: WorkoutExercise) {
         focusedField = nil
         guard commitAll() else { return }
-        shownExercise = item.exercise
+        shownExercise = ShownExercise(item.exercise)
     }
 
     /// "Substituir exercício": the typed values are saved first, as for "Ver exercício"; the picker opens on
