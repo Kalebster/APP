@@ -210,9 +210,9 @@ struct SessionExerciseCard: View {
         let doneText = sets.count == 1
             ? String(localized: "\(done) de 1 série")
             : String(localized: "\(done) de \(sets.count) séries")
-        let group = String(localized: performed.muscleGroupSnapshot.displayName)
-        // Only warm-up or feeder sets: nothing after the group.
-        let detail = summary.isEmpty ? group : "\(group) · \(summary)"
+        let muscleGroup = String(localized: performed.muscleGroupSnapshot.displayName)
+        // Only warm-up or feeder sets: nothing after the muscle group.
+        let detail = summary.isEmpty ? muscleGroup : "\(muscleGroup) · \(summary)"
         let spoken = summary.isEmpty ? doneText : "\(doneText), \(summary)"
         return Button(action: onOpenOrClose) {
             HStack(spacing: 10) {

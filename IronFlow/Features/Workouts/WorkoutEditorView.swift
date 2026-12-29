@@ -726,7 +726,8 @@ struct WorkoutEditorView: View {
         focusedField = nil
         commitAll()
         do {
-            guard try withAnimation({ try service.joinWithNext(item) }) else { return }
+            let hasJoined = try withAnimation { try service.joinWithNext(item) }
+            guard hasJoined else { return }
             let items = workout.orderedExercises
             guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
             let groups = items.map(\.groupEntry)
@@ -744,7 +745,8 @@ struct WorkoutEditorView: View {
         focusedField = nil
         commitAll()
         do {
-            guard try withAnimation({ try service.leaveGroup(item) }) else { return }
+            let hasLeft = try withAnimation { try service.leaveGroup(item) }
+            guard hasLeft else { return }
             rootFeedback?.show(String(localized: "Separado do grupo"))
         } catch {
             errorMessage = UserFacingError.message(for: error)
