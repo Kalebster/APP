@@ -73,12 +73,7 @@ struct SessionCorrectionForm: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .keyboardOK(isTyping: focus != nil) {
-            focus = nil
-        }
-        .screenBackground()
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("history.correct")
+        .modifier(OKForaDoGrupo(isTyping: focus != nil) { focus = nil })
         .sheet(item: $typeSheet) { target in
             CorrectionSetTypeSheet(
                 number: target.number,
@@ -553,5 +548,27 @@ private struct CorrectionRoundButton<Label: View>: View {
             .background(fill, in: Circle())
             .padding(extra)
             .contentShape(Rectangle())
+    }
+}
+
+/// PROVA (temporária): na variante 6, o OK fica fora do grupo de acessibilidade da tela.
+private struct OKForaDoGrupo: ViewModifier {
+    let isTyping: Bool
+    let onOK: @MainActor () -> Void
+
+    func body(content: Content) -> some View {
+        if okVariante == 6 {
+            content
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("history.correct")
+                .keyboardOK(isTyping: isTyping, onOK: onOK)
+                .screenBackground()
+        } else {
+            content
+                .keyboardOK(isTyping: isTyping, onOK: onOK)
+                .screenBackground()
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("history.correct")
+        }
     }
 }

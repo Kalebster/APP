@@ -25,22 +25,60 @@ extension View {
     }
 }
 
+/// PROVA (temporária): o desenho do OK escolhido com `-ok-variante <n>`.
+let okVariante: Int = {
+    let arguments = ProcessInfo.processInfo.arguments
+    guard let index = arguments.firstIndex(of: "-ok-variante"), arguments.indices.contains(index + 1) else { return 0 }
+    return Int(arguments[index + 1]) ?? 0
+}()
+
 private struct KeyboardOK: ViewModifier {
     let isTyping: Bool
     let onOK: @MainActor () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     func body(content: Content) -> some View {
-        content.safeAreaInset(edge: .bottom, spacing: 0) {
-            Color.clear
-                .frame(height: height)
-                .allowsHitTesting(false)
+        switch okVariante {
+        case 5:
+            content.safeAreaInset(edge: .bottom, spacing: 0) {
+                room.accessibilityElement(children: .contain)
+            }
+        case 7:
+            content.safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 0) {
+                    Color.clear.frame(height: max(0, height - KeyboardOKMetrics.height))
+                    if isTyping {
+                        HStack(spacing: 0) {
+                            Spacer(minLength: 0)
+                            button
+                        }
+                    }
+                }
+            }
+        case 9:
+            content
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    Color.clear.frame(height: height).allowsHitTesting(false)
+                }
                 .overlay(alignment: .bottomTrailing) {
                     if isTyping {
                         button
                     }
                 }
+        default:
+            content.safeAreaInset(edge: .bottom, spacing: 0) { room }
         }
+    }
+
+    private var room: some View {
+        Color.clear
+            .frame(height: height)
+            .allowsHitTesting(false)
+            .overlay(alignment: .bottomTrailing) {
+                if isTyping {
+                    button
+                }
+            }
     }
 
     private var height: CGFloat {
@@ -48,20 +86,30 @@ private struct KeyboardOK: ViewModifier {
         return KeyboardOKMetrics.height + (dynamicTypeSize.isAccessibilitySize ? KeyboardOKMetrics.accessibilityGap : KeyboardOKMetrics.gap)
     }
 
-    /// Like the system's bars, it does not grow with the text: a long press shows it larger.
-    private var button: some View {
-        Button(action: onOK) {
-            Text("OK")
-                .font(.system(size: KeyboardOKMetrics.textSize))
-                .foregroundStyle(.tint)
-                .frame(width: KeyboardOKMetrics.width, height: KeyboardOKMetrics.height)
-                .contentShape(Capsule())
+    private var label: some View {
+        Text("OK")
+            .font(.system(size: KeyboardOKMetrics.textSize))
+            .foregroundStyle(.tint)
+            .frame(width: KeyboardOKMetrics.width, height: KeyboardOKMetrics.height)
+            .contentShape(Capsule())
+    }
+
+    @ViewBuilder
+    private var drawn: some View {
+        switch okVariante {
+        case 1: Button(action: onOK) { label }.buttonStyle(.plain).glassEffect(.regular, in: Capsule())
+        case 2: Button(action: onOK) { label }.buttonStyle(.plain).background(Color.gray, in: Capsule())
+        case 3: Button(action: onOK) { label.padding(-8) }.buttonStyle(.glass).buttonBorderShape(.capsule)
+        case 8: Button(action: onOK) { label.glassEffect(.regular.interactive(), in: Capsule()) }.buttonStyle(.plain)
+        default: Button(action: onOK) { label }.buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule())
         }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: Capsule())
-        .accessibilityShowsLargeContentViewer()
-        .accessibilityIdentifier("keyboard.ok")
-        // The system's margin: 16, or 20 on the widest iPhones.
-        .scenePadding(.trailing)
+    }
+
+    private var button: some View {
+        drawn
+            .accessibilityShowsLargeContentViewer()
+            .accessibilityIdentifier("keyboard.ok")
+            .accessibilitySortPriority(okVariante == 4 ? 1 : 0)
+            .scenePadding(.trailing)
     }
 }

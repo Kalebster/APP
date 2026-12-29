@@ -215,7 +215,8 @@
       "WorkoutUITests/testRemoveExerciseCancelAndConfirm": 38.8,
       "WorkoutUITests/testReorderExercises": 69.2,
       "WorkoutUITests/testTheLongestExerciseNameWrapsInTwoLines": 87.1,
-      "WorkoutsScreenUITests/testEmptyStateOffersCreatingAndTheFreeWorkout": 12.9
+      "WorkoutsScreenUITests/testEmptyStateOffersCreatingAndTheFreeWorkout": 12.9,
+      "OKVariantUITests/testWhichOKIsWithinReach": 600.0
     }
   },
   "separate": {
