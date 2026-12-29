@@ -78,6 +78,8 @@ struct SessionCorrection: Equatable, Sendable {
     var dayKey: String
     /// The duration in whole minutes, as typed.
     var durationText: String
+    /// "Nota do treino", as typed; empty is no note.
+    var noteText: String
     var exercises: [ExerciseEntry]
     /// The exercises taken out with their trash button: they are deleted with every set they have.
     private(set) var removedExerciseIDs: Set<UUID> = []
@@ -89,13 +91,14 @@ struct SessionCorrection: Equatable, Sendable {
     /// The time zone the session started in, which gives its day.
     let timeZone: TimeZone
 
-    init(original: Timing, timeZone: TimeZone, exercises: [ExerciseEntry]) {
+    init(original: Timing, timeZone: TimeZone, exercises: [ExerciseEntry], note: String? = nil) {
         self.original = original
         self.timeZone = timeZone
         self.exercises = exercises
         dayKey = original.dayKey
         originalDurationText = Self.minutesText(original.endedAt.timeIntervalSince(original.startedAt))
         durationText = originalDurationText
+        noteText = note ?? ""
     }
 
     /// The minutes a duration shows: whole minutes, at least 1, as the session's detail.
@@ -267,7 +270,8 @@ extension SessionCorrection {
         self.init(
             original: Timing(startedAt: session.startedAt, endedAt: end, dayKey: session.dayKey),
             timeZone: session.timeZone,
-            exercises: exercises
+            exercises: exercises,
+            note: session.note
         )
     }
 }

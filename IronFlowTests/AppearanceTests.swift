@@ -70,6 +70,9 @@ struct AppearanceTests {
             ("WarmupSet", [0xF5, 0xB8, 0x3D], 100),
             ("FeederSet", [0xA9, 0x8B, 0xF5], 100),
             ("FailureSet", [0xF3, 0x63, 0x67], 100),
+            ("DropSet", [0xFF, 0x8A, 0x3D], 100),
+            ("RestPauseSet", [0xFF, 0x6F, 0xAE], 100),
+            ("ExerciseGroup", [0x30, 0xD5, 0xC8], 100),
             // The lock screen drawn in "Avisar quando o descanso acabar?".
             ("LockScreenTop", [0x2C, 0x2C, 0x30], 100),
             ("LockScreenMiddle", [0x14, 0x14, 0x16], 100),

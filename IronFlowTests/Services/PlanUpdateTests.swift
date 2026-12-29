@@ -251,7 +251,7 @@ struct PlanUpdateTests {
             PlanUpdate.DoneSet(setType: .working, weightKg: nil, reps: 12),
             PlanUpdate.DoneSet(setType: .working, weightKg: 10, reps: 10),
         ]
-        let kind = PlanUpdate.Kind.newExercise(exerciseID: dips.id, restSeconds: RestDuration.defaultSeconds, sets: sets)
+        let kind = PlanUpdate.Kind.newExercise(exerciseID: dips.id, restSeconds: RestDuration.noTimer, sets: sets)
         #expect(update.changes[0].kind == kind)
     }
 

@@ -40,6 +40,19 @@ struct ExerciseService {
         self.libraryMarker = libraryMarker ?? .app
     }
 
+    // MARK: - Note
+
+    /// "Nota do exercício": of a library exercise or of one of the user's own, shown in every workout that has
+    /// it. Kept without the spaces around it, at most `NoteRules.exerciseLimit` characters; empty erases it.
+    func setNote(_ text: String, of exercise: Exercise) throws {
+        let note = NoteRules.stored(text, limit: NoteRules.exerciseLimit)
+        guard exercise.note != note else { return }
+
+        exercise.note = note
+        exercise.updatedAt = now()
+        try context.saveOrRollback()
+    }
+
     // MARK: - Create and edit
 
     /// Creates an exercise of the user's own from `draft`, once every rule of `validated(_:ignoring:)` holds.

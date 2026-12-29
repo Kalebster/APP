@@ -63,6 +63,18 @@ enum SetType: String, CaseIterable, Sendable {
         }
     }
 
+    /// The types of the editor's legend for a workout whose sets have the types `used`: the first four always,
+    /// a drop set and a rest-pause only when it uses them.
+    static func legend(using used: some Sequence<SetType>) -> [SetType] {
+        let used = Set(used)
+        return allCases.filter { type in
+            switch type {
+            case .warmup, .feeder, .working, .failure: true
+            case .dropSet, .restPause: used.contains(type)
+            }
+        }
+    }
+
     /// The type of a new set that comes after a set of this type ("+ Adicionar série"): a working set after a
     /// warm-up or feeder set, the same type after the others.
     var typeOfCopy: SetType {

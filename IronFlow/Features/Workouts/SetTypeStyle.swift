@@ -1,14 +1,16 @@
 import SwiftUI
 
 extension SetType {
-    /// The color of the number of a set of this type: yellow, lilac, the light gray of a working set,
-    /// or red.
+    /// The color of the number of a set of this type: yellow, lilac, the light gray of a working set, red,
+    /// orange or pink.
     var numberColor: Color {
         switch self {
         case .warmup: Theme.Colors.warmupSet
         case .feeder: Theme.Colors.feederSet
         case .working: Theme.Colors.mediumText
         case .failure: Theme.Colors.failureSet
+        case .dropSet: Theme.Colors.dropSet
+        case .restPause: Theme.Colors.restPauseSet
         }
     }
 
@@ -20,6 +22,8 @@ extension SetType {
         case .feeder: Theme.Colors.feederSet.opacity(0.17)
         case .working: Theme.Colors.unplannedDayBackground
         case .failure: Theme.Colors.failureSet.opacity(0.16)
+        case .dropSet: Theme.Colors.dropSet.opacity(0.16)
+        case .restPause: Theme.Colors.restPauseSet.opacity(0.16)
         }
     }
 }
@@ -53,13 +57,16 @@ struct SetNumberSquare: View {
 }
 
 /// The legend of the set types, above the exercises of the workout editor: a 9-point dot in each
-/// type's color and its name, 12 points apart. It wraps with large text. VoiceOver reads it once.
+/// type's color and its name, 12 points apart. "Drop set" and "Rest-pause" are there only when the workout
+/// uses them (`SetType.legend(using:)`). It wraps with large text. VoiceOver reads it once.
 struct SetTypeLegend: View {
+    /// The types shown, in order.
+    let types: [SetType]
     @ScaledMetric(relativeTo: .caption2) private var dotSide: CGFloat = 9
 
     var body: some View {
         FlowLayout(spacing: 12) {
-            ForEach(SetType.allCases, id: \.self) { (type: SetType) in
+            ForEach(types, id: \.self) { (type: SetType) in
                 HStack(spacing: 5) {
                     Circle()
                         .fill(type.numberColor)
@@ -78,7 +85,7 @@ struct SetTypeLegend: View {
 
     /// "Tipos de série: Aquecimento, Preparatória, Válida, Falha".
     private var accessibilityText: String {
-        let names = SetType.allCases.map { String(localized: $0.displayName) }.joined(separator: ", ")
+        let names = types.map { String(localized: $0.displayName) }.joined(separator: ", ")
         return String(localized: "Tipos de série: \(names)")
     }
 }

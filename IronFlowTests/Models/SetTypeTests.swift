@@ -43,6 +43,13 @@ struct SetTypeTests {
         #expect(SetType.allCases.filter(\.countsTowardTarget) == [.working, .failure, .dropSet, .restPause])
     }
 
+    @Test("The legend always has the first four types, and a drop set or a rest-pause only when the workout uses them")
+    func legend() {
+        #expect(SetType.legend(using: []) == [.warmup, .feeder, .working, .failure])
+        #expect(SetType.legend(using: [.working, .restPause]) == [.warmup, .feeder, .working, .failure, .restPause])
+        #expect(SetType.legend(using: [.restPause, .dropSet, .working]) == SetType.allCases)
+    }
+
     @Test("A copy of a warm-up or feeder set is a working set; the others keep their type")
     func typeOfCopy() {
         #expect(SetType.allCases.map(\.typeOfCopy) == [.working, .working, .working, .failure, .dropSet, .restPause])

@@ -241,7 +241,7 @@ struct WorkoutEditorView: View {
             .editorRow(top: 0, bottom: 0)
         } else {
             // 14 below the title and above the cards, the gap between the blocks of the model's editor.
-            SetTypeLegend()
+            SetTypeLegend(types: SetType.legend(using: setsByItem.joined().map(\.setType)))
                 .editorRow(top: 0, bottom: 14)
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                 exerciseCard(item, sets: setsByItem[index], canReorder: items.count > 1)

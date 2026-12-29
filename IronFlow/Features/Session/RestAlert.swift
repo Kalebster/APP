@@ -88,16 +88,12 @@ enum RestAlertText {
         String(localized: "Descanso acabou")
     }
 
-    /// "Próxima: Supino Reto com Barra · série 2 de 5": the first set not done, in the session's order
-    /// (`SessionProgress`). `nil` when every set is done. `sets` holds whether each set of each exercise
-    /// is done, both in session order, as `names`.
-    static func nextSet(names: [String], done sets: [[Bool]]) -> String? {
-        for (index, exercise) in sets.enumerated() {
-            if let set = exercise.firstIndex(of: false), names.indices.contains(index) {
-                return String(localized: "Próxima: \(names[index]) · série \(set + 1) de \(exercise.count)")
-            }
-        }
-        return nil
+    /// "Próxima: Supino Reto com Barra · série 2 de 5": the set the app highlights (`SessionOutline.current`).
+    /// `nil` when every set is done. `names` are those of the exercises of `outline`, in the same order.
+    static func nextSet(names: [String], in outline: SessionOutline) -> String? {
+        guard let current = outline.current, names.indices.contains(current.exercise) else { return nil }
+        let count = outline.exercises[current.exercise].sets.count
+        return String(localized: "Próxima: \(names[current.exercise]) · série \(current.set + 1) de \(count)")
     }
 
     /// The notice at the top of another screen: "Descanso acabou. Próxima: … · série 4 de 5".

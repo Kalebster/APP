@@ -71,7 +71,7 @@ struct WorkoutService {
 
     // MARK: - Exercises
 
-    /// Appends the exercises in the given order, each with `defaultPlannedSets`.
+    /// Appends the exercises in the given order, each with `defaultPlannedSets` and "Sem timer".
     ///
     /// The only way to add exercises to a workout, so its rules hold everywhere: an exercise
     /// cannot be added twice to the same workout and an archived exercise cannot be added.
@@ -97,12 +97,14 @@ struct WorkoutService {
         }
     }
 
-    /// The items of `exercises` at the end of the workout, each with `defaultPlannedSets`. Not saved here.
+    /// The items of `exercises` at the end of the workout, each with `defaultPlannedSets` and no rest timer
+    /// ("Sem timer") until one is chosen. Not saved here.
     @discardableResult
     private func appendItems(_ exercises: [Exercise], to workout: Workout, at timestamp: Date) -> [WorkoutExercise] {
         let firstIndex = workout.exercises.count
         return exercises.enumerated().map { offset, exercise in
             let item = WorkoutExercise(sortIndex: firstIndex + offset)
+            item.restSeconds = RestDuration.noTimer
             item.createdAt = timestamp
             item.updatedAt = timestamp
             context.insert(item)
@@ -116,7 +118,7 @@ struct WorkoutService {
     }
 
     /// "Substituir exercício" in the editor: `exercise` takes the item's place, in the same position, with
-    /// the same planned sets and rest. Only this workout changes; the sessions already done keep their
+    /// the same planned sets, rest and group. Only this workout changes; the sessions already done keep their
     /// exercises. The rules of adding hold: an archived exercise, or one already in the workout (the
     /// item's own included), is refused and nothing changes.
     func replaceExercise(of item: WorkoutExercise, with exercise: Exercise) throws {
@@ -130,19 +132,25 @@ struct WorkoutService {
         try context.saveOrRollback()
     }
 
-    /// Removes the item and its planned sets, then renumbers the remaining items.
+    /// Removes the item and its planned sets, then renumbers the remaining items. Its group ends when only one
+    /// is left in it, and the two others of a "tri-set", neighbors now, stay together.
     func removeExercise(_ item: WorkoutExercise) throws {
         let timestamp = now()
         if let workout = item.workout {
-            let remaining = workout.orderedExercises.filter { $0.id != item.id }
+            let items = workout.orderedExercises
+            // Before too: exercises that were not together do not become a group by losing the one between them.
+            ExerciseGroups.settle(items, at: timestamp)
+            let remaining = items.filter { $0.id != item.id }
             SortIndexing.renumber(remaining, at: timestamp)
+            ExerciseGroups.settle(remaining, at: timestamp)
             workout.updatedAt = timestamp
         }
         context.delete(item)
         try context.saveOrRollback()
     }
 
-    /// Reorders the workout's items, like SwiftUI's `onMove`.
+    /// Reorders the workout's items, like SwiftUI's `onMove`. The groups wait: only once the order is finished
+    /// (`settleGroups`) does it end those it took apart.
     func moveExercises(in workout: Workout, fromOffsets source: IndexSet, toOffset destination: Int) throws {
         let reordered = try SortIndexing.moved(workout.orderedExercises, fromOffsets: source, toOffset: destination)
 
@@ -150,6 +158,51 @@ struct WorkoutService {
         SortIndexing.renumber(reordered, at: timestamp)
         workout.updatedAt = timestamp
         try context.saveOrRollback()
+    }
+
+    // MARK: - "Bi-set" and "tri-set"
+
+    /// "Juntar com o próximo": puts the item and its group together with the next one and its group. Nothing
+    /// changes, and it returns `false`, when it is the last one, is already with the next (a second tap) or the
+    /// group would have more than `ExerciseGroups.maximumSize`.
+    @discardableResult
+    func joinWithNext(_ item: WorkoutExercise) throws -> Bool {
+        try changeGroup(of: item, to: ExerciseGroups.joined)
+    }
+
+    /// "Separar do grupo": takes the item out of its group; the others stay together while they are neighbors.
+    /// Nothing changes, and it returns `false`, when it is in none (a second tap).
+    @discardableResult
+    func leaveGroup(_ item: WorkoutExercise) throws -> Bool {
+        try changeGroup(of: item, to: ExerciseGroups.split)
+    }
+
+    private func changeGroup(of item: WorkoutExercise, to groups: (Int, [ExerciseGroups.Entry]) -> [UUID?]?) throws -> Bool {
+        guard let workout = item.workout else { throw WorkoutError.exerciseMissing }
+        let items = workout.orderedExercises
+        guard let index = items.firstIndex(where: { $0.id == item.id }),
+              let changed = groups(index, items.map(\.groupEntry))
+        else { return false }
+
+        let timestamp = now()
+        ExerciseGroups.assign(changed, to: items, at: timestamp)
+        workout.updatedAt = timestamp
+        try context.saveOrRollback()
+        return true
+    }
+
+    /// The order was finished: only the exercises still next to each other stay together. Returns what happened
+    /// to the groups, for the notice.
+    @discardableResult
+    func settleGroups(in workout: Workout) throws -> ExerciseGroups.Change {
+        let items = workout.orderedExercises
+        let change = ExerciseGroups.change(in: items.map(\.groupEntry))
+        let timestamp = now()
+        if ExerciseGroups.settle(items, at: timestamp) {
+            workout.updatedAt = timestamp
+            try context.saveOrRollback()
+        }
+        return change
     }
 
     // MARK: - Planned sets
@@ -210,6 +263,19 @@ struct WorkoutService {
         item.restSeconds = seconds
         item.updatedAt = timestamp
         item.workout?.updatedAt = timestamp
+        try context.saveOrRollback()
+    }
+
+    /// Changes the rest after one planned set, in seconds (0 is "Sem timer"); `nil` gives it back the rest of
+    /// its exercise. Sessions started before keep the rest they copied.
+    func setOwnRest(_ seconds: Int?, of plannedSet: PlannedSet) throws {
+        guard seconds.map(RestDuration.isValid) ?? true else { throw ValidationError.invalidRest }
+        guard plannedSet.restSeconds != seconds else { return }
+
+        let timestamp = now()
+        plannedSet.restSeconds = seconds
+        plannedSet.updatedAt = timestamp
+        plannedSet.workoutExercise?.workout?.updatedAt = timestamp
         try context.saveOrRollback()
     }
 

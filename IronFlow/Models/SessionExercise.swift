@@ -17,7 +17,7 @@ extension SchemaV10 {
         var exerciseNameSnapshot: String = ""
         /// Stable storage key of the muscle group when it was performed.
         var muscleGroupSnapshotRaw: String = MuscleGroup.other.rawValue
-        /// The rest between sets, in seconds, copied from the plan when the session started (1 min 30 s
+        /// The rest between sets, in seconds, copied from the plan when the session started (none
         /// for an exercise added during it); 0 is "Sem timer". Added in version 7; the exercises of older
         /// stores are migrated with the default.
         var restSeconds: Int = RestDuration.defaultSeconds

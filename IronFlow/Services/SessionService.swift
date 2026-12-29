@@ -37,6 +37,8 @@ struct RemovedSet: Equatable, Sendable {
     let setTypeRaw: String
     /// The planned set it came from (`SetLog.plannedSetID`), which it keeps once back.
     var plannedSetID: UUID?
+    /// Its own rest (`SetLog.restSeconds`).
+    var restSeconds: Int?
 }
 
 /// Business rules for performed workouts (sessions) and their sets.
@@ -102,8 +104,8 @@ struct SessionService {
         return descriptor
     }
 
-    /// Starts a session from a workout, copying names, muscle groups, order, targets, set types and the
-    /// rest of each exercise, and linking each exercise to the one of the workout it came from
+    /// Starts a session from a workout, copying names, muscle groups, order, groups, targets, set types and
+    /// the rest of each exercise and of each set, and linking each exercise to the one of the workout it came from
     /// (`SessionExercise.plannedExerciseID`).
     /// Later changes to the workout do not affect the session.
     ///
@@ -130,6 +132,8 @@ struct SessionService {
         context.insert(session)
         session.workout = workout
 
+        // The groups as they are now, even with an order not finished in the editor.
+        let groups = ExerciseGroups.normalized(items.map(\.groupEntry))
         for (exerciseIndex, entry) in plan.enumerated() {
             let performed = SessionExercise(
                 sortIndex: exerciseIndex,
@@ -144,10 +148,12 @@ struct SessionService {
             performed.restSeconds = entry.restSeconds
             performed.plannedExerciseID = entry.item
             performed.startExerciseID = entry.exercise.id
+            performed.groupID = groups[exerciseIndex]
 
             for (setIndex, planned) in entry.sets.enumerated() {
                 let log = makeSetLog(sortIndex: setIndex, planned: PlannedSetValues(planned), setType: planned.setType, at: timestamp)
                 log.plannedSetID = planned.id
+                log.restSeconds = planned.restSeconds
                 log.sessionExercise = performed
             }
         }
@@ -171,8 +177,8 @@ struct SessionService {
     }
 
     /// Appends exercises to the active session, in the given order, each with the sets an exercise added
-    /// to a workout gets (`WorkoutService.defaultPlannedSets`: three working sets of 8 to 12), empty, and
-    /// the default rest (1 min 30 s), whatever their rest in a workout.
+    /// to a workout gets (`WorkoutService.defaultPlannedSets`: three working sets of 8 to 12), empty, and no
+    /// rest timer ("Sem timer"), whatever their rest in a workout.
     ///
     /// Changes only the session: the planned workout is never touched. An exercise cannot be in
     /// the session twice and an archived exercise cannot be added. All or nothing.
@@ -199,6 +205,7 @@ struct SessionService {
             context.insert(performed)
             performed.session = session
             performed.exercise = exercise
+            performed.restSeconds = RestDuration.noTimer
             for (setIndex, values) in WorkoutService.defaultPlannedSets.enumerated() {
                 makeSetLog(sortIndex: setIndex, planned: values, setType: .working, at: timestamp).sessionExercise = performed
             }
@@ -234,8 +241,8 @@ struct SessionService {
     }
 
     /// Copies a set of the active session right below it: the same type, load, repetitions and targets, not
-    /// done, and no planned set (a set more than the plan). The sets after it move down. Changes only the
-    /// session, never the planned workout.
+    /// done, no planned set (a set more than the plan) and no rest of its own. The sets after it move down.
+    /// Changes only the session, never the planned workout.
     @discardableResult
     func copySet(_ log: SetLog) throws -> SetLog {
         let session = try activeSession(of: log)
@@ -288,7 +295,8 @@ struct SessionService {
             targetRepsMin: log.targetRepsMin,
             targetRepsMax: log.targetRepsMax,
             setTypeRaw: log.setTypeRaw,
-            plannedSetID: log.plannedSetID
+            plannedSetID: log.plannedSetID,
+            restSeconds: log.restSeconds
         )
         let timestamp = now()
         SortIndexing.renumber(ordered.filter { $0.id != log.id }, at: timestamp)
@@ -325,6 +333,7 @@ struct SessionService {
         log.id = removed.id
         log.setTypeRaw = removed.setTypeRaw
         log.plannedSetID = removed.plannedSetID
+        log.restSeconds = removed.restSeconds
         log.isCompleted = removed.isCompleted
         log.completedAt = removed.completedAt
         log.createdAt = removed.createdAt
@@ -340,12 +349,14 @@ struct SessionService {
     }
 
     /// Removes a performed exercise and its sets from the active session; the exercises after it move
-    /// up. Changes only the session, never the planned workout or the history.
+    /// up. Its group ends when only one is left in it; two others of a "tri-set" stay together. Changes only the session, never the planned workout or the history.
     func removeExercise(_ performed: SessionExercise) throws {
         guard let session = performed.session, session.isActive else { throw SessionError.sessionNotActive }
 
         let timestamp = now()
-        SortIndexing.renumber(session.orderedExercises.filter { $0.id != performed.id }, at: timestamp)
+        let remaining = session.orderedExercises.filter { $0.id != performed.id }
+        SortIndexing.renumber(remaining, at: timestamp)
+        ExerciseGroups.settle(remaining, at: timestamp)
         session.updatedAt = timestamp
         context.delete(performed)
         try context.saveOrRollback()
@@ -355,11 +366,13 @@ struct SessionService {
     /// workout, and the sets done are never lost:
     /// - without a set done, `exercise` takes the place of the performed exercise: its sets keep their
     ///   number, their type and their target repetitions, without load (typed or planned) or repetitions,
-    ///   and the rest stays;
+    ///   and the rest, of the exercise and of each set, stays;
     /// - with sets done, those stay with the performed exercise (the history keeps them with it), and
     ///   `exercise` comes right after it with the sets not done, in the same way, and the same rest; the
     ///   exercises after it move one place down. Should every set be done, it comes with one empty
     ///   working set.
+    ///
+    /// Its group stays; with sets done, the two exercises are one place in it (`ExerciseGroups.Entry.placeID`).
     ///
     /// The rules of adding hold: an archived exercise, or one already in the session (the performed
     /// exercise's own included), is refused and nothing changes. All or nothing.
@@ -404,6 +417,7 @@ struct SessionService {
         // the sets left keep their planned sets.
         added.plannedExerciseID = performed.plannedExerciseID
         added.startExerciseID = performed.startExerciseID
+        added.groupID = performed.groupID
         if left.isEmpty {
             makeSetLog(sortIndex: 0, copying: nil, type: .working, at: timestamp).sessionExercise = added
         } else {
@@ -459,6 +473,33 @@ struct SessionService {
         log.setType = setType
         log.updatedAt = timestamp
         session.updatedAt = timestamp
+        try context.saveOrRollback()
+    }
+
+    /// Changes the rest after one set of the active session, in seconds (0 is "Sem timer"); `nil` gives it back
+    /// the rest of its exercise. Only for this session: the planned workout never changes, not even in
+    /// "Atualizar o treino".
+    func setOwnRest(_ seconds: Int?, of log: SetLog) throws {
+        let session = try activeSession(of: log)
+        guard seconds.map(RestDuration.isValid) ?? true else { throw ValidationError.invalidRest }
+        guard log.restSeconds != seconds else { return }
+
+        let timestamp = now()
+        log.restSeconds = seconds
+        log.updatedAt = timestamp
+        session.updatedAt = timestamp
+        try context.saveOrRollback()
+    }
+
+    /// "Nota do treino", of the session in progress: kept as typed so far, so it is there when the sheet is
+    /// opened again or the app closes; empty is no note. Discarding the session deletes it.
+    func setNote(_ text: String, of session: Session) throws {
+        guard session.isActive else { throw SessionError.sessionNotActive }
+        let note = NoteRules.stored(text, limit: NoteRules.sessionLimit)
+        guard session.note != note else { return }
+
+        session.note = note
+        session.updatedAt = now()
         try context.saveOrRollback()
     }
 
@@ -525,7 +566,7 @@ struct SessionService {
 
     /// Ends the session, now or when its last set was completed. The end is never before the start
     /// nor after now. Only what was done is saved: the sets not completed are deleted, and so is an
-    /// exercise without any set completed; what is left is numbered again in order. Sessions finished
+    /// exercise without any set completed, which leaves its group; what is left is numbered again in order. Sessions finished
     /// before keep everything they recorded. A session without any completed set cannot be finished
     /// (it must be discarded instead). All or nothing.
     func finishSession(_ session: Session, endingAt end: SessionEnd = .now) throws {
@@ -560,6 +601,7 @@ struct SessionService {
             kept.append(performed)
         }
         SortIndexing.renumber(kept, at: timestamp)
+        ExerciseGroups.settle(kept, at: timestamp)
         session.endedAt = endTime(of: session, at: requested, now: timestamp)
         session.updatedAt = timestamp
         // The sets not done were deleted above and count nothing: the totals are those of what was done.

@@ -1402,7 +1402,7 @@ struct SessionServiceTests {
 
     // MARK: - Rest
 
-    @Test("Starting copies each exercise's rest; changing the plan later does not change the session; an exercise added during it rests 1 min 30 s")
+    @Test("Starting copies each exercise's rest; changing the plan later does not change the session; an exercise added during it has no rest timer")
     func restIsCopiedWhenStarting() throws {
         let items = workout.orderedExercises
         try harness.workouts.setRestSeconds(150, of: items[0])
@@ -1417,6 +1417,6 @@ struct SessionServiceTests {
         let row = try harness.exercises.createCustomExercise(name: "Remada", muscleGroup: .back)
         try harness.workouts.setRestSeconds(45, of: items[1])
         let added = try harness.sessions.addExercises([row], to: session)
-        #expect(added.map(\.restSeconds) == [RestDuration.defaultSeconds])
+        #expect(added.map(\.restSeconds) == [RestDuration.noTimer])
     }
 }

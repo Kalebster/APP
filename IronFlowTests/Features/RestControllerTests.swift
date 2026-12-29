@@ -420,12 +420,22 @@ struct RestControllerTests {
 
     // MARK: - Texts
 
-    @Test("The next set is the first not done, in the session's order")
+    @Test("The next set is the first not done, in the session's order; in a bi-set, the one of the round")
     func nextSetText() {
         let names = ["Supino Reto com Barra", "Supino Inclinado com Halteres"]
-        #expect(RestAlertText.nextSet(names: names, done: [[true, false, false, false, false], [false]]) == "Próxima: Supino Reto com Barra · série 2 de 5")
-        #expect(RestAlertText.nextSet(names: names, done: [[true, true], [true, false, false]]) == "Próxima: Supino Inclinado com Halteres · série 2 de 3")
-        #expect(RestAlertText.nextSet(names: names, done: [[true], [true]]) == nil)
+        func outline(_ sets: [[Bool]], group: UUID? = nil) -> SessionOutline {
+            SessionOutline(exercises: sets.map { done in
+                SessionOutline.ExerciseEntry(
+                    group: ExerciseGroups.Entry(groupID: group, placeID: UUID()),
+                    restSeconds: 90,
+                    sets: done.map { SessionOutline.SetEntry(id: UUID(), isDone: $0, type: .working, restSeconds: nil) }
+                )
+            })
+        }
+        #expect(RestAlertText.nextSet(names: names, in: outline([[true, false, false, false, false], [false]])) == "Próxima: Supino Reto com Barra · série 2 de 5")
+        #expect(RestAlertText.nextSet(names: names, in: outline([[true, true], [true, false, false]])) == "Próxima: Supino Inclinado com Halteres · série 2 de 3")
+        #expect(RestAlertText.nextSet(names: names, in: outline([[true, false], [false, false]], group: UUID())) == "Próxima: Supino Inclinado com Halteres · série 1 de 2")
+        #expect(RestAlertText.nextSet(names: names, in: outline([[true], [true]])) == nil)
         #expect(RestAlertText.notice(nextSet: "Próxima: Supino Reto com Barra · série 4 de 5") == "Descanso acabou. Próxima: Supino Reto com Barra · série 4 de 5")
         #expect(RestAlertText.notice(nextSet: nil) == "Descanso acabou")
     }

@@ -636,12 +636,14 @@ struct WorkoutServiceTests {
 
     // MARK: - Rest
 
-    @Test("An exercise rests 1 min 30 s until changed; the rest changes, \"Sem timer\" stores 0, and an invalid one changes nothing")
+    @Test("A new exercise has no rest timer until changed; the rest changes, \"Sem timer\" stores 0, and an invalid one changes nothing")
     func restBetweenSets() throws {
         let workout = try harness.workouts.createWorkout(name: "Push")
         let item = try #require(try harness.workouts.addExercises([bench], to: workout).first)
-        #expect(item.restSeconds == RestDuration.defaultSeconds)
-        #expect(RestDuration.defaultSeconds == 90)
+        #expect(item.restSeconds == RestDuration.noTimer)
+        #expect(try harness.workouts.createWorkout(name: "Pull", exercises: [bench]).exercises.map(\.restSeconds) == [0])
+        // The default of the stored field stays, for the exercises of older stores.
+        #expect(WorkoutExercise(sortIndex: 0).restSeconds == 90)
 
         harness.clock.advance(by: 60)
         try harness.workouts.setRestSeconds(120, of: item)

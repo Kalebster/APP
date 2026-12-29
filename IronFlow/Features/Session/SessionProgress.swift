@@ -1,25 +1,24 @@
 import Foundation
 
-/// Where the session in progress stands: the sets done out of all of them, the current exercise (the
-/// first with a set not done) and the current set (the first not done of that exercise).
-/// Pure logic: it reads the sets it is given, in order, and never the store.
+/// Where the session in progress stands: the sets done out of all of them, and the current set with its
+/// exercise (`SessionOutline.current`, which goes round the exercises of a "bi-set" or "tri-set").
+/// Pure logic: it reads the outline it is given, and never the store.
 struct SessionProgress: Equatable {
     let completedSets: Int
     let totalSets: Int
     let exerciseCount: Int
     /// Position of the current exercise, from 0; `nil` when every set is done or there are no sets.
     let currentExerciseIndex: Int?
-    /// The first set not done of the current exercise.
+    /// The set to do next, in the current exercise.
     let currentSetID: UUID?
 
-    /// `sets` holds the sets of each exercise of the session, both in session order.
-    init(sets: [[SetLog]]) {
-        completedSets = sets.reduce(0) { $0 + $1.filter(\.isCompleted).count }
-        totalSets = sets.reduce(0) { $0 + $1.count }
-        exerciseCount = sets.count
-        let current = sets.firstIndex { exercise in exercise.contains { !$0.isCompleted } }
-        currentExerciseIndex = current
-        currentSetID = current.flatMap { index in sets[index].first { !$0.isCompleted }?.id }
+    init(_ outline: SessionOutline) {
+        completedSets = outline.exercises.reduce(0) { $0 + $1.sets.count(where: \.isDone) }
+        totalSets = outline.exercises.reduce(0) { $0 + $1.sets.count }
+        exerciseCount = outline.exercises.count
+        let current = outline.current
+        currentExerciseIndex = current?.exercise
+        currentSetID = current.map { outline.exercises[$0.exercise].sets[$0.set].id }
     }
 
     /// The part of the sets done, from 0 to 1, for the progress bar.
@@ -48,8 +47,8 @@ struct SessionProgress: Equatable {
         !sets.isEmpty && sets.allSatisfy(\.isCompleted)
     }
 
-    /// The load lifted: the sum of load × repetitions of the working and failure sets done. Warm-up and
-    /// feeder sets, and sets without a load, do not count (`SetType.countsTowardLiftedLoad`); nor do the
+    /// The load lifted: the sum of load × repetitions of the sets done. Warm-up and feeder sets, and sets
+    /// without a load, do not count (`SetType.countsTowardLiftedLoad`); nor do the
     /// sets of the Graviton exercises, whose kg is the help of the machine (`DefaultExerciseMuscles.isAssisted`).
     /// Computed each time from the sets, so it holds for sessions finished before this rule too.
     static func volumeKg(of sets: [SetLog]) -> Double {
@@ -61,7 +60,7 @@ struct SessionProgress: Equatable {
         }
     }
 
-    /// The repetition targets of an exercise's working and failure sets (`SetType.countsTowardTarget`),
+    /// The repetition targets of an exercise's sets, the warm-up and feeder ones out (`SetType.countsTowardTarget`),
     /// or of all its sets when it has none of those: "meta 8–12 reps" from the lowest minimum to the
     /// highest maximum, "meta 10 reps" when they are equal, `nil` when no set has a target.
     static func targetText(of sets: [SetLog]) -> String? {
@@ -75,8 +74,8 @@ struct SessionProgress: Equatable {
             : String(localized: "meta \(low)–\(high) reps")
     }
 
-    /// What a finished exercise did, in its closed card: "60 kg × 10 · 10 · 9 · 8", from its working and
-    /// failure sets done; warm-up and feeder sets are left out, and without any of those it is empty. A
+    /// What a finished exercise did, in its closed card: "60 kg × 10 · 10 · 9 · 8", from its sets done;
+    /// warm-up and feeder sets are left out, and with only those it is empty. A
     /// set shows only its repetitions when it has the load of the set before it, and only them when it
     /// has no load.
     static func doneSummary(of sets: [SetLog]) -> String {

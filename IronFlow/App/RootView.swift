@@ -301,7 +301,7 @@ private struct ActiveSessionBarHost: View {
                 status: ActiveSessionBar.Status(
                     name: SessionFormatting.name(session.workoutNameSnapshot),
                     startedAt: session.startedAt,
-                    setsText: SessionProgress(sets: session.orderedExercises.map(\.orderedSetLogs)).setsText,
+                    setsText: SessionProgress(SessionOutline(session)).setsText,
                     restEndsAt: rest.timer.isRunning(for: session.id) ? rest.timer.endsAt : nil
                 ),
                 onOpen: onOpen

@@ -151,8 +151,9 @@ struct SessionView: View {
     private var content: some View {
         let exercises = session.orderedExercises
         let setsByExercise = exercises.map(\.orderedSetLogs)
-        let progress = SessionProgress(sets: setsByExercise)
-        let nextSet = Self.nextSetText(exercises: exercises, sets: setsByExercise)
+        let outline = SessionOutline(exercises: exercises, sets: setsByExercise)
+        let progress = SessionProgress(outline)
+        let nextSet = Self.nextSetText(exercises: exercises, in: outline)
 
         return NavigationStack {
             List {
@@ -523,20 +524,22 @@ struct SessionView: View {
     // MARK: - Rest
 
     /// "Próxima: Supino Reto com Barra · série 2 de 5", for the end-of-rest notice.
-    private static func nextSetText(exercises: [SessionExercise], sets: [[SetLog]]) -> String? {
-        RestAlertText.nextSet(
-            names: exercises.map(\.exerciseNameSnapshot),
-            done: sets.map { $0.map(\.isCompleted) }
-        )
+    private static func nextSetText(exercises: [SessionExercise], in outline: SessionOutline) -> String? {
+        RestAlertText.nextSet(names: exercises.map(\.exerciseNameSnapshot), in: outline)
     }
 
-    /// Starts the rest of the exercise of the set `setID` just checked, unless it is "Sem timer" or every
-    /// set of the session is done, which end a rest already running. The first rest offers the notice.
-    private func startRest(after performed: SessionExercise, setID: UUID) {
+    /// Starts the rest after the set `setID`, just checked, as `RestRule` says; no rest ("Sem timer", the
+    /// middle of a round, every set done) ends one already running. The first rest offers the notice.
+    private func startRest(after setID: UUID) {
         readyRest = nil
         let exercises = session.orderedExercises
-        let nextSet = Self.nextSetText(exercises: exercises, sets: exercises.map(\.orderedSetLogs))
-        rest.start(for: session.id, seconds: performed.restSeconds, nextSet: nextSet, setID: setID)
+        let outline = SessionOutline(exercises: exercises, sets: exercises.map(\.orderedSetLogs))
+        rest.start(
+            for: session.id,
+            seconds: RestRule.seconds(after: setID, in: outline),
+            nextSet: Self.nextSetText(exercises: exercises, in: outline),
+            setID: setID
+        )
         if rest.timer.isRunning(for: session.id), rest.shouldOfferAlert {
             rest.markOfferShown()
             isOfferingAlert = true
@@ -615,7 +618,7 @@ struct SessionView: View {
             if focusedField?.logID == log.id {
                 focusedField = nil
             }
-            startRest(after: performed, setID: log.id)
+            startRest(after: log.id)
             if session.exercises.allSatisfy({ $0.setLogs.allSatisfy(\.isCompleted) }) {
                 toast = ToastMessage(String(localized: "Todas as séries feitas. Toque em Concluir."))
             }
@@ -808,6 +811,11 @@ struct SessionView: View {
         }
         do {
             try service.removeSet(log)
+            // The rest its check started ends with it, as when it is deleted by a swipe.
+            rest.stop(startedBy: log.id)
+            if readyRest?.setID == log.id {
+                readyRest = nil
+            }
             toast = ToastMessage(String(localized: "Série removida"))
         } catch {
             errorMessage = UserFacingError.message(for: error)
