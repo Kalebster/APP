@@ -160,102 +160,124 @@ struct SessionView: View {
         }
     }
 
+    /// The parts are apart because the compiler gives up on all of them in one expression; their order is the one
+    /// they are applied in.
     private var content: some View {
         let exercises = session.orderedExercises
         let setsByExercise = exercises.map(\.orderedSetLogs)
         let outline = SessionOutline(exercises: exercises, sets: setsByExercise)
-        let progress = SessionProgress(outline)
         let nextSet = Self.nextSetText(exercises: exercises, in: outline)
-        let groups = ExerciseGroups.positions(in: outline.groups)
 
         return NavigationStack {
-            List {
-                if exercises.isEmpty {
-                    // As in the model: what is missing and where to add it, on a card.
-                    VStack(spacing: 6) {
-                        Text("Nenhum exercício ainda")
-                            .scaledFont(14, weight: .bold)
-                            .foregroundStyle(Theme.Colors.brightText)
-                        Text("Toque em Adicionar exercício para escolher na lista.")
-                            .scaledFont(12, lineHeight: 1.4)
-                            .foregroundStyle(Theme.Colors.secondaryText)
-                    }
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 20)
-                    .padding(.horizontal, 14)
-                    .background(Theme.Colors.cardBackground, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("session.empty")
-                    .cardListRow()
-                }
+            withSheets(withQuestions(withReactions(
+                exerciseList(exercises, sets: setsByExercise, outline: outline),
+                nextSet: nextSet
+            )))
+        }
+        // The end of the rest over the exercise screen, or over a session it opened: over the whole stack, so
+        // it shows whatever screen is on top.
+        .toast($exerciseScreenNotice)
+        .sensoryFeedback(.impact(weight: .light), trigger: restsEndedOnExerciseScreen)
+        // Over everything here, as on the tabs: the places of "Desfazer", "Pular" and the swiped sets' buttons.
+        .repeatedTapShield()
+    }
 
-                ForEach(Array(exercises.enumerated()), id: \.element.id) { index, performed in
-                    exerciseCard(
-                        performed,
-                        sets: setsByExercise[index],
-                        group: groups[index],
-                        isCurrent: progress.currentExerciseIndex == index,
-                        currentSetID: progress.currentSetID
-                    )
+    /// The header, the exercises with their sets and the rest bar.
+    private func exerciseList(_ exercises: [SessionExercise], sets setsByExercise: [[SetLog]], outline: SessionOutline) -> some View {
+        let progress = SessionProgress(outline)
+        let groups = ExerciseGroups.positions(in: outline.groups)
+        return List {
+            if exercises.isEmpty {
+                // As in the model: what is missing and where to add it, on a card.
+                VStack(spacing: 6) {
+                    Text("Nenhum exercício ainda")
+                        .scaledFont(14, weight: .bold)
+                        .foregroundStyle(Theme.Colors.brightText)
+                    Text("Toque em Adicionar exercício para escolher na lista.")
+                        .scaledFont(12, lineHeight: 1.4)
+                        .foregroundStyle(Theme.Colors.secondaryText)
                 }
-
-                addExerciseButton
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 20)
+                .padding(.horizontal, 14)
+                .background(Theme.Colors.cardBackground, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("session.empty")
+                .cardListRow()
             }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .environment(\.defaultMinListRowHeight, 0)
-            .scrollDismissesKeyboard(.interactively)
-            .modifier(ScrollsToSet(target: $scrollTarget))
-            // Right below the header, which keeps "Concluir" in sight.
-            .toast($toast, top: 8)
-            .undoToast($undoMessage, top: 8, onUndo: undoLast)
-            // The header and the rest bar stay in place, so, like the system's bars, they stop growing at
-            // the first accessibility text size: with the largest ones they would leave the sets no room.
-            .safeAreaInset(edge: .top, spacing: 0) {
-                SessionHeader(
-                    name: SessionFormatting.name(session.workoutNameSnapshot),
-                    startedAt: session.startedAt,
-                    volumeKg: SessionProgress.volumeKg(of: setsByExercise.flatMap { $0 }),
-                    progress: progress,
-                    onMinimize: minimize,
-                    onOptions: {
-                        focusedField = nil
-                        isShowingOptions = true
-                    },
-                    onFinish: requestFinish
+
+            ForEach(Array(exercises.enumerated()), id: \.element.id) { index, performed in
+                exerciseCard(
+                    performed,
+                    sets: setsByExercise[index],
+                    group: groups[index],
+                    isCurrent: progress.currentExerciseIndex == index,
+                    currentSetID: progress.currentSetID
+                )
+            }
+
+            addExerciseButton
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .environment(\.defaultMinListRowHeight, 0)
+        .scrollDismissesKeyboard(.interactively)
+        .modifier(ScrollsToSet(target: $scrollTarget))
+        // Right below the header, which keeps "Concluir" in sight.
+        .toast($toast, top: 8)
+        .undoToast($undoMessage, top: 8, onUndo: undoLast)
+        // The header and the rest bar stay in place, so, like the system's bars, they stop growing at
+        // the first accessibility text size: with the largest ones they would leave the sets no room.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            SessionHeader(
+                name: SessionFormatting.name(session.workoutNameSnapshot),
+                startedAt: session.startedAt,
+                volumeKg: SessionProgress.volumeKg(of: setsByExercise.flatMap { $0 }),
+                progress: progress,
+                onMinimize: minimize,
+                onOptions: {
+                    focusedField = nil
+                    isShowingOptions = true
+                },
+                onFinish: requestFinish
+            )
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        }
+        .keyboardOK(isTyping: focusedField != nil) {
+            focusedField = nil
+        }
+        // The list ends above the rest bar, so the bar never covers its last rows. It steps aside
+        // while a value is typed, leaving the keyboard's room to the field; the rest goes on.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if focusedField == nil, rest.timer.isRunning(for: session.id) || readyRest != nil {
+                RestTimerBar(
+                    timer: rest.timer,
+                    isReady: !rest.timer.isRunning(for: session.id),
+                    onAdd: addRest,
+                    onSkip: skipRest
                 )
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("session.rest")
             }
-            .keyboardOK(isTyping: focusedField != nil) {
-                focusedField = nil
-            }
-            // The list ends above the rest bar, so the bar never covers its last rows. It steps aside
-            // while a value is typed, leaving the keyboard's room to the field; the rest goes on.
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if focusedField == nil, rest.timer.isRunning(for: session.id) || readyRest != nil {
-                    RestTimerBar(
-                        timer: rest.timer,
-                        isReady: !rest.timer.isRunning(for: session.id),
-                        onAdd: addRest,
-                        onSkip: skipRest
-                    )
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("session.rest")
+        }
+        // While a set row is open, a touch anywhere else closes it, over the header and the rest bar too.
+        .overlay {
+            if let openSwipe {
+                SetSwipeDismissLayer(hole: openSwipe.frame) {
+                    self.openSwipe = nil
                 }
+                .ignoresSafeArea()
             }
-            // While a set row is open, a touch anywhere else closes it, over the header and the rest bar too.
-            .overlay {
-                if let openSwipe {
-                    SetSwipeDismissLayer(hole: openSwipe.frame) {
-                        self.openSwipe = nil
-                    }
-                    .ignoresSafeArea()
-                }
-            }
-            .screenBackground()
-            .toolbar(.hidden, for: .navigationBar)
+        }
+        .screenBackground()
+        .toolbar(.hidden, for: .navigationBar)
+    }
+
+    /// What the screen does as something changes, and the exercise screen it opens.
+    private func withReactions(_ list: some View, nextSet: String?) -> some View {
+        list
             .onChange(of: focusedField) { previous, _ in
                 if let previous {
                     commit(previous.logID)
@@ -319,6 +341,11 @@ struct SessionView: View {
                     exerciseScreenNotice = nil
                 }
             }
+    }
+
+    /// "Opções do treino", "Avisar quando o descanso acabar?", "Concluir treino?" and the confirmations.
+    private func withQuestions(_ screen: some View) -> some View {
+        screen
             .sheet(isPresented: $isShowingOptions, onDismiss: actAfterOptions) {
                 SessionOptionsSheet(rest: rest) {
                     afterOptions = .discard
@@ -374,6 +401,11 @@ struct SessionView: View {
             } message: {
                 Text("As séries já feitas dele saem deste treino. O treino planejado não muda.")
             }
+    }
+
+    /// The sheets of a set and of an exercise, the pickers and the error alert.
+    private func withSheets(_ screen: some View) -> some View {
+        screen
             .sheet(item: $typeSheet, onDismiss: actAfterTypeSheet) { target in
                 SetTypeSheet(
                     number: target.rest.number,
@@ -409,13 +441,6 @@ struct SessionView: View {
                 }
             }
             .errorAlert($errorMessage)
-        }
-        // The end of the rest over the exercise screen, or over a session it opened: over the whole stack, so
-        // it shows whatever screen is on top.
-        .toast($exerciseScreenNotice)
-        .sensoryFeedback(.impact(weight: .light), trigger: restsEndedOnExerciseScreen)
-        // Over everything here, as on the tabs: the places of "Desfazer", "Pular" and the swiped sets' buttons.
-        .repeatedTapShield()
     }
 
     /// The card of one exercise, with its "Última vez" and the screen's actions. Built here rather than
