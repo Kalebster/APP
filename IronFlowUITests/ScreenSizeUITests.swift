@@ -93,6 +93,9 @@ final class ScreenSizeUITests: IronFlowUITestCase {
         // The set's own type: it only closes.
         try check.close(app.buttons["setType.warmup"], "Tipo da série")
         try check.open(app.buttons.matching(identifier: "workout.rest").firstMatch, showing: app.buttons["rest.cancel"], "Descanso")
+        // Two columns with the largest text, so "PADRÃO" stays on one line; three with the default one.
+        XCTAssertEqual(app.buttons["rest.option.30"].frame.minY, app.buttons["rest.option.45"].frame.minY, accuracy: 1, "0:30 and 0:45 are not on the same row")
+        XCTAssertEqual(app.buttons["rest.option.60"].frame.minY > app.buttons["rest.option.30"].frame.maxY, size == .largest, "The wrong number of columns")
         try check.look(at: "descanso")
         try check.close(app.buttons["rest.cancel"], "Descanso")
         try check.lookAtTheKeyboard(of: "editor", in: app.textFields.matching(identifier: "workout.set.max").element(boundBy: 1), main: nil)

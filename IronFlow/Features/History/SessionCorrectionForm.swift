@@ -72,18 +72,12 @@ struct SessionCorrectionForm: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .keyboardMargin(isTyping: focus != nil)
+        .keyboardOK(isTyping: focus != nil) {
+            focus = nil
+        }
         .screenBackground()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("history.correct")
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("OK") {
-                    focus = nil
-                }
-            }
-        }
         .sheet(item: $typeSheet) { target in
             CorrectionSetTypeSheet(
                 number: target.number,

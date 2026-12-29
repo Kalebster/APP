@@ -136,25 +136,15 @@ struct WorkoutEditorView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             topBar(canReorder: items.count > 1)
         }
-        .keyboardMargin(isTyping: focusedField != nil)
+        .keyboardOK(isTyping: focusedField != nil) {
+            focusedField = nil
+        }
         .screenBackground()
         // The navigation bar is hidden for the model's own top row; the swipe back stays. The tab bar is
         // hidden too, as in the model.
         .background(InteractivePopEnabler())
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
-        .toolbar {
-            // Only for the fields of this screen: over "Renomear treino" it does nothing, and with it iOS leaves
-            // the sheet behind the keyboard when the iPhone Duo opens or closes.
-            if !isRenaming {
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("OK") {
-                        focusedField = nil
-                    }
-                }
-            }
-        }
         .onChange(of: focusedField) { previous, _ in
             if let previous {
                 commit(previous)

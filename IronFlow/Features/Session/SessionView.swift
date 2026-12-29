@@ -211,7 +211,9 @@ struct SessionView: View {
                 )
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
-            .keyboardMargin(isTyping: focusedField != nil)
+            .keyboardOK(isTyping: focusedField != nil) {
+                focusedField = nil
+            }
             // The list ends above the rest bar, so the bar never covers its last rows. It steps aside
             // while a value is typed, leaving the keyboard's room to the field; the rest goes on.
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -238,14 +240,6 @@ struct SessionView: View {
             }
             .screenBackground()
             .toolbar(.hidden, for: .navigationBar)
-            .toolbar {
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("OK") {
-                        focusedField = nil
-                    }
-                }
-            }
             .onChange(of: focusedField) { previous, _ in
                 if let previous {
                     commit(previous.logID)

@@ -11,9 +11,13 @@ struct RestPickerSheet: View {
     let onChoose: @MainActor (Int) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .body) private var optionHeight: CGFloat = 48
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
+    /// Three, or two with the accessibility text sizes, where "PADRÃO" would break in the middle.
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 8), count: dynamicTypeSize.isAccessibilitySize ? 2 : 3)
+    }
 
     var body: some View {
         FittedSheet {
