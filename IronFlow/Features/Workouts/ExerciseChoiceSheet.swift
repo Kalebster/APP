@@ -105,33 +105,33 @@ struct ExerciseChoiceSheet: View {
             VStack(spacing: 8) {
                 switch action {
                 case .current:
-                    SheetButton(Text("É o exercício atual"), kind: .secondary, usesPrototypeStyle: true) {}
+                    SheetButton(Text("É o exercício atual"), kind: .secondary) {}
                         .disabled(true)
                         .accessibilityIdentifier("choice.current")
                 case .inWorkout:
-                    SheetButton(Text("Já está no treino"), kind: .secondary, usesPrototypeStyle: true) {}
+                    SheetButton(Text("Já está no treino"), kind: .secondary) {}
                         .disabled(true)
                         .accessibilityIdentifier("choice.inWorkout")
                 case .unchoose:
-                    SheetButton(Text("Desmarcar"), kind: .secondary, usesPrototypeStyle: true) {
+                    SheetButton(Text("Desmarcar"), kind: .secondary) {
                         toggle()
                     }
                     .accessibilityIdentifier("choice.unchoose")
                 case .choose:
-                    SheetButton(Text("Escolher"), kind: .primary, usesPrototypeStyle: true) {
+                    SheetButton(Text("Escolher"), kind: .primary) {
                         choose()
                     }
                     // A hidden combination (its name is taken by an exercise of the user's own) cannot be chosen.
                     .disabled(id == nil || isClosing || records.hiddenKeys.contains(shown.key))
                     .accessibilityIdentifier("choice.choose")
                 case .replace:
-                    SheetButton(Text("Substituir"), kind: .primary, usesPrototypeStyle: true) {
+                    SheetButton(Text("Substituir"), kind: .primary) {
                         replace()
                     }
                     .disabled(id == nil || isClosing || records.hiddenKeys.contains(shown.key))
                     .accessibilityIdentifier("choice.replace")
                 }
-                SheetButton(Text("Fechar"), kind: .secondary, usesPrototypeStyle: true) {
+                SheetButton(Text("Fechar"), kind: .secondary) {
                     dismiss()
                 }
                 .accessibilityIdentifier("choice.close")

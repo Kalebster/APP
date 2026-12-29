@@ -3,6 +3,10 @@ import UIKit
 
 /// The space between two exercise cards of the workout editor, below each card's last row.
 let editorCardGap: CGFloat = 12
+/// The space below the card of an exercise in the editor: less when the next is of its group.
+func editorCardGap(after group: ExerciseGroups.Position?) -> CGFloat {
+    group?.isLast == false ? 6 : editorCardGap
+}
 /// The margin inside an exercise card of the workout editor, as in the model: 4 more than the session's
 /// 8, so the icon starts 12 after the card's edge, the set number 14, and the last field ends 12 before
 /// its right edge.
@@ -10,11 +14,16 @@ let editorCardInset: CGFloat = 12
 
 /// The first row of an exercise card in the workout editor: the equipment icon (the 4 squares of "Outro"
 /// for an exercise of the user's own without one), the name, "Grupo · Foco", "Arquivado" when the exercise was archived, and the ⋯ menu with
-/// "Ver exercício", "Substituir exercício", "Ordenar exercícios" and "Remover do treino". The question before removing opens from
+/// "Ver exercício", "Substituir exercício", "Ordenar exercícios", "Juntar com o próximo", "Separar do grupo",
+/// "Adicionar nota" and "Remover do treino". The question before removing opens from
 /// the ⋯ itself, so it points to the exercise it is about.
 struct EditorExerciseHeader: View {
     let item: WorkoutExercise
     let canReorder: Bool
+    /// Its place in its "bi-set" or "tri-set"; `nil` outside a group.
+    let group: ExerciseGroups.Position?
+    /// "Juntar com o próximo".
+    let joinOption: ExerciseGroups.JoinOption
     /// Whether the question "Remover … ?" is open for this exercise.
     @Binding var isConfirmingRemoval: Bool
     /// The exercise's name in the question, taken when it was asked.
@@ -24,6 +33,11 @@ struct EditorExerciseHeader: View {
     /// "Substituir exercício": opens the picker to replace it.
     let onSwap: @MainActor () -> Void
     let onReorder: @MainActor () -> Void
+    let onJoin: @MainActor () -> Void
+    /// "Separar do grupo", offered in a group.
+    let onSplit: @MainActor () -> Void
+    /// "Adicionar nota" or "Editar nota": opens "Nota do exercício".
+    let onNote: @MainActor () -> Void
     /// Asks before removing: sets `isConfirmingRemoval`.
     let onRemove: @MainActor () -> Void
     /// Removes the exercise, once confirmed.
@@ -70,6 +84,10 @@ struct EditorExerciseHeader: View {
                 if canReorder {
                     Button("Ordenar exercícios", systemImage: "arrow.up.arrow.down", action: onReorder)
                 }
+                groupItems
+                if let exercise {
+                    ExerciseNoteMenuItem(exercise: exercise, action: onNote)
+                }
                 Button("Remover do treino", systemImage: "trash", role: .destructive, action: onRemove)
             } label: {
                 AppIcon(.more, size: 16)
@@ -96,7 +114,28 @@ struct EditorExerciseHeader: View {
         .padding(.top, 10)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("workout.exercise")
-        .accessibilityLabel(Text(verbatim: EditorExerciseInfo.accessibilityText(of: item)))
+        .accessibilityLabel(Text(verbatim: EditorExerciseInfo.accessibilityText(of: item, group: group)))
+    }
+
+    /// "Juntar com o próximo", disabled with "Até 3 exercícios juntos" under it when the group would be larger,
+    /// and "Separar do grupo".
+    @ViewBuilder
+    private var groupItems: some View {
+        switch joinOption {
+        case .none:
+            EmptyView()
+        case .available:
+            Button("Juntar com o próximo", systemImage: "link", action: onJoin)
+        case .full:
+            Button(action: onJoin) {
+                Label("Juntar com o próximo", systemImage: "link")
+                Text("Até \(ExerciseGroups.maximumSize) exercícios juntos")
+            }
+            .disabled(true)
+        }
+        if group != nil {
+            Button("Separar do grupo", systemImage: "personalhotspot.slash", action: onSplit)
+        }
     }
 }
 
@@ -166,8 +205,9 @@ enum EditorExerciseInfo {
         return text
     }
 
-    /// "Supino Reto com Barra, Peito, Peitoral médio, 5 séries"; "Arquivado" when it was archived.
-    static func accessibilityText(of item: WorkoutExercise) -> String {
+    /// "Supino Reto com Barra, Peito, Peitoral médio, 5 séries"; "Arquivado" when it was archived, and
+    /// "Bi-set, 1 de 2" in a group.
+    static func accessibilityText(of item: WorkoutExercise, group: ExerciseGroups.Position? = nil) -> String {
         var parts = [name(of: item.exercise)]
         if let exercise = item.exercise {
             parts.append(String(localized: exercise.muscleGroup.displayName))
@@ -179,6 +219,9 @@ enum EditorExerciseInfo {
             }
         }
         parts.append(setCountText(item.plannedSets.count))
+        if let group {
+            parts.append(group.spokenText)
+        }
         return parts.joined(separator: ", ")
     }
 
@@ -198,6 +241,9 @@ enum PlannedSetRowMetrics {
 /// The header of the planned set columns: "#", "KG" and "REPS". With the accessibility text sizes only
 /// "KG", since the repetitions go to a second line.
 struct PlannedSetColumns: View {
+    /// Whether the exercise's note is above them, which is nearer than its header.
+    let isBelowNote: Bool
+
     @ScaledMetric(relativeTo: .caption) private var numberWidth = PlannedSetRowMetrics.numberWidth
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -217,8 +263,8 @@ struct PlannedSetColumns: View {
         .textCase(.uppercase)
         .foregroundStyle(Theme.Colors.futureDayText)
         .lineLimit(1)
-        // 7 below the exercise's header and 6 above the first field, as in the model.
-        .padding(.top, 7)
+        // 7 below the exercise's header, or 5 below its note, and 6 above the first field, as in the model.
+        .padding(.top, isBelowNote ? 5 - ExerciseNoteButton.bottom : 7)
         .padding(.bottom, 3)
         .accessibilityHidden(true)
     }
@@ -226,21 +272,63 @@ struct PlannedSetColumns: View {
 
 /// One planned set in the editor: its number in the colors of its type (a tap opens the set type sheet),
 /// the load and the repetitions, minimum "a" maximum. In one line, or in two with the accessibility
-/// text sizes. The typed values are kept by the editor (`text`), never here.
+/// text sizes; with a rest of its own, "Descanso 3:00" below them. The typed values are kept by the editor (`text`), never here.
 struct PlannedSetRow: View {
     let number: Int
     let plannedSet: PlannedSet
     let text: @MainActor (PlannedSetField) -> Binding<String>
     let focusedField: FocusState<PlannedSetField?>.Binding
     let onChooseType: @MainActor () -> Void
+    /// Opens "Descanso depois da série N", from the line of a set with its own rest.
+    let onChooseRest: @MainActor () -> Void
 
     @ScaledMetric(relativeTo: .caption) private var numberWidth = PlannedSetRowMetrics.numberWidth
     @ScaledMetric(relativeTo: .body) private var fieldHeight: CGFloat = 32
+    @ScaledMetric(relativeTo: .caption) private var restHeight: CGFloat = 24
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
+        VStack(spacing: 0) {
+            values
+            if let seconds = plannedSet.restSeconds {
+                restLine(seconds)
+            }
+        }
+        // 39 from one set to the next, as in the model: the field of 32, 2 above and below it, and the 3
+        // between the rows of the card.
+        .padding(.top, 3)
+        .padding(.bottom, 4)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("workout.set")
+    }
+
+    /// "⏱ Descanso 3:00" or "⏱ Sem timer depois desta série", 3 below the fields and 4 above the end of the row,
+    /// as in the model; it answers from the fields to the end of its line, over the whole width.
+    private func restLine(_ seconds: Int) -> some View {
+        Button(action: onChooseRest) {
+            HStack(spacing: 5) {
+                AppIcon(.clock, size: 12)
+                Text(verbatim: OwnRest.tagText(seconds))
+                    .scaledFont(12)
+                    .monospacedDigit()
+                    .multilineTextAlignment(.leading)
+            }
+            .foregroundStyle(Theme.Colors.secondaryText)
+            .frame(maxWidth: .infinity, minHeight: restHeight, alignment: .leading)
+            .padding(.top, 3)
+            // 52 from the card's edge: the number's column and the space after it.
+            .padding(.leading, numberWidth + PlannedSetRowMetrics.spacing + 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PrototypeButtonStyle())
+        .accessibilityLabel(Text("Série \(number): descanso \(RestDuration.spokenText(seconds))"))
+        .accessibilityHint(Text("Toque para mudar"))
+        .accessibilityIdentifier("workout.set.rest")
+    }
+
+    private var values: some View {
         let id = plannedSet.id
-        Group {
+        return Group {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(spacing: PlannedSetRowMetrics.spacing) {
                     HStack(spacing: PlannedSetRowMetrics.spacing) {
@@ -261,12 +349,6 @@ struct PlannedSetRow: View {
                 }
             }
         }
-        // 39 from one set to the next, as in the model: the field of 32, 2 above and below it, and the 3
-        // between the rows of the card.
-        .padding(.top, 3)
-        .padding(.bottom, 4)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("workout.set")
     }
 
     /// The number in the colors of the set's type; a tap opens the set type sheet. It answers on 44 points, wider
@@ -332,6 +414,8 @@ struct PlannedSetRow: View {
 /// area goes on 3 points into the space below the card.
 struct EditorAddSetRow: View {
     let restSeconds: Int
+    /// The space from the card to the next one (`editorCardGap(after:)`).
+    let gap: CGFloat
     /// Whether the rest was just chosen: its capsule shows a light gray outline for a moment.
     let isRestHighlighted: Bool
     let onRest: @MainActor () -> Void
@@ -350,7 +434,7 @@ struct EditorAddSetRow: View {
                 .padding(.bottom, 6)
         }
         // The card ends 3 points above the touch area's end.
-        .padding(.bottom, editorCardGap - 3)
+        .padding(.bottom, gap - 3)
     }
 
     private var addButton: some View {

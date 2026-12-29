@@ -2,23 +2,45 @@ import SwiftUI
 
 /// "Concluir treino?", before anything is saved: the sets done out of all of them, the duration and the
 /// load lifted, and the sets that will not be saved. For a session left open it also asks for the end,
-/// the time of the last record or now, and the duration follows the choice. "Concluir e salvar" hands
-/// the end to `onFinish`; "Continuar treinando" only closes the sheet.
+/// the time of the last record or now, and the duration follows the choice. "Nota do treino" is optional and
+/// is kept as it is typed (`onNote`: a second after the last key, when the sheet closes and when the app leaves
+/// the foreground), so nothing typed is lost. "Concluir e salvar" hands the end to `onFinish`;
+/// "Continuar treinando" only closes the sheet.
 ///
 /// Without any set done there is nothing to save: "Nenhuma série marcada", with "Continuar treinando"
 /// and "Descartar treino" (`onDiscard`). Every button closes the sheet first; the caller acts once it
 /// is gone.
 struct FinishSessionSheet: View {
     let summary: SessionFinishSummary
+    /// Keeps the note as typed so far; the same note again changes nothing.
+    let onNote: @MainActor (String) throws -> Void
     let onFinish: @MainActor (SessionEnd) -> Void
     let onDiscard: @MainActor () -> Void
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var note: String
+    /// Why the note could not be kept.
+    @State private var noteError: String?
     /// The end of a session left open; the time of the last record until another is chosen.
     @State private var end = SessionEnd.lastCompletedSet
 
     @ScaledMetric(relativeTo: .subheadline) private var segmentHeight: CGFloat = 38
+
+    init(
+        summary: SessionFinishSummary,
+        note: String,
+        onNote: @escaping @MainActor (String) throws -> Void,
+        onFinish: @escaping @MainActor (SessionEnd) -> Void,
+        onDiscard: @escaping @MainActor () -> Void
+    ) {
+        self.summary = summary
+        self.onNote = onNote
+        self.onFinish = onFinish
+        self.onDiscard = onDiscard
+        _note = State(initialValue: note)
+    }
 
     var body: some View {
         if summary.doneSets > 0 {
@@ -45,11 +67,13 @@ struct FinishSessionSheet: View {
                 if let suggestedEnd = summary.suggestedEnd {
                     endChoice(suggestedEnd)
                 }
+                noteField
             }
             .sheetContentPadding()
         } bottom: {
             VStack(spacing: 8) {
                 SheetButton(Text("Concluir e salvar"), kind: .primary) {
+                    guard keepNote() else { return }
                     onFinish(summary.suggestedEnd == nil ? .now : end)
                     dismiss()
                 }
@@ -57,6 +81,63 @@ struct FinishSessionSheet: View {
                 continueButton(kind: .secondary)
             }
             .sheetButtonBar()
+        }
+        // A second after the last key; each key starts it again.
+        .task(id: note) {
+            do {
+                try await Task.sleep(for: .seconds(1))
+            } catch {
+                return
+            }
+            keepNote()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active {
+                keepNote()
+            }
+        }
+        .onDisappear {
+            keepNote()
+        }
+    }
+
+    /// Whether the note typed so far is kept; the reason it is not shows below its field.
+    @discardableResult
+    private func keepNote() -> Bool {
+        do {
+            try onNote(note)
+            noteError = nil
+            return true
+        } catch {
+            noteError = UserFacingError.message(for: error)
+            return false
+        }
+    }
+
+    /// "Nota do treino" and "opcional", over its field.
+    private var noteField: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            let optional = Text("opcional").fontWeight(.regular).foregroundStyle(Theme.Colors.secondaryText)
+            Text("Nota do treino \(optional)")
+                .scaledFont(13, weight: .semibold)
+                .foregroundStyle(Theme.Colors.brightText)
+                .accessibilityHidden(true)
+            NoteField(
+                text: $note,
+                prompt: Text("Como foi? Ex.: dormi mal, o ombro incomodou."),
+                label: Text("Nota do treino, opcional"),
+                lines: 2,
+                limit: NoteRules.sessionLimit,
+                opensKeyboard: false,
+                identifier: "finish.note"
+            )
+            if let noteError {
+                Text(verbatim: noteError)
+                    .scaledFont(13, lineHeight: 1.4)
+                    .foregroundStyle(Theme.Colors.failureSet)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("finish.noteError")
+            }
         }
     }
 

@@ -38,6 +38,16 @@ struct HistorySessionDetailTests {
         #expect(detail.volumeTile == HistoryTile(value: "200", unit: "kg", caption: "de volume", spoken: "200 kg de volume"))
     }
 
+    @Test("The detail shows the note of the session, and none without one")
+    func note() throws {
+        let container = try ModelContainerFactory.makeInMemory()
+        let graph = SampleGraph.insert(into: container.mainContext)
+        #expect(HistorySessionDetail(graph.session).note == nil)
+
+        graph.session.note = "Dormi mal"
+        #expect(HistorySessionDetail(graph.session).note == "Dormi mal")
+    }
+
     @Test("The date of the detail is that of where the session was done, as its day in the Histórico")
     func dateInTheSessionTimeZone() throws {
         let saoPaulo = try #require(TimeZone(identifier: "America/Sao_Paulo"))

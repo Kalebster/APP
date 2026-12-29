@@ -37,6 +37,13 @@ enum ExerciseGroups {
         /// "2 exercícios seguidos, sem descanso entre eles", next to the title.
         var explanation: String { String(localized: "\(count) exercícios seguidos, sem descanso entre eles") }
 
+        /// The notice once the exercises `names` were put together: "BI-SET: Supino Reto + Supino Inclinado",
+        /// each name without what comes in parentheses, the equipment.
+        func joinedNotice(names: [String]) -> String {
+            let short = names.map { $0.components(separatedBy: " (")[0] }.joined(separator: " + ")
+            return "\(title): \(short)"
+        }
+
         /// What VoiceOver reads: "Bi-set, 1 de 2".
         var spokenText: String {
             count == 2 ? String(localized: "Bi-set, \(number) de 2") : String(localized: "Tri-set, \(number) de \(count)")

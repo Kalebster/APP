@@ -71,17 +71,17 @@ struct HistoryFilterSheet: View {
             .sheetContentPadding()
         } bottom: {
             VStack(spacing: 8) {
-                SheetButton(Text(verbatim: HistoryFilter.applyTitle(chosen: draft, options: options)), kind: .primary, usesPrototypeStyle: true) {
+                SheetButton(Text(verbatim: HistoryFilter.applyTitle(chosen: draft, options: options)), kind: .primary) {
                     act(draft)
                 }
                 .accessibilityIdentifier("history.filter.apply")
                 if chosen.isEmpty {
-                    SheetButton(Text("Cancelar"), kind: .secondary, usesPrototypeStyle: true) {
+                    SheetButton(Text("Cancelar"), kind: .secondary) {
                         dismiss()
                     }
                     .accessibilityIdentifier("history.filter.cancel")
                 } else {
-                    SheetButton(Text("Tirar o filtro"), kind: .secondary, usesPrototypeStyle: true) {
+                    SheetButton(Text("Tirar o filtro"), kind: .secondary) {
                         act([])
                     }
                     .accessibilityIdentifier("history.filter.remove")

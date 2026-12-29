@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A finished session, read-only (`HistorySessionScreen` gives it its title and its ⋯): the day and time it started, its duration and its volume at the top, and
-/// each exercise in the card of an exercise's history (`ExerciseSetRow`): the sets done in two columns, each
+/// A finished session, read-only (`HistorySessionScreen` gives it its title and its ⋯): the day and time it started, its duration and its volume at the top,
+/// "NOTA DO TREINO" when it has one, and each exercise in the card of an exercise's history (`ExerciseSetRow`): the sets done in two columns, each
 /// with its number in the color of its type and "kg × reps". It receives plain values only, so it never
 /// reads or changes the store, the planned workout or the exercise library.
 struct HistorySessionDetailView: View {
@@ -14,6 +14,11 @@ struct HistorySessionDetailView: View {
             VStack(alignment: .leading, spacing: 9) {
                 header
                     .padding(.bottom, 15)
+
+                if let note = detail.note {
+                    noteCard(note)
+                        .padding(.bottom, 15)
+                }
 
                 if detail.exercises.isEmpty {
                     Text("Nenhum exercício registrado.")
@@ -46,9 +51,9 @@ struct HistorySessionDetailView: View {
             }
             HistoryValueCard(title: String(localized: "Volume"), tile: detail.volumeTile, identifier: "history.detail.volume")
         }
-        return VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: 9.5) {
             Text(verbatim: SessionFormatting.dateText(detail.startedAt, calendar: detail.calendar))
-                .scaledFont(13)
+                .scaledFont(13, lineHeight: 18 / 13)
                 .foregroundStyle(Theme.Colors.secondaryText)
                 .accessibilityIdentifier("history.detail.date")
             if dynamicTypeSize.isAccessibilitySize {
@@ -61,6 +66,28 @@ struct HistorySessionDetailView: View {
     }
 }
 
+extension HistorySessionDetailView {
+    /// "NOTA DO TREINO" and the note, whole.
+    private func noteCard(_ note: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Nota do treino")
+                .textCase(.uppercase)
+                .scaledFont(10, weight: .heavy)
+                .tracking(1.4)
+                .foregroundStyle(Theme.Colors.secondaryText)
+            Text(verbatim: note)
+                .scaledFont(14, lineHeight: 20 / 14)
+                .foregroundStyle(Theme.Colors.brightText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardStyle(padding: EdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14), cornerRadius: 17)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Nota do treino: \(note)"))
+        .accessibilityIdentifier("history.detail.note")
+    }
+}
+
 /// A performed exercise: its name ("kg é a ajuda" for a Graviton) and its sets done, as the card of an
 /// exercise's history shows a session.
 private struct HistoryExerciseCard: View {
@@ -70,10 +97,10 @@ private struct HistoryExerciseCard: View {
 
     var body: some View {
         let columns = Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .leading), count: dynamicTypeSize.isAccessibilitySize ? 1 : 2)
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(verbatim: exercise.name)
-                    .scaledFont(14, weight: .bold)
+                    .scaledFont(14, weight: .bold, lineHeight: 18 / 14)
                     .foregroundStyle(Theme.Colors.brightText)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if exercise.isAssisted {

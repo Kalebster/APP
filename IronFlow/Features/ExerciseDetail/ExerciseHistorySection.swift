@@ -133,7 +133,7 @@ struct ExerciseSetRow: View {
                 .monospacedDigit()
                 .foregroundStyle(record.type == .working ? Theme.Colors.secondaryText : record.type.numberColor)
                 .frame(width: circleSide, height: circleSide)
-                .background(record.type == .working ? Color.clear : record.type.numberBackground, in: Circle())
+                .background(record.type.numberBackground, in: Circle())
             Text(verbatim: ExerciseHistoryFormatting.setText(record))
                 .scaledFont(14, weight: .semibold)
                 .monospacedDigit()

@@ -703,7 +703,7 @@ struct HistoryValueCard: View {
     let identifier: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 2.5) {
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 Text(verbatim: tile.value)
                     .scaledFont(22, weight: .heavy, lineHeight: 1.1)
@@ -718,7 +718,7 @@ struct HistoryValueCard: View {
             .lineLimit(1)
             .minimumScaleFactor(0.6)
             Text(verbatim: tile.caption)
-                .scaledFont(12)
+                .scaledFont(12, webKitLine: true)
                 .foregroundStyle(Theme.Colors.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
         }

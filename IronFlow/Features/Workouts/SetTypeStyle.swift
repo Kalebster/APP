@@ -57,7 +57,7 @@ struct SetNumberSquare: View {
 }
 
 /// The legend of the set types, above the exercises of the workout editor: a 9-point dot in each
-/// type's color and its name, 12 points apart. "Drop set" and "Rest-pause" are there only when the workout
+/// type's color and its name, 12 points apart (6 between the lines). "Drop set" and "Rest-pause" are there only when the workout
 /// uses them (`SetType.legend(using:)`). It wraps with large text. VoiceOver reads it once.
 struct SetTypeLegend: View {
     /// The types shown, in order.
@@ -65,7 +65,7 @@ struct SetTypeLegend: View {
     @ScaledMetric(relativeTo: .caption2) private var dotSide: CGFloat = 9
 
     var body: some View {
-        FlowLayout(spacing: 12) {
+        FlowLayout(spacing: 12, lineSpacing: 6) {
             ForEach(types, id: \.self) { (type: SetType) in
                 HStack(spacing: 5) {
                     Circle()

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "Série N" of "Corrigir treino": the four set types, each with its name and what it means, the chosen
+/// "Série N" of "Corrigir treino": the set types, each with its name and what it means, the chosen
 /// one with a light check, then "Tirar esta série" in red and "Cancelar". Choosing a type changes it in the
 /// correction and closes the sheet; nothing is saved until "Salvar". Each acts once, even when tapped twice.
 struct CorrectionSetTypeSheet: View {
@@ -23,11 +23,11 @@ struct CorrectionSetTypeSheet: View {
             .sheetContentPadding()
         } bottom: {
             VStack(spacing: 8) {
-                SheetButton(Text("Tirar esta série"), kind: .destructive, usesPrototypeStyle: true) {
+                SheetButton(Text("Tirar esta série"), kind: .destructive) {
                     act(onRemove)
                 }
                 .accessibilityIdentifier("history.correct.type.remove")
-                SheetButton(Text("Cancelar"), kind: .secondary, usesPrototypeStyle: true) {
+                SheetButton(Text("Cancelar"), kind: .secondary) {
                     dismiss()
                 }
                 .accessibilityIdentifier("history.correct.type.cancel")

@@ -42,7 +42,7 @@ struct MoveWorkoutSheet: View {
             }
             .sheetContentPadding()
         } bottom: {
-            SheetButton(Text("Cancelar"), kind: .secondary, usesPrototypeStyle: true) {
+            SheetButton(Text("Cancelar"), kind: .secondary) {
                 dismiss()
             }
             .accessibilityIdentifier("move.cancel")
