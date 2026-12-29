@@ -89,7 +89,7 @@ struct SessionView: View {
     /// Kept once, so a second tap while the sheet closes does nothing more.
     @State private var afterTypeSheet: TypeSheetAction?
     /// The exercise whose screen "Ver exercício" opened over the session.
-    @State private var shownExercise: Exercise?
+    @State private var shownExercise: ShownExercise?
     /// The exercise "Substituir exercício" replaces, while its picker is open.
     @State private var swapTarget: SwapTarget?
     /// The notice of the end of the rest on the exercise screen, as on the app's other screens.
@@ -160,8 +160,8 @@ struct SessionView: View {
         }
     }
 
-    /// The parts are apart because the compiler gives up on all of them in one expression; their order is the one
-    /// they are applied in.
+    /// In parts, so the compiler checks each one on its own; from the inside out, they are applied in the order they
+    /// are written below.
     private var content: some View {
         let exercises = session.orderedExercises
         let setsByExercise = exercises.map(\.orderedSetLogs)
@@ -323,12 +323,12 @@ struct SessionView: View {
     /// "Ver exercício": the screen opens over the session, which goes on (the clock, the rest and its notice).
     private func withExerciseScreen(_ screen: some View) -> some View {
         screen
-            .navigationDestination(item: $shownExercise) { exercise in
-                ExerciseDetailView(exercise: exercise, origin: .session(name: SessionFormatting.name(session.workoutNameSnapshot)))
+            .navigationDestination(item: $shownExercise) { shown in
+                ExerciseDetailView(exercise: shown.exercise, origin: .session(name: SessionFormatting.name(session.workoutNameSnapshot)))
             }
             // Back on the session, a notice of the exercise screen not seen to its end is not shown again.
-            .onChange(of: shownExercise) { _, exercise in
-                if exercise == nil {
+            .onChange(of: shownExercise) { _, shown in
+                if shown == nil {
                     exerciseScreenNotice = nil
                 }
             }
@@ -969,7 +969,7 @@ struct SessionView: View {
         focusedField = nil
         guard commitAll() else { return }
         exerciseScreenNotice = nil
-        shownExercise = performed.exercise
+        shownExercise = ShownExercise(performed.exercise)
     }
 
     /// "Substituir exercício": the typed values are saved first, as for "Ver exercício"; the picker opens on
