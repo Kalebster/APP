@@ -1,9 +1,9 @@
 import Foundation
 import SwiftData
 
-typealias SessionExercise = SchemaV9.SessionExercise
+typealias SessionExercise = SchemaV10.SessionExercise
 
-extension SchemaV9 {
+extension SchemaV10 {
     /// An exercise performed in a session. Keeps snapshots so the history stays
     /// readable after the original exercise is renamed, archived or deleted.
     @Model
@@ -39,6 +39,9 @@ extension SchemaV9 {
         /// link. Added in version 9, before it was released; the migration from version 8 gives it to the
         /// exercises of a session in progress that it links to the plan.
         var startExerciseID: UUID?
+        /// The group it is in, as `WorkoutExercise.groupID`, copied from the plan when the session starts: the
+        /// plan's groups changed later never change it. Added in version 10.
+        var groupID: UUID?
 
         var session: Session?
         /// The library exercise; `nil` once that exercise is deleted.

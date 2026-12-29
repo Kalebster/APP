@@ -1,9 +1,9 @@
 import Foundation
 import SwiftData
 
-typealias Exercise = SchemaV9.Exercise
+typealias Exercise = SchemaV10.Exercise
 
-extension SchemaV9 {
+extension SchemaV10 {
     /// An exercise in the library: built into the app or created by the user.
     @Model
     final class Exercise {
@@ -31,6 +31,10 @@ extension SchemaV9 {
         /// Stable keys of the secondary muscles of a custom exercise, in the order shown; read and write them
         /// through `secondaryMuscles`. Added in version 8: `nil` for older exercises, as `primaryMuscleKeys`.
         var secondaryMuscleKeys: [String]?
+        /// The note of the exercise ("banco no furo 4"), shown below its name in every workout that has it; `nil`
+        /// without one. At most `NoteRules.exerciseLimit` characters. It may speak of health: never in a log.
+        /// Added in version 10.
+        var note: String?
 
         /// Planned uses of this exercise. Deleting the exercise only clears the reference.
         @Relationship(deleteRule: .nullify, inverse: \WorkoutExercise.exercise)

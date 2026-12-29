@@ -335,7 +335,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("log", nargs="?", help="the simulator's log, from log show --style ndjson")
     parser.add_argument("--output", help="where to write the numbers as JSON")
-    parser.add_argument("--migration-log", help="the log of the test that migrates a version 8 store with 3 years")
+    parser.add_argument("--migration-log", help="the log of the tests that migrate stores with 3 years")
     parser.add_argument("--check-samples", action="store_true", help="only check the logs of ci/performance-samples")
     args = parser.parse_args()
     if args.check_samples:

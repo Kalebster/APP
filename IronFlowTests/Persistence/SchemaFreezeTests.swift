@@ -16,7 +16,7 @@ struct SchemaFreezeTests {
 
     @Test("Each schema version still writes the store of its released version")
     func versionsMatchTheirFrozenFingerprints() throws {
-        for (version, frozen) in zip(IronFlowMigrationPlan.schemas, FrozenSchemaFingerprints.byVersion) {
+        for (index, (version, frozen)) in zip(IronFlowMigrationPlan.schemas, FrozenSchemaFingerprints.byVersion).enumerated() {
             let directory = try makeTemporaryDirectory()
             defer { removeTemporaryDirectory(directory) }
             let storeURL = directory.appending(path: "IronFlow.store")
@@ -25,13 +25,17 @@ struct SchemaFreezeTests {
                 try container.mainContext.save()
             }
 
+            let isOpen = FrozenSchemaFingerprints.isLastVersionOpen && index == IronFlowMigrationPlan.schemas.count - 1
+            let advice = isOpen
+                ? "This version was not distributed yet: record its fingerprint again in FrozenSchemaFingerprints."
+                : "Released models must not change: add a schema version with a migration stage instead."
             let fingerprint = try storeFingerprint(at: storeURL)
             // Every entity written or frozen is compared, so this is as strict as comparing the whole
             // fingerprints; a difference is reported in one short line per entity, with the written value.
             for name in Set(fingerprint.keys).union(frozen.keys).sorted() {
                 #expect(
                     fingerprint[name] == frozen[name],
-                    "\(version.versionIdentifier) \(name): written \(fingerprint[name] ?? "nil"). Released models must not change: add a schema version with a migration stage instead."
+                    "\(version.versionIdentifier) \(name): written \(fingerprint[name] ?? "nil"). \(advice)"
                 )
             }
         }

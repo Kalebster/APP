@@ -4,7 +4,7 @@ import SwiftData
 /// each with the stage that migrates from the previous version.
 enum IronFlowMigrationPlan: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] {
-        [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self, SchemaV6.self, SchemaV7.self, SchemaV8.self, SchemaV9.self]
+        [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self, SchemaV6.self, SchemaV7.self, SchemaV8.self, SchemaV9.self, SchemaV10.self]
     }
 
     static var stages: [MigrationStage] {
@@ -42,6 +42,9 @@ enum IronFlowMigrationPlan: SchemaMigrationPlan {
                 willMigrate: nil,
                 didMigrate: { context in try SessionRecordsMigration.fill(context) }
             ),
+            // V10 only adds the notes, the groups of exercises and the rest of one set. The new attributes are
+            // optional, so nothing already stored has them; every other V9 record is kept as it is.
+            .lightweight(fromVersion: SchemaV9.self, toVersion: SchemaV10.self),
         ]
     }
 }

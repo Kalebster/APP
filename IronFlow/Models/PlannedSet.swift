@@ -1,9 +1,9 @@
 import Foundation
 import SwiftData
 
-typealias PlannedSet = SchemaV9.PlannedSet
+typealias PlannedSet = SchemaV10.PlannedSet
 
-extension SchemaV9 {
+extension SchemaV10 {
     /// One planned set of an exercise in a workout.
     @Model
     final class PlannedSet {
@@ -19,6 +19,9 @@ extension SchemaV9 {
         /// Stable storage key of the set type; read and write it through `setType`. Added in version 5;
         /// the sets of older stores are migrated as working sets.
         var setTypeRaw: String = SetType.working.rawValue
+        /// The rest after this set, in seconds, instead of its exercise's; 0 is "Sem timer" and `nil` the
+        /// exercise's. Copied to the session when it starts. Added in version 10.
+        var restSeconds: Int?
 
         var workoutExercise: WorkoutExercise?
 

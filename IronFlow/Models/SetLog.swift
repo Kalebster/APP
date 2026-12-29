@@ -1,9 +1,9 @@
 import Foundation
 import SwiftData
 
-typealias SetLog = SchemaV9.SetLog
+typealias SetLog = SchemaV10.SetLog
 
-extension SchemaV9 {
+extension SchemaV10 {
     /// One set of a performed exercise. A set that was not done stays recorded with
     /// `isCompleted == false` and `completedAt == nil`.
     @Model
@@ -34,6 +34,10 @@ extension SchemaV9 {
         /// depends on it. Added in version 9, before it was released; the migration from version 8 gives it
         /// to the sets of a session in progress.
         var plannedSetID: UUID?
+        /// The rest after this set, in seconds, instead of its exercise's; 0 is "Sem timer" and `nil` the
+        /// exercise's. Copied from the plan when the session starts; changed during it, it is only of that session
+        /// (`PlanUpdate` never offers it). Added in version 10.
+        var restSeconds: Int?
 
         var sessionExercise: SessionExercise?
 
