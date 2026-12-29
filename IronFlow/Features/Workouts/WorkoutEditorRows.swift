@@ -292,6 +292,7 @@ struct PlannedSetRow: View {
             values
             if let seconds = plannedSet.restSeconds {
                 restLine(seconds)
+                    .zIndex(-1)
             }
         }
         // 39 from one set to the next, as in the model: the field of 32, 2 above and below it, and the 3
@@ -303,7 +304,7 @@ struct PlannedSetRow: View {
     }
 
     /// "⏱ Descanso 3:00" or "⏱ Sem timer depois desta série", 3 below the fields and 4 above the end of the row,
-    /// as in the model; it answers from the fields to the end of its line, over the whole width.
+    /// as in the model. Its 44 points to the touch go up behind the fields, which answer where both are.
     private func restLine(_ seconds: Int) -> some View {
         Button(action: onChooseRest) {
             HStack(spacing: 5) {
@@ -315,12 +316,15 @@ struct PlannedSetRow: View {
             }
             .foregroundStyle(Theme.Colors.secondaryText)
             .frame(maxWidth: .infinity, minHeight: restHeight, alignment: .leading)
-            .padding(.top, 3)
             // 52 from the card's edge: the number's column and the space after it.
             .padding(.leading, numberWidth + PlannedSetRowMetrics.spacing + 4)
+            .padding(.top, 3 + 13)
+            .padding(.bottom, 4)
             .contentShape(Rectangle())
         }
         .buttonStyle(PrototypeButtonStyle())
+        .padding(.top, -13)
+        .padding(.bottom, -4)
         .accessibilityLabel(Text("Série \(number): descanso \(RestDuration.spokenText(seconds))"))
         .accessibilityHint(Text("Toque para mudar"))
         .accessibilityIdentifier("workout.set.rest")

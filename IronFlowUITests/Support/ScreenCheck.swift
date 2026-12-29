@@ -305,7 +305,9 @@ final class ScreenCheck {
             test.tap(field, in: app, until: { keyboard.exists }, "\(screen): the keyboard did not open", file: file, line: line)
         }
         test.dismissKeyboardIntroductionIfShown(in: app)
-        let focused = app.textFields.matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
+        // The field of a note, with several lines, is a text view for the tests.
+        let fields = field.elementType == .textView ? app.textViews : app.textFields
+        let focused = fields.matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
         guard focused.waitForExistence(timeout: 10), test.waitUntilSettled(focused) else {
             note(screen, "com o teclado aberto, o campo em uso não fica ao alcance")
             attach("\(screen)-teclado")
