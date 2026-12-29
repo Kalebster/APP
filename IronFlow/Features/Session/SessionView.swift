@@ -169,10 +169,10 @@ struct SessionView: View {
         let nextSet = Self.nextSetText(exercises: exercises, in: outline)
 
         return NavigationStack {
-            withSheets(withQuestions(withReactions(
+            withSheets(withQuestions(withExerciseScreen(withNotices(withReactions(
                 exerciseList(exercises, sets: setsByExercise, outline: outline),
                 nextSet: nextSet
-            )))
+            )))))
         }
         // The end of the rest over the exercise screen, or over a session it opened: over the whole stack, so
         // it shows whatever screen is on top.
@@ -275,7 +275,7 @@ struct SessionView: View {
         .toolbar(.hidden, for: .navigationBar)
     }
 
-    /// What the screen does as something changes, and the exercise screen it opens.
+    /// What the screen does as the field in use, the app's phase, the exercises, the next set and the rest change.
     private func withReactions(_ list: some View, nextSet: String?) -> some View {
         list
             .onChange(of: focusedField) { previous, _ in
@@ -295,31 +295,19 @@ struct SessionView: View {
             .onChange(of: nextSet, initial: true) { _, text in
                 rest.updateNextSet(text, for: session.id)
             }
-            // The rest reached zero on screen: "Pronto" for 2,5 s, a light vibration and the announcement.
-            // Over the exercise screen, the notice at the top and the vibration of the app's other screens.
             .onChange(of: rest.lastEnd) { _, end in
-                guard let end, end.sessionID == session.id else { return }
-                if shownExercise != nil {
-                    exerciseScreenNotice = ToastMessage(RestAlertText.notice(nextSet: end.nextSet))
-                    restsEndedOnExerciseScreen += 1
-                    return
-                }
-                readyRest = end
-                restsEnded += 1
-                AccessibilityNotification.Announcement(RestAlertText.title).post()
+                showEndOfRest(end)
             }
             .task(id: readyRest?.id) {
-                guard readyRest != nil else { return }
-                do {
-                    try await Task.sleep(for: RestReadyDuration.current())
-                } catch {
-                    return
-                }
-                readyRest = nil
+                await hideReadyRest()
             }
+    }
+
+    /// The vibrations, and one notice at a time: another one takes the place of "Desfazer".
+    private func withNotices(_ screen: some View) -> some View {
+        screen
             .sensoryFeedback(.impact(weight: .light), trigger: restsEnded)
             .sensoryFeedback(.impact(weight: .light), trigger: setActions)
-            // One notice at a time: another one takes the place of "Desfazer".
             .onChange(of: toast) { _, message in
                 if message != nil {
                     undoMessage = nil
@@ -330,8 +318,11 @@ struct SessionView: View {
                     pendingUndo = nil
                 }
             }
-            // "Ver exercício": the screen opens over the session, which goes on (the clock, the rest and its
-            // notice).
+    }
+
+    /// "Ver exercício": the screen opens over the session, which goes on (the clock, the rest and its notice).
+    private func withExerciseScreen(_ screen: some View) -> some View {
+        screen
             .navigationDestination(item: $shownExercise) { exercise in
                 ExerciseDetailView(exercise: exercise, origin: .session(name: SessionFormatting.name(session.workoutNameSnapshot)))
             }
@@ -341,6 +332,31 @@ struct SessionView: View {
                     exerciseScreenNotice = nil
                 }
             }
+    }
+
+    /// The rest reached zero on screen: "Pronto" for 2,5 s, a light vibration and the announcement. Over the
+    /// exercise screen, the notice at the top and the vibration of the app's other screens.
+    private func showEndOfRest(_ end: RestEnd?) {
+        guard let end, end.sessionID == session.id else { return }
+        if shownExercise != nil {
+            exerciseScreenNotice = ToastMessage(RestAlertText.notice(nextSet: end.nextSet))
+            restsEndedOnExerciseScreen += 1
+            return
+        }
+        readyRest = end
+        restsEnded += 1
+        AccessibilityNotification.Announcement(RestAlertText.title).post()
+    }
+
+    /// Takes "Pronto" away after its time; another rest that ends starts the time again.
+    private func hideReadyRest() async {
+        guard readyRest != nil else { return }
+        do {
+            try await Task.sleep(for: RestReadyDuration.current())
+        } catch {
+            return
+        }
+        readyRest = nil
     }
 
     /// "Opções do treino", "Avisar quando o descanso acabar?", "Concluir treino?" and the confirmations.
