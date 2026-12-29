@@ -158,7 +158,7 @@ extension SchemaV9 {
 
     @Model
     final class Session {
-        #Index<SchemaV9.Session>([\.dayKey], [\.startedAt])
+        #Index<Session>([\.dayKey], [\.startedAt])
 
         @Attribute(.unique) var id: UUID = UUID()
         var createdAt: Date = Date.now
