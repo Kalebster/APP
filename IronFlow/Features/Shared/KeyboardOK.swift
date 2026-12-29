@@ -10,10 +10,11 @@ private enum KeyboardOKMetrics {
     static let width: CGFloat = 56
     static let height: CGFloat = 48
     static let textSize: CGFloat = 17
-    /// Between the field and the OK. The field grows with the text around what the system keeps in sight, so the
-    /// accessibility sizes need more.
-    static let gap: CGFloat = 9
-    static let accessibilityGap: CGFloat = 33
+    /// Between the end of the list and the OK. The system brings only the line being typed to the end of the list, and
+    /// what the field has below that line stays under it: up to 13 points, and 37 at the largest text size. So the field
+    /// ends at least 9 above the OK.
+    static let gap: CGFloat = 22
+    static let accessibilityGap: CGFloat = 46
 }
 
 extension View {
