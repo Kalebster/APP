@@ -166,12 +166,15 @@ struct WorkoutService {
         return plannedSet
     }
 
-    /// Appends a planned set with the same values and type as the item's last set; the copy of a
-    /// warm-up or feeder set is a working set (`SetType.typeOfCopy`).
+    /// "+ Adicionar série": appends a planned set with the values and the type of the item's last set. After a
+    /// warm-up or feeder set it is a working set with the values of the last working set, or those of an
+    /// exercise just added without any (`SetType.typeOfCopy`, `setToCopy`). It never has a rest of its own.
     @discardableResult
     func addPlannedSetCopyingLast(to item: WorkoutExercise) throws -> PlannedSet {
-        guard let last = item.orderedPlannedSets.last else { throw WorkoutError.plannedSetsMissing }
-        return try addPlannedSet(to: item, values: PlannedSetValues(last), setType: last.setType.typeOfCopy)
+        let sets = item.orderedPlannedSets
+        guard let last = sets.last else { throw WorkoutError.plannedSetsMissing }
+        let values = sets.setToCopy(type: \.setType).map { PlannedSetValues($0) } ?? Self.defaultPlannedSets[0]
+        return try addPlannedSet(to: item, values: values, setType: last.setType.typeOfCopy)
     }
 
     func updatePlannedSet(_ plannedSet: PlannedSet, values: PlannedSetValues) throws {

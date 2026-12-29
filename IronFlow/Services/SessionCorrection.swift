@@ -166,17 +166,19 @@ struct SessionCorrection: Equatable, Sendable {
         exercises[index].sets.removeAll { $0.id == id }
     }
 
-    /// "+ Adicionar série": a new set done copying the last one, its type as a copy (a warm-up or a feeder
-    /// set gives a working set); an empty working set when the exercise has none left.
+    /// "+ Adicionar série": a new set done copying the last one. After a warm-up or feeder set it is a working
+    /// set copying the last working one (`SetType.typeOfCopy`, `setToCopy`); an empty working set when there is
+    /// none to copy.
     mutating func addSet(toExercise exerciseID: UUID) {
         guard let index = exercises.firstIndex(where: { $0.id == exerciseID }) else { return }
-        let last = exercises[index].sets.last
+        let sets = exercises[index].sets
+        let source = sets.setToCopy(type: \.type)
         exercises[index].sets.append(SetEntry(
             id: UUID(),
             logID: nil,
-            type: last?.type.typeOfCopy ?? .working,
-            weightText: last?.weightText ?? "",
-            repsText: last?.repsText ?? ""
+            type: sets.last?.type.typeOfCopy ?? .working,
+            weightText: source?.weightText ?? "",
+            repsText: source?.repsText ?? ""
         ))
     }
 

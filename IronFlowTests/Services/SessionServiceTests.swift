@@ -380,7 +380,7 @@ struct SessionServiceTests {
         #expect(firstLog(of: session).setType == .warmup)
     }
 
-    @Test("A set added during the session follows the editor's rule: a copy of a warm-up or feeder set is a working set, a failure set stays one")
+    @Test("A set added during the session follows the editor's rule: after a warm-up or feeder set it is a working set as the last one, the others keep their type")
     func addedSetsFollowTheEditorRule() throws {
         try harness.workouts.setType(.warmup, of: workout.orderedExercises[0].orderedPlannedSets[1])
         let session = try harness.sessions.startSession(from: workout)
@@ -388,7 +388,10 @@ struct SessionServiceTests {
 
         let added = try harness.sessions.addSetCopyingLast(to: performed)
         #expect(performed.orderedSetLogs.map(\.setType) == [.working, .warmup, .working])
-        #expect(added.targetWeightKg == 22.25)
+        // The load and the targets of the working set, not of the warm-up.
+        #expect(added.targetWeightKg == 20)
+        #expect(added.targetRepsMin == 8)
+        #expect(added.targetRepsMax == 10)
 
         try harness.sessions.setType(.failure, of: added)
         try harness.sessions.addSetCopyingLast(to: performed)
@@ -397,10 +400,37 @@ struct SessionServiceTests {
         #expect(performed.orderedSetLogs.map(\.setType) == [.working, .warmup, .failure, .feeder, .working])
         // As in the editor.
         #expect([SetType.warmup, .feeder, .working, .failure].map(\.typeOfCopy) == [.working, .working, .working, .failure])
+        for type in [SetType.dropSet, .restPause] {
+            try harness.sessions.setType(type, of: try #require(performed.orderedSetLogs.last))
+            #expect(try harness.sessions.addSetCopyingLast(to: performed).setType == type)
+        }
 
         let row = try harness.exercises.createCustomExercise(name: "Remada", muscleGroup: .back)
         let newExercise = try #require(try harness.sessions.addExercises([row], to: session).first)
         #expect(newExercise.orderedSetLogs.map(\.setType) == [.working, .working, .working])
+    }
+
+    @Test("After a warm-up or feeder set, the set added has the load of the last working set; without one it starts empty", arguments: [SetType.warmup, .feeder])
+    func addSetAfterPreparation(type: SetType) throws {
+        let session = try harness.sessions.startSession(from: workout)
+        let performed = session.orderedExercises[0]
+        try harness.sessions.completeSet(performed.orderedSetLogs[0], weightKg: 60, reps: 9)
+        try harness.sessions.updateSetValues(performed.orderedSetLogs[1], weightKg: 30, reps: nil)
+        try harness.sessions.setType(type, of: performed.orderedSetLogs[1])
+
+        let added = try harness.sessions.addSetCopyingLast(to: performed)
+        #expect(added.setType == .working)
+        #expect(added.weightKg == 60)
+        #expect(added.targetWeightKg == 20)
+        #expect(added.reps == nil)
+
+        let other = session.orderedExercises[1]
+        try harness.sessions.updateSetValues(other.orderedSetLogs[0], weightKg: 12, reps: nil)
+        try harness.sessions.setType(type, of: other.orderedSetLogs[0])
+        let empty = try harness.sessions.addSetCopyingLast(to: other)
+        #expect(empty.setType == .working)
+        #expect(empty.weightKg == nil && empty.reps == nil)
+        #expect(empty.targetWeightKg == nil && empty.targetRepsMin == nil && empty.targetRepsMax == nil)
     }
 
     @Test("The type of a set changes during the session, done or not, and only in the session")

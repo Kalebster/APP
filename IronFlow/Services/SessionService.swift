@@ -209,16 +209,23 @@ struct SessionService {
         return added
     }
 
-    /// Appends a set to a performed exercise of the active session, with the load and targets of its last
-    /// set, no repetitions and no planned set (a set more than the plan). It follows the editor's rule for its type (`SetType.typeOfCopy`): a copy
-    /// of a failure set is a failure set, and of a warm-up or feeder set a working set. Changes only the
+    /// "+ Adicionar série": appends a set to a performed exercise of the active session, with the load, the
+    /// targets and the type of its last set, no repetitions, no planned set (a set more than the plan) and no
+    /// rest of its own. It follows the editor's rule (`SetType.typeOfCopy`, `setToCopy`): after a warm-up or
+    /// feeder set it is a working set as the last working one, or an empty one without any. Changes only the
     /// session, never the planned workout.
     @discardableResult
     func addSetCopyingLast(to performed: SessionExercise) throws -> SetLog {
         guard let session = performed.session, session.isActive else { throw SessionError.sessionNotActive }
 
         let timestamp = now()
-        let log = makeSetLog(sortIndex: performed.setLogs.count, copying: performed.orderedSetLogs.last, at: timestamp)
+        let logs = performed.orderedSetLogs
+        let log = makeSetLog(
+            sortIndex: logs.count,
+            copying: logs.setToCopy(type: \.setType),
+            type: logs.last?.setType.typeOfCopy ?? .working,
+            at: timestamp
+        )
         log.sessionExercise = performed
         performed.updatedAt = timestamp
         session.updatedAt = timestamp
@@ -398,7 +405,7 @@ struct SessionService {
         added.plannedExerciseID = performed.plannedExerciseID
         added.startExerciseID = performed.startExerciseID
         if left.isEmpty {
-            makeSetLog(sortIndex: 0, copying: nil, at: timestamp).sessionExercise = added
+            makeSetLog(sortIndex: 0, copying: nil, type: .working, at: timestamp).sessionExercise = added
         } else {
             for (index, log) in left.enumerated() {
                 log.sessionExercise = added
@@ -578,9 +585,8 @@ struct SessionService {
         guard try context.fetchCount(descriptor) == 0 else { throw SessionError.activeSessionExists }
     }
 
-    /// A new, not completed set copying `previous`: its load, its targets and the type of a copy
-    /// (`SetType.typeOfCopy`); an empty working set without one.
-    private func makeSetLog(sortIndex: Int, copying previous: SetLog?, at timestamp: Date) -> SetLog {
+    /// A new, not completed set with the load and the targets of `previous`; empty without one.
+    private func makeSetLog(sortIndex: Int, copying previous: SetLog?, type: SetType, at timestamp: Date) -> SetLog {
         let log = SetLog(
             sortIndex: sortIndex,
             weightKg: previous?.weightKg,
@@ -588,7 +594,7 @@ struct SessionService {
             targetWeightKg: previous?.targetWeightKg,
             targetRepsMin: previous?.targetRepsMin,
             targetRepsMax: previous?.targetRepsMax,
-            setType: previous?.setType.typeOfCopy ?? .working
+            setType: type
         )
         log.createdAt = timestamp
         log.updatedAt = timestamp

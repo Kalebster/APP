@@ -1,6 +1,6 @@
 import Foundation
 
-/// The kind of a set: warm-up, feeder, working or failure.
+/// The kind of a set: warm-up, feeder, working, failure, drop set or rest-pause.
 ///
 /// The raw value is the stable storage key and never depends on the interface language;
 /// `displayName` provides the name shown to the user. The order of the cases is the order shown.
@@ -9,6 +9,10 @@ enum SetType: String, CaseIterable, Sendable {
     case feeder
     case working
     case failure
+    /// Right after the set before it, with less load and no rest. Added with version 10 of the data.
+    case dropSet = "dropset"
+    /// 15 s after the set before it, with the same load. Added with version 10 of the data.
+    case restPause = "restpause"
 
     /// Creates a type from its storage key.
     ///
@@ -24,6 +28,8 @@ enum SetType: String, CaseIterable, Sendable {
         case .feeder: "Preparatória"
         case .working: "Válida"
         case .failure: "Falha"
+        case .dropSet: "Drop set"
+        case .restPause: "Rest-pause"
         }
     }
 
@@ -34,6 +40,8 @@ enum SetType: String, CaseIterable, Sendable {
         case .feeder: "Mais pesada, para chegar pronto na carga. Não conta nos kg levantados."
         case .working: "A série de trabalho. Conta nos kg levantados."
         case .failure: "Até não conseguir mais repetições. Conta nos kg levantados."
+        case .dropSet: "Logo depois da anterior, com menos peso e sem descanso. Conta nos kg levantados."
+        case .restPause: "Depois de 15 s de descanso, mais repetições com o mesmo peso. Conta nos kg levantados."
         }
     }
 
@@ -41,7 +49,7 @@ enum SetType: String, CaseIterable, Sendable {
     /// feeder sets prepare the work and do not.
     var countsTowardLiftedLoad: Bool {
         switch self {
-        case .working, .failure: true
+        case .working, .failure, .dropSet, .restPause: true
         case .warmup, .feeder: false
         }
     }
@@ -50,17 +58,35 @@ enum SetType: String, CaseIterable, Sendable {
     /// reps"). Warm-up and feeder sets have targets of their own, outside the work, and do not.
     var countsTowardTarget: Bool {
         switch self {
-        case .working, .failure: true
+        case .working, .failure, .dropSet, .restPause: true
         case .warmup, .feeder: false
         }
     }
 
-    /// The type of a new set copied from a set of this type: a copy of a warm-up or feeder set is a
-    /// working set, the others keep their type.
+    /// The type of a new set that comes after a set of this type ("+ Adicionar série"): a working set after a
+    /// warm-up or feeder set, the same type after the others.
     var typeOfCopy: SetType {
         switch self {
         case .warmup, .feeder: .working
-        case .working, .failure: self
+        case .working, .failure, .dropSet, .restPause: self
         }
+    }
+}
+
+extension Sequence {
+    /// The set a new one takes its load and repetitions from ("+ Adicionar série"), of an exercise's sets in
+    /// order: the last one; after a warm-up or feeder set, whose load is not the work's, the last working set,
+    /// or `nil` without any (the new one starts empty). The new set has the last one's `SetType.typeOfCopy`.
+    func setToCopy(type: (Element) -> SetType) -> Element? {
+        var last: Element?
+        var lastWorking: Element?
+        for set in self {
+            last = set
+            if type(set) == .working {
+                lastWorking = set
+            }
+        }
+        guard let last else { return nil }
+        return type(last).typeOfCopy == type(last) ? last : lastWorking
     }
 }
