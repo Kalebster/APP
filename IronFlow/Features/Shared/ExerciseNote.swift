@@ -176,6 +176,9 @@ struct ExerciseNoteSheet: View {
 
 /// The field of a note: `lines` tall, scrolling inside past them, on the field's dark fill, its border in the
 /// accent color while typing. It takes `limit` characters and nothing after them.
+///
+/// A `TextEditor`: a `TextField` of many lines counts its lines without the space between them, so with `lines`
+/// lines it cut the top of the first.
 struct NoteField: View {
     @Binding var text: String
     let prompt: Text
@@ -186,33 +189,63 @@ struct NoteField: View {
     let identifier: String
 
     @FocusState private var isFocused: Bool
+    @ScaledMetric(relativeTo: .callout) private var lineHeight: CGFloat = 22
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        TextField(text: $text, prompt: prompt.foregroundStyle(Theme.Colors.dimText), axis: .vertical) {
-            label
-        }
-        .lineLimit(lines, reservesSpace: true)
-        .scaledFont(16, lineHeight: 22 / 16)
-        .foregroundStyle(Theme.Colors.brightText)
-        .focused($isFocused)
-        .padding(.vertical, 11)
-        .padding(.horizontal, 13)
-        .background(Theme.Colors.setFieldBackground, in: shape)
-        .overlay(shape.strokeBorder(isFocused ? Theme.Colors.accent : Theme.Colors.cardBorder, lineWidth: 1))
-        // The whole field opens the keyboard, not only its text.
-        .contentShape(shape)
-        .onTapGesture {
-            isFocused = true
-        }
-        .noteLimit(limit, of: $text)
-        .onAppear {
-            if opensKeyboard {
-                isFocused = true
+        TextEditor(text: $text)
+            .scaledFont(16, lineHeight: 22 / 16)
+            .foregroundStyle(Theme.Colors.brightText)
+            .scrollContentBackground(.hidden)
+            .focused($isFocused)
+            .noteLimit(limit, of: $text)
+            .accessibilityLabel(label)
+            .accessibilityHint(prompt)
+            .accessibilityIdentifier(identifier)
+            // The text 11 from the top and 13 from the sides: the editor keeps 8 and 5 of its own.
+            .padding(.top, 3)
+            .padding(.horizontal, 8)
+            .frame(height: lineHeight * CGFloat(lines) + 22)
+            .background {
+                // The whole field opens the keyboard, not only its text.
+                shape.fill(Theme.Colors.setFieldBackground)
+                    .contentShape(shape)
+                    .onTapGesture {
+                        isFocused = true
+                    }
             }
-        }
-        .accessibilityLabel(label)
-        .accessibilityIdentifier(identifier)
+            .overlay(alignment: .topLeading) {
+                if text.isEmpty {
+                    NotePrompt(prompt: prompt, size: 16, lineHeight: 22, lines: lines)
+                        .padding(.vertical, 11)
+                        .padding(.horizontal, 13)
+                }
+            }
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(isFocused ? Theme.Colors.accent : Theme.Colors.cardBorder, lineWidth: 1))
+            .onAppear {
+                if opensKeyboard {
+                    isFocused = true
+                }
+            }
+    }
+}
+
+/// What an empty note shows, from the top of its field and on as many lines as it has: the system's own prompt
+/// keeps to one line, cut, in the middle of the field. Only drawn: taps reach the field, and VoiceOver reads it there.
+struct NotePrompt: View {
+    let prompt: Text
+    let size: CGFloat
+    let lineHeight: CGFloat
+    let lines: Int
+
+    var body: some View {
+        prompt
+            .scaledFont(size, lineHeight: lineHeight / size)
+            .foregroundStyle(Theme.Colors.dimText)
+            .lineLimit(lines)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 

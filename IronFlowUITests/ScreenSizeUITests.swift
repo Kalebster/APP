@@ -96,7 +96,7 @@ final class ScreenSizeUITests: IronFlowUITestCase {
         try check.look(at: "descanso-da-serie")
         try check.close(app.buttons["rest.option.180"], "Descanso da série")
         try check.open(app.buttons["exercise.note"], showing: app.buttons["note.save"], "Nota do exercício")
-        try check.lookAtTheKeyboard(of: "nota-do-exercicio", in: app.textFields["note.field"], main: app.buttons["note.save"])
+        try check.lookAtTheKeyboard(of: "nota-do-exercicio", in: app.textViews["note.field"], main: app.buttons["note.save"])
         try check.close(app.buttons["note.cancel"], "Nota do exercício")
         try check.open(app.buttons.matching(identifier: "workout.rest").firstMatch, showing: app.buttons["rest.cancel"], "Descanso")
         // Two columns with the largest text, so "PADRÃO" stays on one line; three with the default one.
@@ -155,7 +155,7 @@ final class ScreenSizeUITests: IronFlowUITestCase {
 
         try check.open(app.buttons["session.finish"], showing: app.buttons["finish.save"], "Concluir treino?")
         try check.look(at: "concluir")
-        try check.lookAtTheKeyboard(of: "concluir", in: app.textFields["finish.note"], main: app.buttons["finish.save"])
+        try check.lookAtTheKeyboard(of: "concluir", in: app.textViews["finish.note"], main: app.buttons["finish.save"])
         try check.close(app.buttons["finish.save"], "Concluir treino?")
         check.finish("Treino em andamento")
     }

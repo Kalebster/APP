@@ -254,6 +254,7 @@ private struct CorrectionTimingCard: View {
     @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = 48
     @ScaledMetric(relativeTo: .body) private var durationWidth: CGFloat = 64
     @ScaledMetric(relativeTo: .body) private var durationHeight: CGFloat = 34
+    @ScaledMetric(relativeTo: .subheadline) private var noteHeight: CGFloat = 40
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -312,20 +313,23 @@ private struct CorrectionTimingCard: View {
     /// Two lines, growing with the text up to seven, and scrolling inside past them.
     private var noteField: some View {
         let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
-        return TextField(
-            text: $correction.noteText,
-            prompt: Text("Como foi o treino?").foregroundStyle(Theme.Colors.dimText),
-            axis: .vertical
-        ) {
+        let prompt = Text("Como foi o treino?")
+        return TextField(text: $correction.noteText, prompt: Text(verbatim: ""), axis: .vertical) {
             Text("Nota do treino")
         }
         .lineLimit(2...7)
         .focused(focus, equals: .note)
         .scaledFont(15, lineHeight: 20 / 15)
         .foregroundStyle(Theme.Colors.brightText)
+        .overlay(alignment: .topLeading) {
+            if correction.noteText.isEmpty {
+                NotePrompt(prompt: prompt, size: 15, lineHeight: 20, lines: 2)
+            }
+        }
+        // The two lines of the model: the system counts them without the space between them.
+        .frame(maxWidth: .infinity, minHeight: noteHeight, alignment: .topLeading)
         .padding(.vertical, 8)
         .padding(.horizontal, 11)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
         .background(Theme.Colors.setFieldBackground, in: shape)
         .overlay(shape.strokeBorder(Theme.Colors.cardBorder, lineWidth: 1))
         .contentShape(Rectangle())
@@ -334,6 +338,7 @@ private struct CorrectionTimingCard: View {
         }
         .noteLimit(NoteRules.sessionLimit, of: $correction.noteText)
         .accessibilityLabel(Text("Nota do treino"))
+        .accessibilityHint(prompt)
         .accessibilityIdentifier("history.correct.note")
     }
 

@@ -210,13 +210,13 @@ struct FinishSessionSheet: View {
     private func box(value: String, caption: LocalizedStringKey, spoken: String, identifier: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: value)
-                .scaledFont(17, weight: .heavy)
+                .scaledFont(17, weight: .heavy, webKitLine: true)
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .foregroundStyle(Theme.Colors.brightText)
             Text(caption)
-                .scaledFont(11)
+                .scaledFont(11, webKitLine: true)
                 .foregroundStyle(Theme.Colors.secondaryText)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

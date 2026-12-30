@@ -41,6 +41,7 @@ final class ExerciseGroupUITests: IronFlowUITestCase {
         XCTAssertTrue(headers.element(boundBy: 0).label.hasSuffix("Bi-set, 1 de 2"), "First: \(headers.element(boundBy: 0).label)")
         XCTAssertTrue(headers.element(boundBy: 1).label.hasSuffix("Bi-set, 2 de 2"), "Second: \(headers.element(boundBy: 1).label)")
         XCTAssertTrue(waitForToastToLeave(in: app), "Notice still shown")
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "The second tap reached the field under the menu")
         attachScreenshot(named: "195-editor-biset", of: app)
 
         try openMenu(of: "Supino Inclinado (Halter)", showing: join, in: app)
@@ -57,8 +58,9 @@ final class ExerciseGroupUITests: IronFlowUITestCase {
         let full = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Juntar com o próximo")).firstMatch
         XCTAssertTrue(full.exists, "Juntar com o próximo hidden at the limit")
         XCTAssertFalse(full.isEnabled, "Juntar com o próximo available with 3 exercises")
-        split.tap()
+        split.tap(withNumberOfTaps: 2, numberOfTouches: 1)
         XCTAssertTrue(waitForToast("Separado do grupo", in: app), "No notice of the separation")
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "The second tap reached the field under the menu")
         scrollToTop(in: app)
         XCTAssertTrue(waitForLabel(of: labels.firstMatch, containing: "BI-SET"), "The other two did not stay together: \(labels.firstMatch.label)")
         XCTAssertEqual(labels.count, 1)

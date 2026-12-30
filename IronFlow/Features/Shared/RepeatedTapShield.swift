@@ -22,6 +22,12 @@ final class RepeatedTapShield {
         cover = Cover(area: area)
     }
 
+    /// After a choice in a ⋯ that changes the list: the menu is the system's and does not tell where its item was,
+    /// so for that moment the whole screen takes no tap.
+    func protectScreen() {
+        cover = Cover(area: CGRect(x: -10_000, y: -10_000, width: 20_000, height: 20_000))
+    }
+
     /// The time of the area `id` is over; a newer one stays.
     func release(_ id: Cover.ID) {
         if cover?.id == id {

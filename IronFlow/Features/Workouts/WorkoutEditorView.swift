@@ -23,6 +23,7 @@ struct WorkoutEditorView: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
     /// Shows the notices ("Nome salvo"), and a failure once this screen has closed.
     @Environment(RootFeedback.self) private var rootFeedback: RootFeedback?
+    @Environment(RepeatedTapShield.self) private var tapShield: RepeatedTapShield?
     /// Typed values not saved yet, by field.
     @State private var drafts: [PlannedSetField: String] = [:]
     @FocusState private var focusedField: PlannedSetField?
@@ -723,6 +724,7 @@ struct WorkoutEditorView: View {
 
     /// "Juntar com o próximo", once even with a double tap: "BI-SET: Supino Reto + Supino Inclinado".
     private func joinWithNext(_ item: WorkoutExercise) {
+        tapShield?.protectScreen()
         focusedField = nil
         commitAll()
         do {
@@ -742,6 +744,7 @@ struct WorkoutEditorView: View {
 
     /// "Separar do grupo", once even with a double tap.
     private func leaveGroup(_ item: WorkoutExercise) {
+        tapShield?.protectScreen()
         focusedField = nil
         commitAll()
         do {

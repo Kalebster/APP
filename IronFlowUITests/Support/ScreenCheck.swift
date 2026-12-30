@@ -314,7 +314,7 @@ final class ScreenCheck {
             }
         }
         test.dismissKeyboardIntroductionIfShown(in: app)
-        let focused = app.textFields.matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
+        let focused = app.descendants(matching: field.elementType).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
         guard focused.waitForExistence(timeout: 10), test.waitUntilSettled(focused) else {
             note(screen, "com o teclado aberto, o campo em uso não fica ao alcance")
             attach("\(screen)-teclado")
@@ -327,6 +327,12 @@ final class ScreenCheck {
             note(screen, "o teclado cobre o campo em uso: campo até \(Self.number(inUse.maxY)), teclado em \(Self.number(top))")
         }
         attach("\(screen)-teclado")
+        if let main, main.exists {
+            test.recordMeasurement(
+                "Medição: \(screen), o campo com o teclado aberto\(textSize)",
+                "campo de \(Self.number(inUse.minY)) a \(Self.number(inUse.maxY)), botão principal em \(Self.number(main.frame.minY)), teclado em \(Self.number(top))"
+            )
+        }
         let reading = try read()
         if let area = reading.scroller {
             test.recordMeasurement(

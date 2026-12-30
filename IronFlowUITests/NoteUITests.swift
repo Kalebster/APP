@@ -51,6 +51,8 @@ final class NoteUITests: IronFlowUITestCase {
             "Explanation: \(element("note.explanation", in: app).label)"
         )
         XCTAssertFalse(app.buttons["note.delete"].exists, "Apagar nota without a note")
+        // Its 3 lines of 22 whole (the sheet draws everything at 96 %): shorter, the first one lost its top.
+        XCTAssertGreaterThanOrEqual(field.frame.height, 3 * 22 * 0.96, "The field does not hold its 3 lines")
         let written = type("Banco no furo 4 · pegada um dedo depois da marca", in: field)
         XCTAssertTrue(waitForLabel(of: element("note.count", in: app), toBe: "\(written.count) de 200 letras"), "Count: \(element("note.count", in: app).label)")
         attachScreenshot(named: "192-exercise-note", of: app)
