@@ -105,7 +105,7 @@ final class NoteUITests: IronFlowUITestCase {
         field.typeText("12345")
         let count = element("note.count", in: app)
         XCTAssertTrue(waitForLabel(of: count, toBe: "200 de 200 letras"), "Count: \(count.label)")
-        XCTAssertEqual((field.value as? String)?.count, 200)
+        XCTAssertTrue(waitUntilTrue({ field.value as? String == long + "12" }, timeout: 15), "The field holds \((field.value as? String)?.count ?? 0) letters")
         app.buttons["note.save"].tap()
         XCTAssertTrue(waitForToast("Nota salva", in: app), "No notice after saving")
     }
@@ -126,7 +126,9 @@ final class NoteUITests: IronFlowUITestCase {
         tap(finish, in: app, until: { field.exists }, "Concluir treino? not shown")
         field.tapAndWaitForKeyboardFocus()
         dismissKeyboardIntroductionIfShown(in: app)
-        let first = type("Dormi mal", in: field)
+        // Ends in a number: the tap at the end of a word the iPhone does not know selects the word, and what is
+        // typed next takes its place (run 52668098146, iOS 26.5).
+        let first = type("Dormi mal, 5 h", in: field)
         // Closed without "Concluir": what was typed is there when it opens again.
         app.buttons["finish.continue"].tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: 10), "The sheet did not close")
@@ -135,8 +137,8 @@ final class NoteUITests: IronFlowUITestCase {
 
         // The app leaves and is closed with the sheet open.
         field.tapAndWaitForKeyboardFocus(at: CGVector(dx: 0.9, dy: 0.8))
-        field.typeText(" hoje")
-        XCTAssertTrue(waitUntilTrue({ (field.value as? String)?.count == first.count + 5 }, timeout: 15), "The field holds \(String(describing: field.value))")
+        field.typeText(" 30")
+        XCTAssertTrue(waitUntilTrue({ (field.value as? String)?.count == first.count + 3 }, timeout: 15), "The field holds \(String(describing: field.value))")
         let second = field.value as? String ?? ""
         XCUIDevice.shared.press(.home)
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10), "The app did not go to the background")

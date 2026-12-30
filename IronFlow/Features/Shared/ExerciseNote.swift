@@ -104,11 +104,11 @@ struct ExerciseNoteSheet: View {
                         opensKeyboard: true,
                         identifier: "note.field"
                     )
-                    Text(verbatim: "\(text.count)/\(NoteRules.exerciseLimit)")
+                    Text(verbatim: "\(count)/\(NoteRules.exerciseLimit)")
                         .scaledFont(12)
                         .monospacedDigit()
                         .foregroundStyle(Theme.Colors.secondaryText)
-                        .accessibilityLabel(Text("\(text.count) de \(NoteRules.exerciseLimit) letras"))
+                        .accessibilityLabel(Text("\(count) de \(NoteRules.exerciseLimit) letras"))
                         .accessibilityIdentifier("note.count")
                 }
                 if let errorMessage {
@@ -141,6 +141,11 @@ struct ExerciseNoteSheet: View {
             // The keyboard is open here: at the largest text sizes the buttons left no room for the field.
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
+    }
+
+    /// The letters of the note, without the ones about to leave the field (see `noteLimit`).
+    private var count: Int {
+        min(text.count, NoteRules.exerciseLimit)
     }
 
     /// "Supino Reto (Barra)" and, below it, "Aparece neste exercício em todos os treinos."
@@ -200,12 +205,7 @@ struct NoteField: View {
         .onTapGesture {
             isFocused = true
         }
-        .onChange(of: text) { previous, typed in
-            let kept = NoteRules.typed(typed, over: previous, limit: limit)
-            if kept != typed {
-                text = kept
-            }
-        }
+        .noteLimit(limit, of: $text)
         .onAppear {
             if opensKeyboard {
                 isFocused = true
@@ -213,5 +213,35 @@ struct NoteField: View {
         }
         .accessibilityLabel(label)
         .accessibilityIdentifier(identifier)
+    }
+}
+
+extension View {
+    /// Keeps `text`, typed in this field, within `limit` characters: what was already written stays, and of what is
+    /// typed or pasted only what fits comes in (`NoteRules.typed`).
+    func noteLimit(_ limit: Int, of text: Binding<String>) -> some View {
+        modifier(NoteLimit(limit: limit, text: text))
+    }
+}
+
+private struct NoteLimit: ViewModifier {
+    let limit: Int
+    @Binding var text: String
+
+    /// What the field held the last time it was within the limit.
+    @State private var kept = ""
+
+    func body(content: Content) -> some View {
+        content.onChange(of: text, initial: true) { _, typed in
+            kept = NoteRules.typed(typed, over: kept, limit: limit)
+            guard kept != typed else { return }
+            // Not right here: iOS 26 would see the same text as before the letter, and leave the letter in the
+            // field. On the next turn the field has taken it, and gives it back.
+            Task {
+                if text.count > limit {
+                    text = kept
+                }
+            }
+        }
     }
 }

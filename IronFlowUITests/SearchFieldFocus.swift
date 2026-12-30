@@ -24,7 +24,7 @@ extension XCUIElement {
     /// key still shows as a wrong value in the check that follows.
     @MainActor
     @discardableResult
-    func waitForValue(_ text: String, timeout: TimeInterval = 5) -> Bool {
+    func waitForValue(_ text: String, timeout: TimeInterval = 15) -> Bool {
         let holds = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", text), object: self)
         return XCTWaiter().wait(for: [holds], timeout: timeout) == .completed
     }

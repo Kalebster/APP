@@ -249,9 +249,9 @@ final class ScreenCheck {
         for step in 0..<24 {
             let before = element.exists ? element.frame : nil
             let reading = try read()
-            guard element.exists else {
-                // A row of a list out of sight is not there: first up to the start, then down to the end. A long list
-                // on a whole screen goes up faster; on a sheet a fast one could close it.
+            guard element.exists, !element.frame.isNull else {
+                // A row of a list out of sight is not there, or is there with no place: first up to the start, then
+                // down to the end. A long list on a whole screen goes up faster; on a sheet a fast one could close it.
                 if step < 8, reading.scroller?.minY == reading.screen.minY {
                     for _ in 0..<3 {
                         window.swipeDown(velocity: 5000)

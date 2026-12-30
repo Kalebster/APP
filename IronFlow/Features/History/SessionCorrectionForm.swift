@@ -332,12 +332,7 @@ private struct CorrectionTimingCard: View {
         .onTapGesture {
             focus.wrappedValue = .note
         }
-        .onChange(of: correction.noteText) { previous, typed in
-            let kept = NoteRules.typed(typed, over: previous, limit: NoteRules.sessionLimit)
-            if kept != typed {
-                correction.noteText = kept
-            }
-        }
+        .noteLimit(NoteRules.sessionLimit, of: $correction.noteText)
         .accessibilityLabel(Text("Nota do treino"))
         .accessibilityIdentifier("history.correct.note")
     }
