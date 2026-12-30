@@ -228,7 +228,7 @@ final class ScreenSizeUITests: IronFlowUITestCase {
 
     @MainActor
     private func goThroughTheHistory(_ size: TextSize) throws {
-        let (app, check) = launch("Histórico", seed: [ownExercise, "prototype-history-list", "session-note:Dormi mal e o ombro incomodou no fim"], size)
+        let (app, check) = launch("Histórico", seed: [ownExercise, "prototype-history-list", "session-note:Dormi mal e o ombro incomodou na série 3"], size)
         try check.open(app.buttons["history.filter"], showing: app.buttons["history.filter.cancel"], "Filtrar")
         try check.look(at: "historico-filtro")
         try check.close(app.buttons["history.filter.cancel"], "Filtrar")
@@ -259,7 +259,7 @@ final class ScreenSizeUITests: IronFlowUITestCase {
         )
         app.buttons["OK"].tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Keyboard still shown")
-        try check.lookAtTheKeyboard(of: "corrigir-nota", in: app.textFields["history.correct.note"], main: app.buttons["history.correct.save"])
+        try check.lookAtTheKeyboard(of: "corrigir-nota", in: app.textFields["history.correct.note"], atTheEnd: true, main: app.buttons["history.correct.save"])
         app.buttons["OK"].tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Keyboard still shown")
         try check.look(at: "corrigir")

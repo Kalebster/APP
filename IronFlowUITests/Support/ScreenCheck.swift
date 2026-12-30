@@ -63,6 +63,8 @@ final class ScreenCheck {
 
     // MARK: - Reading the screen
 
+    /// A touch this far from the end of a field of several lines is on the last one.
+    private static let fromTheEnd: CGFloat = 12
     private static let bars: Set<XCUIElement.ElementType> = [.navigationBar, .tabBar, .toolbar, .keyboard, .statusBar]
     private static let scrollers: Set<XCUIElement.ElementType> = [.scrollView, .collectionView, .table]
     private static let controls: Set<XCUIElement.ElementType> = [.button, .switch, .textField, .searchField]
@@ -243,9 +245,9 @@ final class ScreenCheck {
 
     // MARK: - Going around
 
-    /// Brings `element` into reach, wherever in the content it is.
+    /// Brings `element` into reach, wherever in the content it is: its middle, or its last line with `atTheEnd`.
     @discardableResult
-    func reach(_ element: XCUIElement) throws -> Bool {
+    func reach(_ element: XCUIElement, atTheEnd: Bool = false) throws -> Bool {
         for step in 0..<24 {
             let before = element.exists ? element.frame : nil
             let reading = try read()
@@ -266,7 +268,7 @@ final class ScreenCheck {
             // an element of the list under the header would be tapped there, and the header would get the tap.
             guard frame == before else { continue }
             whereItWas = "at \(frame), in sight from \(reading.top) to \(reading.bottom)"
-            let middle = CGPoint(x: frame.midX, y: frame.midY)
+            let middle = CGPoint(x: frame.midX, y: atTheEnd ? frame.maxY - Self.fromTheEnd : frame.midY)
             let isFixed = !(reading.pieces.contains { $0.scrolls && Self.isSame($0.frame, frame) })
             if element.isHittable, isFixed || (middle.y > reading.top && middle.y < reading.bottom) {
                 return true
@@ -298,11 +300,18 @@ final class ScreenCheck {
 
     /// Opens the keyboard in `field` and checks that the field stays whole above it (and above its OK) and that `main`,
     /// the main button, can still be reached. Keeps how much of the list is left in sight.
-    func lookAtTheKeyboard(of screen: String, in field: XCUIElement, main: XCUIElement?, file: StaticString = #filePath, line: UInt = #line) throws {
+    ///
+    /// The field of a note, of many lines at the largest text size, is tapped `atTheEnd`: the system keeps in sight the
+    /// line being typed, and the others may stay under the keyboard.
+    func lookAtTheKeyboard(of screen: String, in field: XCUIElement, atTheEnd: Bool = false, main: XCUIElement?, file: StaticString = #filePath, line: UInt = #line) throws {
         let keyboard = app.keyboards.firstMatch
         if !keyboard.exists {
-            XCTAssertTrue(try reach(field), "\(screen): no field", file: file, line: line)
-            test.tap(field, in: app, until: { keyboard.exists }, "\(screen): the keyboard did not open", file: file, line: line)
+            XCTAssertTrue(try reach(field, atTheEnd: atTheEnd), "\(screen): no field", file: file, line: line)
+            if atTheEnd {
+                field.tapAndWaitForKeyboardFocus(at: CGVector(dx: 0.9, dy: 1 - Self.fromTheEnd / field.frame.height), file: file, line: line)
+            } else {
+                test.tap(field, in: app, until: { keyboard.exists }, "\(screen): the keyboard did not open", file: file, line: line)
+            }
         }
         test.dismissKeyboardIntroductionIfShown(in: app)
         let focused = app.textFields.matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
