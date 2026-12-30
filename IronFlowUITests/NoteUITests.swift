@@ -104,7 +104,9 @@ final class NoteUITests: IronFlowUITestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10), "Nota do exercício not shown")
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "The keyboard is not open")
         dismissKeyboardIntroductionIfShown(in: app)
-        field.typeText("12345")
+        // Many letters, fast: on iOS 26 one typed while the one before it was given back stayed in the field
+        // (run 52742305497).
+        field.typeText("12345678901234567890")
         let count = element("note.count", in: app)
         XCTAssertTrue(waitForLabel(of: count, toBe: "200 de 200 letras"), "Count: \(count.label)")
         XCTAssertTrue(waitUntilTrue({ field.value as? String == long + "12" }, timeout: 15), "The field holds \((field.value as? String)?.count ?? 0) letters")

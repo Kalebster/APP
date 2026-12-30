@@ -269,9 +269,10 @@ private struct NoteLimit: ViewModifier {
             kept = NoteRules.typed(typed, over: kept, limit: limit)
             guard kept != typed else { return }
             // Not right here: iOS 26 would see the same text as before the letter, and leave the letter in the
-            // field. On the next turn the field has taken it, and gives it back.
+            // field. On the next turn the field has taken it, and gives it back. Only this text: one typed since
+            // then has its own turn, and given back before it was seen it would stay in the field.
             Task {
-                if text.count > limit {
+                if text == typed {
                     text = kept
                 }
             }
