@@ -43,6 +43,7 @@ Uma linha por etapa (nome e PR); o detalhe de cada uma está em `ROTEIRO-conclui
 - Rodada 1A — Base firme: testes, nome Fiolift, bundle ID e toque duplo (PR #48).
 - Rodada 1B-1 — Xcode 27.3 e iOS 27.2 no CI (com um job no iOS 26.5), medida da rolagem, registro dos toques e comparação automática das telas (PR #49).
 - Rodada 1B-2 — todos os tamanhos de iPhone, iPhone Duo, ícone do app em 4 cores e o F dentro do app (PR #50).
+- Rodada 1C — notas do exercício e do treino, bi-set e tri-set, descanso por série, drop set e rest-pause, "sem timer" por padrão e o "OK" do teclado desenhado pelo app (V10, PR #51).
 
 ## Próximas etapas
 
@@ -54,17 +55,6 @@ Regras de todas as rodadas:
 - Cada rodada fecha os Acabamentos das telas em que mexe.
 - Esforço extra no Code em todas as rodadas (dono, 22/12). As rodadas de dados, conta e segurança ganham uma segunda revisão, feita por um agente que não escreveu o código.
 - O treino em andamento é liso (dono, 23/12): nenhum aviso, pergunta ou sugestão no caminho de quem está treinando. O que precisa de resposta é perguntado antes ou depois do treino.
-
-### Rodada 1 — Base firme (a 1A e a 1B estão no Concluído)
-
-- 1C — Notas, bi-set e tri-set, descanso por série, drop set e rest-pause (V10):
-  - M3 — Nota fixa por exercício.
-  - Nota do treino, ao concluir, no Histórico e em "Corrigir treino".
-  - M7 — Bi-set e tri-set.
-  - Descanso por série: cada série pode ter o próprio tempo de descanso (por exemplo, 1:30 nas primeiras e 3:00 na última), com o tempo do exercício como padrão.
-  - M16 — Tipos de série drop set e rest-pause.
-  - Sem timer por padrão (dono, 22/12): exercício novo entra sem tempo de descanso, no editor e no treino em andamento. Quem quer escolhe no exercício ou, na rodada 4, no "Descanso padrão". O valor padrão do campo no schema não muda: o 0 é passado ao criar o exercício. Os treinos que já existem não mudam, e não há migração. Sem descanso, não há barra nem aviso.
-  - Os três mudam as regras do descanso e o banco, então ficam juntos: um protótipo e uma migração.
 
 ### Rodada 2 — Recordes e progresso
 
