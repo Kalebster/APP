@@ -27,17 +27,22 @@ struct SessionOutline: Equatable, Sendable {
     let exercises: [ExerciseEntry]
 
     /// The set to do next, which the app highlights, scrolls to and names in the notice of the end of the
-    /// rest: the first not done of the first exercise with one. In a "bi-set" or a "tri-set" it goes round:
-    /// the exercise of the group with fewer sets done, the first of them when they have the same. `nil` when
-    /// every set is done.
+    /// rest: the next of the first exercise with one, or of its group. A round of a "bi-set" or "tri-set" that
+    /// started goes on first, even with an exercise before the group not done. `nil` when every set is done.
     var current: Position? {
-        guard let first = exercises.firstIndex(where: { exercise in exercise.sets.contains { !$0.isDone } }) else { return nil }
-        let members = ExerciseGroups.members(of: first, in: groups)
-        var exercise = first
-        for index in members where exercises[index].sets.contains(where: { !$0.isDone }) {
-            if doneSets(ofThePlaceOf: index, in: members) < doneSets(ofThePlaceOf: exercise, in: members) {
-                exercise = index
-            }
+        let first = exercises.indices.first { exercises[$0].group.groupID != nil && isRoundOpen(at: $0) }
+            ?? exercises.firstIndex { exercise in exercise.sets.contains { !$0.isDone } }
+        return first.flatMap(next(inTheGroupOf:))
+    }
+
+    /// The next set of the exercise at `index`, or of its group, which goes round: that of the exercise with
+    /// fewer sets done, the first of them when they have the same. `nil` when all of them are done.
+    func next(inTheGroupOf index: Int) -> Position? {
+        let members = ExerciseGroups.members(of: index, in: groups)
+        let unfinished = members.filter { exercises[$0].sets.contains { !$0.isDone } }
+        // `min` answers the first of those with the same.
+        guard let exercise = unfinished.min(by: { doneSets(ofThePlaceOf: $0, in: members) < doneSets(ofThePlaceOf: $1, in: members) }) else {
+            return nil
         }
         return exercises[exercise].sets.firstIndex { !$0.isDone }.map { Position(exercise: exercise, set: $0) }
     }
@@ -84,9 +89,9 @@ enum RestRule {
     /// 5. the set's own rest;
     /// 6. the rest of its exercise.
     ///
-    /// "Before" looks at the next set: at the end of a round, the one the app highlights, of any exercise of
-    /// the group; elsewhere, the one right below, of the same exercise. The first set of another exercise,
-    /// outside the group, never changes the rest.
+    /// "Before" looks at the next set: at the end of a round, the group's, of any of its exercises; elsewhere,
+    /// the one right below, of the same exercise. The first set of another exercise, outside the group, never
+    /// changes the rest.
     static func seconds(after setID: UUID, in outline: SessionOutline) -> Int {
         guard outline.current != nil else { return 0 }
         for (index, exercise) in outline.exercises.enumerated() {
@@ -105,8 +110,7 @@ enum RestRule {
     private static func nextSet(after position: SessionOutline.Position, in outline: SessionOutline) -> SessionOutline.SetEntry? {
         let members = ExerciseGroups.members(of: position.exercise, in: outline.groups)
         if members.count > 1 {
-            guard let current = outline.current, members.contains(current.exercise) else { return nil }
-            return outline.exercises[current.exercise].sets[current.set]
+            return outline.next(inTheGroupOf: position.exercise).map { outline.exercises[$0.exercise].sets[$0.set] }
         }
         let sets = outline.exercises[position.exercise].sets
         guard sets.indices.contains(position.set + 1), !sets[position.set + 1].isDone else { return nil }

@@ -621,7 +621,7 @@ struct SessionView: View {
             setID: setID
         )
         if let index = outline.exercises.firstIndex(where: { $0.sets.contains { $0.id == setID } }),
-           outline.isRoundOpen(at: index), let next = outline.current {
+           outline.isRoundOpen(at: index), let next = outline.next(inTheGroupOf: index) {
             scrollTarget = outline.exercises[next.exercise].sets[next.set].id
         }
         if rest.timer.isRunning(for: session.id), rest.shouldOfferAlert {

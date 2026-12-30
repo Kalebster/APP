@@ -135,6 +135,21 @@ struct RestRuleTests {
         #expect(afterTheRound(next: .working, below: .dropSet) == 90)
     }
 
+    @Test("With an exercise not done before the group, the next at the end of a round is still the group's")
+    func nextWithAnExerciseLeftBehind() {
+        let group = UUID()
+        func afterTheRound(_ next: SetType) -> Int {
+            rest(after: 2, 0, in: outline(
+                Item(done: 0, of: 3),
+                Item(group: group, [(.working, true, nil), (next, false, nil)]),
+                Item(group: group, [(.working, true, nil), (.working, false, nil)])
+            ))
+        }
+        #expect(afterTheRound(.dropSet) == 0)
+        #expect(afterTheRound(.restPause) == 15)
+        #expect(afterTheRound(.working) == 90)
+    }
+
     @Test("Once an exercise of the group ends, the other goes on with the usual rest")
     func oneEndsBefore() {
         let group = UUID()
@@ -176,10 +191,20 @@ struct RestRuleTests {
         #expect(current(2, 1, 0) == 2)
     }
 
-    @Test("An exercise not done before the group comes first")
+    @Test("With an exercise not done before the group, a round started goes on to its end; only then does that exercise come")
     func currentBeforeTheGroup() {
         let group = UUID()
-        #expect(outline(Item(done: 0, of: 1), Item(group: group, done: 1, of: 2), Item(group: group, done: 0, of: 2)).current?.exercise == 0)
+        func current(_ first: Int, _ second: Int) -> SessionOutline.Position? {
+            outline(Item(done: 0, of: 1), Item(group: group, done: first, of: 2), Item(group: group, done: second, of: 2)).current
+        }
+        #expect(current(0, 0) == SessionOutline.Position(exercise: 0, set: 0))
+        #expect(current(1, 0) == SessionOutline.Position(exercise: 2, set: 0))
+        #expect(current(1, 1) == SessionOutline.Position(exercise: 0, set: 0))
+        #expect(current(2, 1) == SessionOutline.Position(exercise: 2, set: 1))
+        #expect(current(2, 2) == SessionOutline.Position(exercise: 0, set: 0))
+        // One of them ended before the other: no round is waiting.
+        let ended = outline(Item(done: 0, of: 1), Item(group: group, done: 1, of: 1), Item(group: group, done: 2, of: 4))
+        #expect(ended.current == SessionOutline.Position(exercise: 0, set: 0))
     }
 
     // MARK: - Replaced during the session

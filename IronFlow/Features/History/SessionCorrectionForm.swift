@@ -332,8 +332,8 @@ private struct CorrectionTimingCard: View {
         .onTapGesture {
             focus.wrappedValue = .note
         }
-        .onChange(of: correction.noteText) { _, typed in
-            let kept = NoteRules.typed(typed, limit: NoteRules.sessionLimit)
+        .onChange(of: correction.noteText) { previous, typed in
+            let kept = NoteRules.typed(typed, over: previous, limit: NoteRules.sessionLimit)
             if kept != typed {
                 correction.noteText = kept
             }

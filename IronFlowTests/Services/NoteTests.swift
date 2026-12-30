@@ -30,9 +30,31 @@ struct NoteTests {
         #expect(NoteRules.stored(String(repeating: "a", count: 200), limit: 200)?.count == 200)
         #expect(NoteRules.stored(String(repeating: "a", count: 201), limit: 200)?.count == 200)
         #expect(NoteRules.stored("  " + String(repeating: "a", count: 200), limit: 200)?.count == 200)
-        #expect(NoteRules.typed("banco ", limit: 200) == "banco ")
+        #expect(NoteRules.typed("banco ", over: "banco", limit: 200) == "banco ")
         // Letters with accents and emoji count as one, and are never cut in half.
-        #expect(NoteRules.typed("ã👨‍👩‍👧é", limit: 2) == "ã👨‍👩‍👧")
+        #expect(NoteRules.typed("ã👨‍👩‍👧é", over: "", limit: 2) == "ã👨‍👩‍👧")
+        #expect(NoteRules.stored("ã👨‍👩‍👧é", limit: 2) == "ã👨‍👩‍👧")
+    }
+
+    @Test("A full note takes nothing more, wherever it is typed or pasted: what was already written stays")
+    func fullNote() {
+        // At the start, in the middle and at the end.
+        #expect(NoteRules.typed("Xabcde", over: "abcde", limit: 5) == "abcde")
+        #expect(NoteRules.typed("abXYcde", over: "abcde", limit: 5) == "abcde")
+        #expect(NoteRules.typed("abcdeX", over: "abcde", limit: 5) == "abcde")
+        // Only what fits comes in.
+        #expect(NoteRules.typed("XYZabcd", over: "abcd", limit: 5) == "Xabcd")
+        #expect(NoteRules.typed("abXYZcd", over: "abcd", limit: 5) == "abXcd")
+        // In the place of a selection.
+        #expect(NoteRules.typed("aXYZe", over: "abcde", limit: 4) == "aXYe")
+        // The same letter as the ones beside it.
+        #expect(NoteRules.typed("aaaaaa", over: "aaaaa", limit: 5) == "aaaaa")
+        // Below the limit, and when erasing, it is as typed.
+        #expect(NoteRules.typed("abXcd", over: "abcd", limit: 5) == "abXcd")
+        #expect(NoteRules.typed("abd", over: "abcd", limit: 5) == "abd")
+        #expect(NoteRules.typed("", over: "abcde", limit: 5) == "")
+        #expect(NoteRules.typed("ã👨‍👩‍👧é", over: "ãé", limit: 2) == "ãé")
+        #expect(NoteRules.typed("abcdefgh", over: "", limit: 5) == "abcde")
     }
 
     // MARK: - The exercise

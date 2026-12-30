@@ -200,8 +200,8 @@ struct NoteField: View {
         .onTapGesture {
             isFocused = true
         }
-        .onChange(of: text) { _, typed in
-            let kept = NoteRules.typed(typed, limit: limit)
+        .onChange(of: text) { previous, typed in
+            let kept = NoteRules.typed(typed, over: previous, limit: limit)
             if kept != typed {
                 text = kept
             }
