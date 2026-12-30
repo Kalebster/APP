@@ -61,7 +61,8 @@ struct UITestSeedTests {
 
     @Test("A workout has 1:30 of rest, and its exercises are put together and get a note, as the latest session, when asked")
     func createsGroupsAndNotes() throws {
-        let context = try makeContainer().mainContext
+        let container = try makeContainer()
+        let context = container.mainContext
         try UITestSeed.apply(UITestSeed.parse(
             "workout:Push:Crucifixo Alto (Polia)|Barra Fixa (Pegada Aberta)|Tríceps Corda (Polia),group:Push:1-2,exercise-note:Barra Fixa (Pegada Aberta):Pegada larga,finished:Push:2,session-note:Dormi mal"
         ), in: context)

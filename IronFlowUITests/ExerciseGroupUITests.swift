@@ -13,8 +13,10 @@ final class ExerciseGroupUITests: IronFlowUITestCase {
 
     /// Opens the ⋯ of the exercise `name` in the editor and waits for `option`.
     @MainActor
-    private func openMenu(of name: String, showing option: XCUIElement, in app: XCUIApplication) {
-        tap(app.buttons["Opções de \(name)"], in: app, until: { option.exists }, "The ⋯ of \(name) did not open")
+    private func openMenu(of name: String, showing option: XCUIElement, in app: XCUIApplication) throws {
+        let menu = app.buttons["Opções de \(name)"]
+        try bringIntoReach(menu, in: app)
+        tap(menu, in: app, until: { option.exists }, "The ⋯ of \(name) did not open")
     }
 
     /// A double tap puts two exercises together once: "Juntar com o próximo" is not repeated on the third.
@@ -28,7 +30,7 @@ final class ExerciseGroupUITests: IronFlowUITestCase {
         let split = app.buttons["Separar do grupo"]
         XCTAssertFalse(labels.firstMatch.exists, "A group before any was made")
 
-        openMenu(of: "Supino Reto (Barra)", showing: join, in: app)
+        try openMenu(of: "Supino Reto (Barra)", showing: join, in: app)
         XCTAssertFalse(split.exists, "Separar do grupo outside a group")
         join.tap(withNumberOfTaps: 2, numberOfTouches: 1)
         XCTAssertTrue(waitForToast("BI-SET: Supino Reto + Supino Inclinado", in: app), "No notice of the bi-set")
@@ -41,20 +43,23 @@ final class ExerciseGroupUITests: IronFlowUITestCase {
         XCTAssertTrue(waitForToastToLeave(in: app), "Notice still shown")
         attachScreenshot(named: "195-editor-biset", of: app)
 
-        openMenu(of: "Supino Inclinado (Halter)", showing: join, in: app)
+        try openMenu(of: "Supino Inclinado (Halter)", showing: join, in: app)
         join.tap()
         XCTAssertTrue(waitForToast("TRI-SET: Supino Reto + Supino Inclinado + Desenvolvimento", in: app), "No notice of the tri-set")
+        // The start of the group may be above the screen by now.
+        scrollToTop(in: app)
         XCTAssertTrue(waitForLabel(of: labels.firstMatch, containing: "TRI-SET"), "Label: \(labels.firstMatch.label)")
         XCTAssertTrue(waitForToastToLeave(in: app), "Notice still shown")
         attachScreenshot(named: "196-editor-triset", of: app)
 
         // Three is the most: the fourth cannot come in.
-        openMenu(of: "Desenvolvimento (Halter)", showing: split, in: app)
+        try openMenu(of: "Desenvolvimento (Halter)", showing: split, in: app)
         let full = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Juntar com o próximo")).firstMatch
         XCTAssertTrue(full.exists, "Juntar com o próximo hidden at the limit")
         XCTAssertFalse(full.isEnabled, "Juntar com o próximo available with 3 exercises")
         split.tap()
         XCTAssertTrue(waitForToast("Separado do grupo", in: app), "No notice of the separation")
+        scrollToTop(in: app)
         XCTAssertTrue(waitForLabel(of: labels.firstMatch, containing: "BI-SET"), "The other two did not stay together: \(labels.firstMatch.label)")
         XCTAssertEqual(labels.count, 1)
     }
@@ -70,7 +75,7 @@ final class ExerciseGroupUITests: IronFlowUITestCase {
 
         let reorder = app.buttons["Ordenar exercícios"]
         let done = app.buttons["workout.ordering.done"]
-        openMenu(of: "Supino Reto (Barra)", showing: reorder, in: app)
+        try openMenu(of: "Supino Reto (Barra)", showing: reorder, in: app)
         reorder.tap()
         XCTAssertTrue(done.waitForExistence(timeout: 10), "Reorder mode not entered")
         // Supino Inclinado below Desenvolvimento.

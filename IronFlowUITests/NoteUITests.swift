@@ -5,10 +5,11 @@ import XCTest
 final class NoteUITests: IronFlowUITestCase {
     private let push = "workout:Push:Supino Reto (Barra)|Supino Inclinado (Halter)|Desenvolvimento (Halter)"
 
-    /// The field of a note, with several lines: a text view for the tests.
+    /// The field of a note. With several lines, it is a text view for the system and a text field for the tests of
+    /// iOS 27.2, so it is found by its name alone.
     @MainActor
     private func noteField(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
-        app.textViews[identifier]
+        element(identifier, in: app)
     }
 
     /// Types `text` in the open field and answers what it then holds: the iPhone may correct a word.
@@ -156,7 +157,7 @@ final class NoteUITests: IronFlowUITestCase {
         let note = element("history.detail.note", in: app)
         tap(session, in: app, until: { note.exists }, "The detail shows no note")
         XCTAssertEqual(note.label, "Nota do treino: \(second)")
-        XCTAssertLessThan(note.frame.maxY, element("history.detail.exercise", in: app).frame.minY, "The note is not above the exercises")
+        XCTAssertLessThan(note.frame.maxY, app.descendants(matching: .any).matching(identifier: "history.detail.exercise").firstMatch.frame.minY, "The note is not above the exercises")
         let correct = app.buttons["history.detail.correct"]
         tap(app.buttons["history.detail.menu"], in: app, until: { correct.exists }, "The ⋯ did not open")
         correct.tap()

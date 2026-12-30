@@ -195,7 +195,8 @@ struct LibraryMigrationTests {
         ] as [(String?, String?, String)] {
             let store = try Self.makeOldStore()
             defer { removeTemporaryDirectory(store.directory) }
-            let context = try ModelContainerFactory.makePersistent(at: store.url).mainContext
+            let container = try ModelContainerFactory.makePersistent(at: store.url)
+            let context = container.mainContext
             try #require(try Self.exercise(Fixed.flyCable, in: context)).note = kept
             try #require(try Self.exercise(Fixed.crossoverMid, in: context)).note = merged
             try context.save()

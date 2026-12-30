@@ -78,7 +78,9 @@ struct SessionRecordsMigrationTests {
         #expect(finished.doneSetCount == 6)
         #expect(finished.doneRepCount == 2 * (6 + 8 + 6))
         #expect(finished.exerciseCount == 2)
-        #expect(finished.volumeKg == 40 * 8 + 42.5 * 6)
+        // 40 kg × 8 and 42,5 kg × 6, worked out before: inside the expectation, Xcode 26.6 gives up on its types.
+        let volume: Double = 575
+        #expect(finished.volumeKg == volume)
         #expect(active.dayKey == "2026-10-16")
         #expect(active.timeZoneIdentifier == "America/Sao_Paulo")
         #expect(active.doneSetCount == 0 && active.doneRepCount == 0 && active.exerciseCount == 0 && active.volumeKg == 0)
