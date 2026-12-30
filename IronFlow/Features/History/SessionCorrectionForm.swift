@@ -73,12 +73,13 @@ struct SessionCorrectionForm: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("history.correct")
+        // Out of the group above: inside it, the buttons that pass below the OK stay in front of it for VoiceOver.
         .keyboardOK(isTyping: focus != nil) {
             focus = nil
         }
         .screenBackground()
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("history.correct")
         .sheet(item: $typeSheet) { target in
             CorrectionSetTypeSheet(
                 number: target.number,

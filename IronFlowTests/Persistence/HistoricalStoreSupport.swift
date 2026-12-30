@@ -145,12 +145,12 @@ enum FrozenSchemaFingerprints {
     /// Version 10, open (`isLastVersionOpen`): the notes, the groups and the rest of one set. The seven main
     /// models get new hashes only where they gained an attribute.
     static let v10: [String: String] = v9.merging([
-        "Exercise": "",
-        "PlannedSet": "",
-        "Session": "",
-        "SessionExercise": "",
-        "SetLog": "",
-        "WorkoutExercise": "",
+        "Exercise": "bsRnF9TpkKKqENaW6gwf2hbM9DvCy26D4++BeGOyOKg=",
+        "PlannedSet": "fymyt4Gj9QrFrKiKU+0ZHJtZbbhu/gsimm0+ykr+LIo=",
+        "Session": "EFdCcccOi+5oKfmI0dQoSDB17jC8kMRNQRbIdHVHprc=",
+        "SessionExercise": "bw0WRa/hFMfWOwAx6J3ujCEIJ4NYP0nmN1I3aT5EgOI=",
+        "SetLog": "hqk7EY7UnHmTFKzRTGGXJck9dSIS3b9Uylfwq9RHv/E=",
+        "WorkoutExercise": "rOs/R8SZ5emoX8/2MHO/qkMnhoOVtfB1tIXTut1zwr4=",
     ]) { _, new in new }
 
     /// One fingerprint per version of `IronFlowMigrationPlan.schemas`, in the same order.
