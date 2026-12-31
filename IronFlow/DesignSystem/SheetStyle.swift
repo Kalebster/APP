@@ -58,7 +58,8 @@ struct SheetSectionTitle: View {
 }
 
 /// A sheet's full-width button: white for the action ("Salvar", "Pronto"), gray for leaving
-/// ("Cancelar", "Fechar"), and gray with red text for a dangerous one ("Descartar treino").
+/// ("Cancelar", "Fechar"), and gray with red text for a dangerous one ("Descartar treino"). Unavailable, the
+/// whole button is at 35 %, its text still readable, and pressed at 70 % (`PrototypeButtonStyle`).
 struct SheetButton: View {
     enum Kind {
         /// The action: black on white.
@@ -71,34 +72,21 @@ struct SheetButton: View {
 
     let title: Text
     let kind: Kind
-    /// Unavailable and pressed as in the prototype (`PrototypeButtonStyle`): the whole button at 35 % and 70 %.
-    /// The sheets from before the base list keep 0.4 until the stage of each one.
-    let usesPrototypeStyle: Bool
     let action: () -> Void
 
-    @Environment(\.isEnabled) private var isEnabled
     @ScaledMetric(relativeTo: .subheadline) private var height: CGFloat = 46
 
-    init(_ title: Text, kind: Kind, usesPrototypeStyle: Bool = false, action: @escaping () -> Void) {
+    init(_ title: Text, kind: Kind, action: @escaping () -> Void) {
         self.title = title
         self.kind = kind
-        self.usesPrototypeStyle = usesPrototypeStyle
         self.action = action
     }
 
     var body: some View {
-        if usesPrototypeStyle {
-            Button(action: action) {
-                label
-            }
-            .buttonStyle(PrototypeButtonStyle())
-        } else {
-            Button(action: action) {
-                label
-                    .opacity(isEnabled ? 1 : 0.4)
-            }
-            .buttonStyle(.plain)
+        Button(action: action) {
+            label
         }
+        .buttonStyle(PrototypeButtonStyle())
     }
 
     private var label: some View {

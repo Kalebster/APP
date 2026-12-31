@@ -34,7 +34,7 @@ struct HistoryDaySheet: View {
             }
             .sheetContentPadding()
         } bottom: {
-            SheetButton(Text("Fechar"), kind: .secondary, usesPrototypeStyle: true) {
+            SheetButton(Text("Fechar"), kind: .secondary) {
                 dismiss()
             }
             .accessibilityIdentifier("history.day.close")

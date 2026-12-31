@@ -1,9 +1,9 @@
 import Foundation
 import SwiftData
 
-typealias WorkoutExercise = SchemaV9.WorkoutExercise
+typealias WorkoutExercise = SchemaV10.WorkoutExercise
 
-extension SchemaV9 {
+extension SchemaV10 {
     /// An exercise inside a planned workout, with its planned sets.
     @Model
     final class WorkoutExercise {
@@ -15,6 +15,10 @@ extension SchemaV9 {
         /// The rest between sets, in seconds, copied to the session when it starts; 0 is "Sem timer".
         /// Added in version 7; the exercises of older stores are migrated with the default, 1 min 30 s.
         var restSeconds: Int = RestDuration.defaultSeconds
+        /// The group it is in: the exercises next to each other with the same id are done one after the other,
+        /// without a rest between them ("Bi-set", "Tri-set"; `ExerciseGroups`); `nil` outside a group. Copied to
+        /// the session when it starts. Added in version 10.
+        var groupID: UUID?
 
         var workout: Workout?
         var exercise: Exercise?

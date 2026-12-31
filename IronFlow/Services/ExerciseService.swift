@@ -40,6 +40,19 @@ struct ExerciseService {
         self.libraryMarker = libraryMarker ?? .app
     }
 
+    // MARK: - Note
+
+    /// "Nota do exercício": of a library exercise or of one of the user's own, shown in every workout that has
+    /// it. Kept without the spaces around it, at most `NoteRules.exerciseLimit` characters; empty erases it.
+    func setNote(_ text: String, of exercise: Exercise) throws {
+        let note = NoteRules.stored(text, limit: NoteRules.exerciseLimit)
+        guard exercise.note != note else { return }
+
+        exercise.note = note
+        exercise.updatedAt = now()
+        try context.saveOrRollback()
+    }
+
     // MARK: - Create and edit
 
     /// Creates an exercise of the user's own from `draft`, once every rule of `validated(_:ignoring:)` holds.
@@ -170,7 +183,8 @@ struct ExerciseService {
     }
 
     /// Applies the removal rules: built-in → error; with history → archived; without → deleted. Either
-    /// way the exercise leaves its planned workouts, whose other exercises are renumbered; the history
+    /// way the exercise leaves its planned workouts, whose other exercises are renumbered and whose group ends
+    /// when only one is left in it; the history
     /// keeps the name of its day. Only when `confirmedWorkoutIDs` are exactly the workouts affected now
     /// (the ones the user was shown); otherwise `confirmationRequired` is thrown with the current list and
     /// nothing changes.
@@ -190,8 +204,12 @@ struct ExerciseService {
         let removedItems = exercise.workoutExercises
         let removedIDs = Set(removedItems.map(\.id))
         for workout in workouts {
-            let remaining = workout.orderedExercises.filter { !removedIDs.contains($0.id) }
+            // The groups as `WorkoutService.removeExercise` leaves them.
+            let items = workout.orderedExercises
+            ExerciseGroups.settle(items, at: timestamp)
+            let remaining = items.filter { !removedIDs.contains($0.id) }
             SortIndexing.renumber(remaining, at: timestamp)
+            ExerciseGroups.settle(remaining, at: timestamp)
             workout.updatedAt = timestamp
         }
         for item in removedItems {

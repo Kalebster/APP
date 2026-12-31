@@ -78,6 +78,8 @@ struct SessionCorrection: Equatable, Sendable {
     var dayKey: String
     /// The duration in whole minutes, as typed.
     var durationText: String
+    /// "Nota do treino", as typed; empty is no note.
+    var noteText: String
     var exercises: [ExerciseEntry]
     /// The exercises taken out with their trash button: they are deleted with every set they have.
     private(set) var removedExerciseIDs: Set<UUID> = []
@@ -89,13 +91,14 @@ struct SessionCorrection: Equatable, Sendable {
     /// The time zone the session started in, which gives its day.
     let timeZone: TimeZone
 
-    init(original: Timing, timeZone: TimeZone, exercises: [ExerciseEntry]) {
+    init(original: Timing, timeZone: TimeZone, exercises: [ExerciseEntry], note: String? = nil) {
         self.original = original
         self.timeZone = timeZone
         self.exercises = exercises
         dayKey = original.dayKey
         originalDurationText = Self.minutesText(original.endedAt.timeIntervalSince(original.startedAt))
         durationText = originalDurationText
+        noteText = note ?? ""
     }
 
     /// The minutes a duration shows: whole minutes, at least 1, as the session's detail.
@@ -166,17 +169,19 @@ struct SessionCorrection: Equatable, Sendable {
         exercises[index].sets.removeAll { $0.id == id }
     }
 
-    /// "+ Adicionar série": a new set done copying the last one, its type as a copy (a warm-up or a feeder
-    /// set gives a working set); an empty working set when the exercise has none left.
+    /// "+ Adicionar série": a new set done copying the last one. After a warm-up or feeder set it is a working
+    /// set copying the last working one (`SetType.typeOfCopy`, `setToCopy`); an empty working set when there is
+    /// none to copy.
     mutating func addSet(toExercise exerciseID: UUID) {
         guard let index = exercises.firstIndex(where: { $0.id == exerciseID }) else { return }
-        let last = exercises[index].sets.last
+        let sets = exercises[index].sets
+        let source = sets.setToCopy(type: \.type)
         exercises[index].sets.append(SetEntry(
             id: UUID(),
             logID: nil,
-            type: last?.type.typeOfCopy ?? .working,
-            weightText: last?.weightText ?? "",
-            repsText: last?.repsText ?? ""
+            type: sets.last?.type.typeOfCopy ?? .working,
+            weightText: source?.weightText ?? "",
+            repsText: source?.repsText ?? ""
         ))
     }
 
@@ -265,7 +270,8 @@ extension SessionCorrection {
         self.init(
             original: Timing(startedAt: session.startedAt, endedAt: end, dayKey: session.dayKey),
             timeZone: session.timeZone,
-            exercises: exercises
+            exercises: exercises,
+            note: session.note
         )
     }
 }

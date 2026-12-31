@@ -1,6 +1,6 @@
 <title>Iron Flow — visual novo</title>
 <meta charset="utf-8">
-<script>window.PROTO_REL = {ajustar2: 1, s5p2: 1, nome: 1, logo: 1};</script>
+<script>window.PROTO_REL = {ajustar2: 1, s5p2: 1, nome: 1, logo: 1, notas: 1, series: 1, semtimer: 1};</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1213,8 +1213,7 @@ body.vn-sheet-glass .sheet > :not(.sb-btn) + .sb-btn { margin-top: 12.5px; }
 #s-hd .x-sess { gap: 6px; }
 #s-hd .x-sh b { font-size: 15px; font-weight: 600; }
 #s-hd .x-row { font-size: 15px; }
-#s-hd .hd-leg { margin-top: 10px; }
-/* Notas e esforço (desenho de 04/12) */
+/* Notas (desenho de 04/12) */
 .ex-note { display: flex; align-items: flex-start; gap: 6px; width: 100%; min-height: 32px; margin: 0 0 6px; padding: 7px 10px; border-radius: 10px; background: var(--chip); color: #A6A6AC; font-size: 13px; line-height: 18px; text-align: left; position: relative; }
 .ex-note svg { flex-shrink: 0; margin-top: 3px; color: var(--faint); }
 .ex-note span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -1225,21 +1224,9 @@ body.vn-sheet-glass .sheet > :not(.sb-btn) + .sb-btn { margin-top: 12.5px; }
 .nt-count { margin-top: -6px; font-size: 12px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 .nt-lab { font-size: 13px; font-weight: 600; color: var(--fg); margin-bottom: -6px; }
 .nt-lab small { font-weight: 400; color: var(--muted); }
-#s-session .ef-row { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 6px; padding: 8px 8px 8px 10px; border-radius: 10px; background: #1E1E22; border: 1px solid var(--border); }
-#s-session .ef-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 600; color: var(--fg); }
-#s-session .ef-x { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--muted); background: rgba(255, 255, 255, .06); position: relative; flex-shrink: 0; }
-#s-session .ef-x::after { content: ''; position: absolute; inset: -8px; }
-#s-session .ef-opts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-#s-session .ef-b { height: 40px; border-radius: 10px; background: var(--input); border: 1px solid var(--border); color: var(--fg); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; position: relative; }
-#s-session .ef-b::after { content: ''; position: absolute; inset: -2px -3px; }
-#s-session .ef-b[aria-pressed="true"] { background: #F5F5F7; border-color: #F5F5F7; color: #000000; }
-#s-session .ef-tag { display: block; width: 100%; min-height: 24px; margin: -2px 0 4px; padding: 2px 0 2px 34px; text-align: left; font-size: 12px; color: var(--muted); position: relative; }
-#s-session .ef-tag::after { content: ''; position: absolute; inset: -10px 0; }
 #s-hd .hd-note { padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
 #s-hd .hd-note b { font-size: 10px; font-weight: 800; letter-spacing: 1.4px; color: var(--muted); }
 #s-hd .hd-note p { margin: 0; font-size: 14px; line-height: 20px; color: var(--fg); white-space: pre-wrap; }
-#s-hd .hd-rir { font-style: normal; font-size: 12px; font-weight: 600; color: var(--muted); margin-left: -2px; }
-#s-hd .hd-leg { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 #s-hd .hd-fn { align-items: flex-start; padding: 10px 0; }
 #s-hd .hd-fn span { padding-top: 6px; }
 #s-hd .hd-fn textarea { flex: 1; min-width: 0; border-radius: 9px; background: var(--input); border: 1px solid var(--border); color: var(--fg); font: inherit; font-size: 15px; line-height: 20px; padding: 7px 10px; resize: none; }
@@ -6091,8 +6078,10 @@ body.id1 #s-session .b-card-head .b-close { margin-left: auto; }
       });
       s._c = tot(s.xs);
     });
-    /* exemplos para o desenho de Notas e esforço */
-    if (ALL[0]) { ALL[0].note = 'Agachamento pesado hoje. Joelho tranquilo, subir 2,5 kg na próxima.'; ALL[0].xs.forEach(function (e) { e.sets.forEach(function (x, j) { if (x.t === 'valid') x.rir = Math.max(0, 3 - j); if (x.t === 'fail') x.rir = 0; }); }); }
+    /* exemplo para o desenho das Notas */
+    if (ALL[0]) { ALL[0].note = 'Agachamento pesado hoje. Joelho tranquilo, subir 2,5 kg na próxima.'; ALL[0].noteEx = 1; }
+    /* a nota de exemplo não aparece no "Só o app" (as referências do CI partem do app sem nota) */
+    function hNote(s) { return s.noteEx && document.body.classList.contains('proto-app') ? '' : s.note || ''; }
     var NEXT = ALL.length;
     window.__histAdd = function (s) { s.id = 'h' + (NEXT++); if (!s.ex) s.ex = s.xs.map(function (e) { return e.n; });  /* sem isto, um treino livre concluído travava a lista do Histórico */
       s._c = tot(s.xs); s._o = s._c; s.vol = s._c.vol; s.sets = s._c.sets; s.reps = s._c.reps; ALL.unshift(s); ALL.sort(function (a, b) { return b.d - a.d; }); view(); };
@@ -6163,7 +6152,7 @@ body.id1 #s-session .b-card-head .b-close { margin-left: auto; }
       tabsEl.hidden = false; document.body.classList.remove('no-tabs');
     };
     function open(id) { var s = ALL.filter(function (x) { return x.id === id; })[0]; if (!s) return; HD.s = s; HD.edit = false; paint(); go('hd', 0); }
-    function row(x, j) { return '<span class="x-row"><i class="x-n t-' + x.t + '" aria-label="Série ' + (j + 1) + ', ' + TNAME[x.t] + '">' + (j + 1) + '</i><span class="num">' + (x.tm ? (x.kg ? fmtKg(x.kg) + ' kg · ' : '') + clock(x.tm) : x.kg ? fmtKg(x.kg) + ' kg × ' + x.r : x.r + ' reps') + '</span>' + (x.rir !== undefined && !protoHide('notas') ? '<em class="hd-rir" aria-label="faria mais ' + x.rir + '">+' + (x.rir >= 4 ? '4' : x.rir) + '</em>' : '') + (x.rec && !protoHide('rec1') ? '<i class="hd-rec" aria-label="recorde">★</i>' : '') + '</span>'; }
+    function row(x, j) { return '<span class="x-row"><i class="x-n t-' + x.t + '" aria-label="Série ' + (j + 1) + ', ' + TNAME[x.t] + '">' + (j + 1) + '</i><span class="num">' + (x.tm ? (x.kg ? fmtKg(x.kg) + ' kg · ' : '') + clock(x.tm) : x.kg ? fmtKg(x.kg) + ' kg × ' + x.r : x.r + ' reps') + '</span>' + (x.rec && !protoHide('rec1') ? '<i class="hd-rec" aria-label="recorde">★</i>' : '') + '</span>'; }
     function paint() {
       var s = HD.s, top = $('.js-hd-top', sec), body = $('.js-hd', sec);
       if (!HD.edit) {
@@ -6171,8 +6160,8 @@ body.id1 #s-session .b-card-head .b-close { margin-left: auto; }
         var vkg = Math.round((app() ? s.vol : s._c.vol) * 1000);
         body.innerHTML = '<div class="ed-head"><h1>' + esc(s.n) + '</h1><p>' + dWhen(s.d) + '</p></div>' +
           '<div class="hd-stats"><div class="card"><b>' + s.dur + '<small>min</small></b><span>de treino</span></div><div class="card"><b>' + vkg.toLocaleString('pt-BR') + '<small>kg</small></b><span>de volume</span></div></div>' +
-          (s.note && !protoHide('notas') ? '<div class="card hd-note"><b>NOTA DO TREINO</b><p>' + esc(s.note) + '</p></div>' : '') + '<div class="x-hist">' +
-          s.xs.map(function (e) { return '<div class="card x-sess"><span class="x-sh"><b>' + esc(e.n) + '</b>' + (grav(e.n) ? '<span>kg é a ajuda</span>' : '') + '</span><span class="x-rows">' + e.sets.map(row).join('') + '</span></div>'; }).join('') + '</div>' + (!protoHide('notas') && s.xs.some(function (e) { return e.sets.some(function (x) { return x.rir !== undefined; }); }) ? '<p class="hd-leg">+N: quantas repetições a mais você faria.</p>' : '');
+          (hNote(s) && !protoHide('notas') ? '<div class="card hd-note"><b>NOTA DO TREINO</b><p>' + esc(hNote(s)) + '</p></div>' : '') + '<div class="x-hist">' +
+          s.xs.map(function (e) { return '<div class="card x-sess"><span class="x-sh"><b>' + esc(e.n) + '</b>' + (grav(e.n) ? '<span>kg é a ajuda</span>' : '') + '</span><span class="x-rows">' + e.sets.map(row).join('') + '</span></div>'; }).join('') + '</div>';
         return;
       }
       var d = HD.dr, bad = valid();
@@ -6221,7 +6210,7 @@ body.id1 #s-session .b-card-head .b-close { margin-left: auto; }
     function hdNow() { var c = new Date(); return new Date(H_TODAY.getFullYear(), H_TODAY.getMonth(), H_TODAY.getDate(), c.getHours(), c.getMinutes()); }  /* o "agora" do protótipo */
     function startEdit() {
       var s = HD.s; HD.edit = true; HD.dirty = false;
-      HD.dr = { d: new Date(s.d), dur: s.dur, note: s.note || '', xs: JSON.parse(JSON.stringify(s.xs)) };
+      HD.dr = { d: new Date(s.d), dur: s.dur, note: hNote(s), xs: JSON.parse(JSON.stringify(s.xs)) };
       paint(); window.scrollTo(0, 0);
     }
     function save() {
@@ -6229,7 +6218,7 @@ body.id1 #s-session .b-card-head .b-close { margin-left: auto; }
       d.xs = d.xs.filter(function (e) { return e.sets.length; });
       d.xs.forEach(function (e) { e.sets.forEach(function (x) { x.kg = x.kg === '' ? 0 : +x.kg; x.r = +x.r; }); });
       var now = hdNow(); if (+d.d + d.dur * 6e4 > +now) d.d = new Date(+now - d.dur * 6e4);  /* o fim nunca passa de agora: o começo recua */
-      s.d = d.d; s.dur = d.dur; s.xs = d.xs; s.note = (d.note || '').trim(); s._c = tot(s.xs);
+      s.d = d.d; s.dur = d.dur; s.xs = d.xs; s.note = (d.note || '').trim(); delete s.noteEx; s._c = tot(s.xs);
       ALL.sort(function (a, b) { return b.d - a.d; });
       HD.edit = false; HD.dr = null; paint(); toast('Treino corrigido');
     }
@@ -6249,7 +6238,7 @@ body.id1 #s-session .b-card-head .b-close { margin-left: auto; }
     });
     function typeSheetHd(i, j) {
       var x = HD.dr.xs[i].sets[j];
-      openSheet('Série ' + (j + 1), '<div class="wp hd-types">' + TYPES.filter(function (t) { return !pa() || ['warm', 'prep', 'valid', 'fail'].indexOf(t.k) >= 0; }).map(function (t) {
+      openSheet('Série ' + (j + 1), '<div class="wp hd-types">' + TYPES.filter(function (t) { return !protoHide('series') || ['warm', 'prep', 'valid', 'fail'].indexOf(t.k) >= 0; }).map(function (t) {
         return '<button type="button" class="act-row" role="radio" aria-checked="' + (t.k === x.t) + '" data-act="hd-settype" data-i="' + i + '" data-j="' + j + '" data-t="' + t.k + '"><span class="cz-text"><b>' + t.name + '</b><small>' + esc(t.sub) + '</small></span>' + (t.k === x.t ? CHECK('#F5F5F7', 14) : '') + '</button>';
       }).join('') + '</div>' + btn('hd-rmset-s', 'Tirar esta série', 'sb-danger', ' data-i="' + i + '" data-j="' + j + '"') + btn('sheet-close', 'Cancelar'));
     }
@@ -6349,72 +6338,47 @@ body.id1 #s-session .b-card-head .b-close { margin-left: auto; }
   })();
 
 
-  /* Notas e esforço (desenho de 04/12; esforço: resposta A do dono). Tudo escondido no "Só o app".
+  /* Notas (desenho de 04/12). Etiqueta "notas": escondido no "Só o app" até a 1C ir para o Code.
      1. Nota fixa do exercício (M3): no ⋯ do exercício (no editor e no treino), "Adicionar nota" / "Editar nota". Vale para o
         exercício em todos os treinos. Aparece embaixo do nome, com um alfinete; tocar nela edita. Até 200 letras.
      2. Nota do treino: na folha "Concluir treino?", campo opcional (até 500 letras). Aparece no detalhe do treino no Histórico
         e dá para mudar em "Corrigir treino".
-     3. Esforço por série: chave nos Ajustes › TREINO, desligada no começo. Ligada, ao marcar uma série válida aparece embaixo
-        dela "Quantas mais você faria?" com 0, 1, 2, 3 e 4+ (e ✕ para pular). Série de falha já é 0. A resposta fica numa linha
-        pequena embaixo da série ("Faria mais 2"); tocar nela muda. Desmarcar a série apaga o esforço. */
+     (O esforço por série, "Quantas mais você faria?", saiu em 27/12: o dono não achou necessário.) */
   (function () {
-    var app = function () { return document.body.classList.contains('proto-app'); };
+    var app = function () { return protoHide('notas'); };
     var NOTES = { 'Supino Reto (Barra)': 'Banco no furo 4 · pegada um dedo depois da marca' };
-    FRESH.push(function () { NOTES = {}; }); KEEP.notes = [function () { return NOTES; }, function (v) { NOTES = v; }];
-    SET.effort = false;
-    ST_IC.effort = 'M4 17a8 8 0 1 1 16 0M12 17l3.5-4.5';
+    /* a nota de exemplo não aparece no "Só o app": as referências do CI partem do app sem nota nenhuma */
+    var EX = { 'Supino Reto (Barra)': 1 };
+    function noteOf(n) { return EX[n] && document.body.classList.contains('proto-app') ? '' : NOTES[n] || ''; }
+    FRESH.push(function () { NOTES = {}; EX = {}; }); KEEP.notes = [function () { return NOTES; }, function (v) { NOTES = v; EX = {}; }];
     IOS_IC.note = '<path d="M5 4h14v11l-5 5H5z"></path><path d="M14 20v-5h5M8.5 9h7M8.5 12.5h4"></path>';
     var PIN = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v11l-5 5H5z"></path><path d="M14 20v-5h5"></path></svg>';
-    function noteBtn(n) { var t = NOTES[n]; return t ? '<button type="button" class="ex-note" data-act="note-edit" data-n="' + esc(n) + '" aria-label="Nota do exercício: ' + esc(t) + '. Toque para editar">' + PIN + '<span>' + esc(t) + '</span></button>' : ''; }
+    function noteBtn(n) { var t = noteOf(n); return t ? '<button type="button" class="ex-note" data-act="note-edit" data-n="' + esc(n) + '" aria-label="Nota do exercício: ' + esc(t) + '. Toque para editar">' + PIN + '<span>' + esc(t) + '</span></button>' : ''; }
 
     /* ---------- nota no editor e no treino ---------- */
     var ed0 = renderEditor;
     renderEditor = function () {
       ed0(); if (app()) return;
-      $$('#s-editor .card .card-head .more[data-act="ex-menu"]').forEach(function (b) { var e = EW().ex[+b.dataset.ex]; if (e && NOTES[e.n]) b.closest('.card-head').insertAdjacentHTML('afterend', noteBtn(e.n)); });
+      $$('#s-editor .card .card-head .more[data-act="ex-menu"]').forEach(function (b) { var e = EW().ex[+b.dataset.ex]; if (e && noteOf(e.n)) b.closest('.card-head').insertAdjacentHTML('afterend', noteBtn(e.n)); });
     };
-    var PICK = null;
     var rs0 = renderSession;
     renderSession = function () { rs0(); paintSession(); };
     function paintSession() {
       if (!S || app()) return;
-      $$('#s-session .js-s-list .b-card .more-btn[data-act="ex-menu-s"]').forEach(function (b) { var e = S.ex[+b.dataset.ex]; if (e && NOTES[e.n] && !b.closest('.card').querySelector('.ex-note')) b.closest('.b-card-head').insertAdjacentHTML('afterend', noteBtn(e.n)); });
-      $$('#s-session .ef-row, #s-session .ef-tag').forEach(function (x) { x.remove(); });
-      S.ex.forEach(function (e, i) {
-        e.sets.forEach(function (s, j) {
-          var ck = $('#s-session .js-s-list [data-act="check"][data-ex="' + i + '"][data-set="' + j + '"]'); if (!ck) return;
-          var row = ck.closest('.b-row');
-          if (PICK && PICK.s === s && s.done) {
-            row.insertAdjacentHTML('afterend', '<div class="ef-row" role="group" aria-label="Série ' + (j + 1) + ': quantas repetições a mais você faria?"><div class="ef-top"><span>Quantas mais você faria?</span><button type="button" class="ef-x" data-act="ef-skip" aria-label="Pular">' +
-              '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div><div class="ef-opts">' +
-              [0, 1, 2, 3, 4].map(function (v) { return '<button type="button" class="ef-b" data-act="ef-set" data-v="' + v + '" aria-pressed="' + (s.rir === v) + '" aria-label="' + (v === 4 ? '4 ou mais' : v) + '">' + (v === 4 ? '4+' : v) + '</button>'; }).join('') + '</div></div>');
-          } else if (s.done && s.rir !== undefined) {
-            row.insertAdjacentHTML('afterend', '<button type="button" class="ef-tag" data-act="ef-edit" data-ex="' + i + '" data-set="' + j + '" aria-label="Série ' + (j + 1) + ': ' + efText(s.rir) + '. Toque para mudar">' + efText(s.rir) + '</button>');
-          }
-        });
-      });
+      $$('#s-session .js-s-list .b-card .more-btn[data-act="ex-menu-s"]').forEach(function (b) { var e = S.ex[+b.dataset.ex]; if (e && noteOf(e.n) && !b.closest('.card').querySelector('.ex-note')) b.closest('.b-card-head').insertAdjacentHTML('afterend', noteBtn(e.n)); });
     }
-    function efText(v) { return v === 0 ? 'No limite · nenhuma a mais' : 'Faria mais ' + (v >= 4 ? '4 ou mais' : v); }
-    var ck0 = checkSet;
-    checkSet = function (i, j) {
-      var s = S && S.ex[i] && S.ex[i].sets[j], was = s && s.done;
-      ck0(i, j); if (!s) return;
-      if (!was && s.done && SET.effort && !app()) { if (s.t === 'fail') { s.rir = 0; PICK = null; } else if (s.t === 'valid') PICK = { s: s }; else PICK = null; }
-      if (was && !s.done) { delete s.rir; if (PICK && PICK.s === s) PICK = null; }
-      paintSession();
-    };
 
     /* ---------- menus do exercício ---------- */
     var menu0 = iosMenu;
     iosMenu = function (src, items, label) {
       if (src && !app() && (src.dataset.act === 'ex-menu-s' || src.dataset.act === 'ex-menu')) {
         var e = src.dataset.act === 'ex-menu-s' ? S && S.ex[+src.dataset.ex] : EW().ex[+src.dataset.ex];
-        if (e) { items = items.slice(); items.splice(items.length - 1, 0, iosItem('note-edit', 'note', NOTES[e.n] ? 'Editar nota' : 'Adicionar nota', ' data-n="' + esc(e.n) + '"')); }
+        if (e) { items = items.slice(); items.splice(items.length - 1, 0, iosItem('note-edit', 'note', noteOf(e.n) ? 'Editar nota' : 'Adicionar nota', ' data-n="' + esc(e.n) + '"')); }
       }
       return menu0(src, items, label);
     };
     function noteSheet(n) {
-      var t = NOTES[n] || '';
+      var t = noteOf(n);
       openSheet('Nota do exercício', '<p><b class="nt-ex">' + esc(n) + '</b><br>Aparece neste exercício em todos os treinos.</p><textarea class="nt-area js-nt" maxlength="200" rows="3" placeholder="Ex.: banco no furo 4, pegada fechada" aria-label="Nota do exercício">' + esc(t) + '</textarea><div class="nt-count js-nt-c" aria-live="polite">' + t.length + '/200</div>' +
         btn('note-save', 'Salvar', 'sb-primary', ' data-n="' + esc(n) + '"') + (t ? btn('note-del', 'Apagar nota', 'sb-danger', ' data-n="' + esc(n) + '"') : '') + btn('sheet-close', 'Cancelar'));
       var a = $('.sheet .js-nt'); if (a) setTimeout(function () { try { a.focus(); a.setSelectionRange(a.value.length, a.value.length); } catch (x) {} }, 50);
@@ -6433,16 +6397,8 @@ body.id1 #s-session .b-card-head .b-close { margin-left: auto; }
       var s = S, mins = Math.max(1, Math.round(elapsed() / 60)), now = new Date();
       save0();
       if (!s || app() || !window.__histAdd) return;
-      var xs = s.ex.map(function (e) { return { n: e.n, sets: e.sets.filter(function (x) { return x.done; }).map(function (x) { var o = { t: x.t, kg: num(x.kg), r: +x.reps || 0 }; if (x.tm) o.tm = x.tm; if (x.rir !== undefined) o.rir = x.rir; if (x.rec && x.rec.length) o.rec = 1; return o; }) }; }).filter(function (e) { return e.sets.length; });
+      var xs = s.ex.map(function (e) { return { n: e.n, sets: e.sets.filter(function (x) { return x.done; }).map(function (x) { var o = { t: x.t, kg: num(x.kg), r: +x.reps || 0 }; if (x.tm) o.tm = x.tm; if (x.rec && x.rec.length) o.rec = 1; return o; }) }; }).filter(function (e) { return e.sets.length; });
       window.__histAdd({ n: s.name, d: new Date(H_TODAY.getFullYear(), H_TODAY.getMonth(), H_TODAY.getDate(), now.getHours(), now.getMinutes()), dur: mins, rec: xs.reduce(function (a, e) { return a + e.sets.filter(function (x) { return x.rec; }).length; }, 0), xs: xs, note: (s.note || '').trim() });
-    };
-
-    /* ---------- Ajustes: Esforço por série ---------- */
-    var set0 = renderSet;
-    renderSet = function () {
-      set0(); if (app()) return;
-      var w = $('.js-set [data-act="set-sw"][data-k="warm"]');
-      if (w) w.insertAdjacentHTML('afterend', stSw('effort', 'effort', 'Esforço por série', 'Depois de marcar a série, pergunta quantas repetições a mais você faria'));
     };
 
     /* ---------- toques ---------- */
@@ -6453,23 +6409,20 @@ body.id1 #s-session .b-card-head .b-close { margin-left: auto; }
     });
     document.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-act]'); if (!b || b.disabled) return;
-      var a = b.dataset.act; if (!/^(note-|ef-)/.test(a)) return;
+      var a = b.dataset.act; if (!/^note-/.test(a)) return;
       ev.stopPropagation();
       switch (a) {
         case 'note-edit': closeIos(true); noteSheet(b.dataset.n); break;
-        case 'note-save': var v = ($('.sheet .js-nt') || {}).value || ''; v = v.trim(); var had = !!NOTES[b.dataset.n]; if (v) NOTES[b.dataset.n] = v; else delete NOTES[b.dataset.n]; closeSheet(); repaint(); toast(v ? 'Nota salva' : had ? 'Nota apagada' : 'Nada salvo'); break;
-        case 'note-del': delete NOTES[b.dataset.n]; closeSheet(); repaint(); toast('Nota apagada'); break;
-        case 'ef-set': if (PICK) { PICK.s.rir = +b.dataset.v; PICK = null; } paintSession(); break;
-        case 'ef-skip': PICK = null; paintSession(); break;
-        case 'ef-edit': var s = S && S.ex[+b.dataset.ex] && S.ex[+b.dataset.ex].sets[+b.dataset.set]; if (s) { PICK = { s: s }; paintSession(); var r = $('#s-session .ef-row .ef-b[aria-pressed="true"]'); if (r) r.focus(); } break;
+        case 'note-save': var v = ($('.sheet .js-nt') || {}).value || ''; v = v.trim(); var had = !!noteOf(b.dataset.n); delete EX[b.dataset.n]; if (v) NOTES[b.dataset.n] = v; else delete NOTES[b.dataset.n]; closeSheet(); repaint(); toast(v ? 'Nota salva' : had ? 'Nota apagada' : 'Nada salvo'); break;
+        case 'note-del': delete EX[b.dataset.n]; delete NOTES[b.dataset.n]; closeSheet(); repaint(); toast('Nota apagada'); break;
       }
     }, true);
     var wasApp = app();
-    new MutationObserver(function () { var a = app(); if (a === wasApp) return; wasApp = a; PICK = null; if (S) renderSession(); if (current === 'editor') renderEditor(); if (current === 'set') renderSet(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(function () { var a = app(); if (a === wasApp) return; wasApp = a; if (S) renderSession(); if (current === 'editor') renderEditor(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   })();
 
 
-  /* Séries avançadas (desenho de 05/12; regras aprovadas pelo dono, resposta A). Tudo escondido no "Só o app".
+  /* Séries avançadas (desenho de 05/12; regras aprovadas pelo dono, resposta A). Etiqueta "series": escondido no "Só o app" até a 1C ir para o Code.
      1. Bi-set e tri-set (M7): no editor, ⋯ do exercício › "Juntar com o próximo" (até 3 juntos) e "Separar do grupo".
         Os juntos ficam com uma faixa verde-água à esquerda e o rótulo "BI-SET" ou "TRI-SET" em cima. No treino: a série 1 de
         cada um, sem descanso entre eles; o descanso começa depois da rodada (o tempo do último exercício da rodada). O app
@@ -6479,7 +6432,7 @@ body.id1 #s-session .b-card-head .b-close { margin-left: auto; }
      3. Drop set e rest-pause: tipos novos, que contam nos kg levantados. Antes de um drop set não há descanso; antes de um
         rest-pause, 15 s. */
   (function () {
-    var app = function () { return document.body.classList.contains('proto-app'); };
+    var app = function () { return protoHide('series'); };
     TYPES.push({ k: 'drop', name: 'Drop set', sub: 'Logo depois da anterior, com menos peso e sem descanso. Conta nos kg levantados.' });
     TYPES.push({ k: 'rp', name: 'Rest-pause', sub: 'Depois de 15 s de descanso, mais repetições com o mesmo peso. Conta nos kg levantados.' });
     TNAME.drop = 'Drop set'; TNAME.rp = 'Rest-pause';
@@ -6653,7 +6606,7 @@ body.id1 #s-session .b-card-head .b-close { margin-left: auto; }
      5. M5, estagnação: no detalhe do exercício, "Parado há N treinos" quando o melhor valor (1RM, menor ajuda ou repetições)
         não melhora há 4 treinos ou mais e há pelo menos 3 semanas, com dicas. */
   (function () {
-    var app = function () { return document.body.classList.contains('proto-app'); };
+    var app = function () { return protoHide('rec1'); };
     /* exemplos para o desenho: Supino Inclinado bateu o topo da faixa da última vez; Remada Curvada parou de progredir */
     (function () {
       var h = EXH['Supino Inclinado (Halter)']; if (h && h.length) h[h.length - 1].sets.forEach(function (x) { if (x.t === 'valid') x.r = 12; });
@@ -7871,7 +7824,7 @@ body.id1 #s-session .b-card-head .b-close { margin-left: auto; }
         var dt = pad(s.d.getDate()) + '/' + pad(s.d.getMonth() + 1) + '/' + s.d.getFullYear(), e = s.xs[0];
         rows = e.sets.slice(0, 2).map(function (x, j) { return '<tr><td>' + dt + '</td><td>' + esc(e.n) + '</td><td>' + (j + 1) + '</td><td>' + (x.kg ? fmtKg(x.kg) : '') + '</td><td>' + x.r + '</td></tr>'; }).join('');
       }
-      openSheet('Exportar planilha', '<p>Um arquivo CSV com uma linha por série: data, treino, exercício, tipo da série, carga, repetições, esforço e notas. Abre no Excel, no Numbers e no Google Planilhas.</p>' +
+      openSheet('Exportar planilha', '<p>Um arquivo CSV com uma linha por série: data, treino, exercício, tipo da série, carga, repetições e notas. Abre no Excel, no Numbers e no Google Planilhas.</p>' +
         (rows ? '<div class="dd-tbl" aria-hidden="true"><table><thead><tr><th>Data</th><th>Exercício</th><th>Série</th><th>kg</th><th>Reps</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '') +
         '<p class="dd-meta">' + n(c.w) + ' treinos · ' + n(c.s) + ' séries</p>' + warn('A planilha leva os seus treinos. Mande só para quem você confia.') +
         btn('dd-csv-go', 'Exportar', 'sb-primary') + btn('sheet-close', 'Cancelar'), true);
@@ -10592,7 +10545,7 @@ body.id1 #s-session .b-card-head .b-close { margin-left: auto; }
     };
 
     /* 7 */
-    var GR = [['DURANTE O TREINO', ['Última vez', 'Esforço por série', 'Manter a tela ligada']], ['DESCANSO', ['Descanso padrão', 'Aviso do fim do descanso', 'Som do fim do descanso', 'Vibrar no fim do descanso']]];
+    var GR = [['DURANTE O TREINO', ['Última vez', 'Manter a tela ligada']], ['DESCANSO', ['Descanso padrão', 'Aviso do fim do descanso', 'Som do fim do descanso', 'Vibrar no fim do descanso']]];
     var LAST = ['Lembrete de treino', 'Minha academia', 'Aquecimento nas estatísticas'];
     var set0 = renderSet;
     renderSet = function () {

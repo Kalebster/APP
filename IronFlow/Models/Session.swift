@@ -1,9 +1,9 @@
 import Foundation
 import SwiftData
 
-typealias Session = SchemaV9.Session
+typealias Session = SchemaV10.Session
 
-extension SchemaV9 {
+extension SchemaV10 {
     /// A performed workout. Part of the history: it keeps its own snapshots and
     /// does not depend on the planned workout still existing.
     ///
@@ -46,6 +46,10 @@ extension SchemaV9 {
         var doneRepCount: Int = 0
         var exerciseCount: Int = 0
         var volumeKg: Double = 0
+        /// The note of the workout ("dormi mal"), written when finishing and in "Corrigir treino"; `nil` without
+        /// one. At most `NoteRules.sessionLimit` characters. It may speak of health: never in a log. Added in
+        /// version 10.
+        var note: String?
 
         /// A session started at `startedAt` in `timeZone`, which gives its day; by default the device's, as
         /// the app's days follow it (`TrainingDay.calendar`), changes included.

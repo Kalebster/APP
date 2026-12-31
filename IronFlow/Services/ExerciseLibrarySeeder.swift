@@ -293,6 +293,11 @@ struct ExerciseLibrarySeeder {
                     planned.exercise = kept
                     planned.updatedAt = timestamp
                 }
+                // The person's note goes too, below one the exercise that stays has.
+                kept.note = NoteRules.stored(
+                    [kept.note, record.note].compactMap { $0 }.joined(separator: "\n"),
+                    limit: NoteRules.exerciseLimit
+                )
                 context.delete(record)
                 migration.deleted.insert(ObjectIdentifier(record))
             }

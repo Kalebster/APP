@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// "Corrigir treino", below the title: the session's name with what the changes do, the day and the
-/// duration, and each exercise with a set done, with its trash button, its sets (the number in the color of
+/// "Corrigir treino", below the title: the session's name with what the changes do, the day, the
+/// duration and the note, and each exercise with a set done, with its trash button, its sets (the number in the color of
 /// its type, which opens "Série N", then kg × reps and a red −) and "+ Adicionar série". A field that cannot
 /// be saved is outlined in red and the reason shows below the exercises (`SessionCorrection.problem`).
 ///
@@ -23,6 +23,7 @@ struct SessionCorrectionForm: View {
 
     enum Field: Hashable {
         case duration
+        case note
         case weight(UUID)
         case reps(UUID)
     }
@@ -72,18 +73,13 @@ struct SessionCorrectionForm: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .keyboardMargin(isTyping: focus != nil)
-        .screenBackground()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("history.correct")
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("OK") {
-                    focus = nil
-                }
-            }
+        // Out of the group above: inside it, the buttons that pass below the OK stay in front of it for VoiceOver.
+        .keyboardOK(isTyping: focus != nil) {
+            focus = nil
         }
+        .screenBackground()
         .sheet(item: $typeSheet) { target in
             CorrectionSetTypeSheet(
                 number: target.number,
@@ -247,9 +243,9 @@ struct SessionCorrectionForm: View {
     }
 }
 
-/// The day and the duration, in a card: "Data" with the system's date picker (never after today) and
-/// "Duração" with its minutes and "min". With the accessibility text sizes each title goes above its value,
-/// so both stay within the screen.
+/// The day, the duration and the note, in a card: "Data" with the system's date picker (never after today),
+/// "Duração" with its minutes and "min", and "Nota", whose field grows with the text. With the accessibility
+/// text sizes each title goes above its value, so both stay within the screen.
 private struct CorrectionTimingCard: View {
     @Binding var correction: SessionCorrection
     let calendar: Calendar
@@ -258,6 +254,7 @@ private struct CorrectionTimingCard: View {
     @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = 48
     @ScaledMetric(relativeTo: .body) private var durationWidth: CGFloat = 64
     @ScaledMetric(relativeTo: .body) private var durationHeight: CGFloat = 34
+    @ScaledMetric(relativeTo: .subheadline) private var noteHeight: CGFloat = 40
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -274,9 +271,7 @@ private struct CorrectionTimingCard: View {
                 .environment(\.timeZone, calendar.timeZone)
                 .accessibilityIdentifier("history.correct.date")
             }
-            Theme.Colors.rowSeparator
-                .frame(height: 1)
-                .accessibilityHidden(true)
+            separator
             row(title: "Duração") {
                 HStack(spacing: 6) {
                     durationField
@@ -286,8 +281,65 @@ private struct CorrectionTimingCard: View {
                         .accessibilityHidden(true)
                 }
             }
+            separator
+            noteRow
         }
         .cardStyle(padding: EdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 14), cornerRadius: 17)
+    }
+
+    private var separator: some View {
+        Theme.Colors.rowSeparator
+            .frame(height: 1)
+            .accessibilityHidden(true)
+    }
+
+    /// "Nota" at the top of its row, beside its field.
+    private var noteRow: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        return layout {
+            Text("Nota")
+                .scaledFont(15)
+                .foregroundStyle(Theme.Colors.brightText)
+                .padding(.top, 6)
+                .accessibilityHidden(true)
+            noteField
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 10)
+    }
+
+    /// Two lines, growing with the text up to seven, and scrolling inside past them.
+    private var noteField: some View {
+        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        let prompt = Text("Como foi o treino?")
+        return TextField(text: $correction.noteText, prompt: Text(verbatim: ""), axis: .vertical) {
+            Text("Nota do treino")
+        }
+        .lineLimit(2...7)
+        .focused(focus, equals: .note)
+        .scaledFont(15, lineHeight: 20 / 15)
+        .foregroundStyle(Theme.Colors.brightText)
+        .overlay(alignment: .topLeading) {
+            if correction.noteText.isEmpty {
+                NotePrompt(prompt: prompt, size: 15, lineHeight: 20, lines: 2)
+            }
+        }
+        // The two lines of the model: the system counts them without the space between them.
+        .frame(maxWidth: .infinity, minHeight: noteHeight, alignment: .topLeading)
+        .padding(.vertical, 8)
+        .padding(.horizontal, 11)
+        .background(Theme.Colors.setFieldBackground, in: shape)
+        .overlay(shape.strokeBorder(Theme.Colors.cardBorder, lineWidth: 1))
+        .contentShape(Rectangle())
+        .onTapGesture {
+            focus.wrappedValue = .note
+        }
+        .noteLimit(NoteRules.sessionLimit, of: $correction.noteText)
+        .accessibilityLabel(Text("Nota do treino"))
+        .accessibilityHint(prompt)
+        .accessibilityIdentifier("history.correct.note")
     }
 
     /// A title and its value: side by side, or the title above with the accessibility text sizes.

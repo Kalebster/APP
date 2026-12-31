@@ -422,25 +422,48 @@ struct WorkoutServiceTests {
         }
     }
 
-    @Test("Adding a set copies the type of a working or failure set; the copy of a warm-up or feeder set is a working set")
+    @Test("Adding a set copies the last one, with its type; after a warm-up or feeder set it is a working set with the values of the last working set")
     func addPlannedSetCopyingLastType() throws {
         let workout = try harness.makeWorkout(name: "Push", items: [(bench, [.reps(12, 15, kg: 40)])])
         let item = workout.orderedExercises[0]
-        let first = try #require(item.orderedPlannedSets.first)
 
-        for (type, expected) in [(SetType.warmup, SetType.working), (.feeder, .working), (.working, .working), (.failure, .failure)] {
+        for type in [SetType.working, .failure, .dropSet, .restPause] {
             let last = try #require(item.orderedPlannedSets.last)
             try harness.workouts.setType(type, of: last)
             let added = try harness.workouts.addPlannedSetCopyingLast(to: item)
-            #expect(added.setType == expected, "Copy of \(type)")
-            // The values are copied whatever the type.
+            #expect(added.setType == type, "Copy of \(type)")
             #expect(added.weightKg == 40)
             #expect(added.repsMin == 12)
             #expect(added.repsMax == 15)
         }
-        #expect(first.setType == .warmup)
-        #expect(item.orderedPlannedSets.map(\.setType) == [.warmup, .feeder, .working, .failure, .failure])
+        #expect(item.orderedPlannedSets.map(\.setType) == [.working, .failure, .dropSet, .restPause, .restPause])
         #expect(harness.context.hasChanges == false)
+    }
+
+    @Test("After a warm-up or feeder set, the new set has the load and repetitions of the last working set, never those of the warm-up", arguments: [SetType.warmup, .feeder])
+    func addPlannedSetAfterPreparation(type: SetType) throws {
+        let workout = try harness.makeWorkout(name: "Push", items: [(bench, [.reps(8, 10, kg: 60), .reps(6, 8, kg: 62.5), .reps(4, 6, kg: 70), .reps(15, 20, kg: 20)])])
+        let item = workout.orderedExercises[0]
+        try harness.workouts.setType(.failure, of: item.orderedPlannedSets[2])
+        try harness.workouts.setType(type, of: item.orderedPlannedSets[3])
+
+        let added = try harness.workouts.addPlannedSetCopyingLast(to: item)
+
+        #expect(added.setType == .working)
+        #expect(PlannedSetValues(added) == .reps(6, 8, kg: 62.5))
+    }
+
+    @Test("With only warm-up and feeder sets, the new working set starts empty, as in an exercise just added", arguments: [SetType.warmup, .feeder])
+    func addPlannedSetWithoutAWorkingSet(type: SetType) throws {
+        let workout = try harness.makeWorkout(name: "Push", items: [(bench, [.reps(15, 20, kg: 20)])])
+        let item = workout.orderedExercises[0]
+        try harness.workouts.setType(type, of: item.orderedPlannedSets[0])
+
+        let added = try harness.workouts.addPlannedSetCopyingLast(to: item)
+
+        #expect(added.setType == .working)
+        #expect(PlannedSetValues(added) == WorkoutService.defaultPlannedSets[0])
+        #expect(added.weightKg == nil)
     }
 
     @Test("Changing a planned set's type saves it and updates the set and the workout; started sessions keep their type")
@@ -613,12 +636,14 @@ struct WorkoutServiceTests {
 
     // MARK: - Rest
 
-    @Test("An exercise rests 1 min 30 s until changed; the rest changes, \"Sem timer\" stores 0, and an invalid one changes nothing")
+    @Test("A new exercise has no rest timer until changed; the rest changes, \"Sem timer\" stores 0, and an invalid one changes nothing")
     func restBetweenSets() throws {
         let workout = try harness.workouts.createWorkout(name: "Push")
         let item = try #require(try harness.workouts.addExercises([bench], to: workout).first)
-        #expect(item.restSeconds == RestDuration.defaultSeconds)
-        #expect(RestDuration.defaultSeconds == 90)
+        #expect(item.restSeconds == RestDuration.noTimer)
+        #expect(try harness.workouts.createWorkout(name: "Pull", exercises: [bench]).exercises.map(\.restSeconds) == [0])
+        // The default of the stored field stays, for the exercises of older stores.
+        #expect(WorkoutExercise(sortIndex: 0).restSeconds == 90)
 
         harness.clock.advance(by: 60)
         try harness.workouts.setRestSeconds(120, of: item)

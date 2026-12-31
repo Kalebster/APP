@@ -75,12 +75,21 @@ struct SessionView: View {
     @State private var exerciseRemovalName = ""
     /// The set whose type sheet is open.
     @State private var typeSheet: TypeSheetTarget?
-    /// What "Remover série" or "Copiar série" of the type sheet asked for, done once the sheet has closed
-    /// (a set done asks for a confirmation before it is removed, which cannot show while the sheet closes).
+    /// The set whose "Descanso depois da série N" is open.
+    @State private var ownRestSheet: OwnRest?
+    /// Why "Nota do treino" could not be kept, while the sheet that has it is open.
+    @State private var noteFailure: String?
+    /// The exercise whose "Nota do exercício" is open.
+    @State private var noteSheet: ExerciseNoteTarget?
+    /// The set to bring to the middle of the screen: the next of the round of a "bi-set" or "tri-set".
+    @State private var scrollTarget: UUID?
+    /// What "Descanso depois desta série", "Remover série" or "Copiar série" of the type sheet asked for, done
+    /// once the sheet has closed (a set done asks for a confirmation before it is removed, which cannot show
+    /// while the sheet closes).
     /// Kept once, so a second tap while the sheet closes does nothing more.
     @State private var afterTypeSheet: TypeSheetAction?
     /// The exercise whose screen "Ver exercício" opened over the session.
-    @State private var shownExercise: Exercise?
+    @State private var shownExercise: ShownExercise?
     /// The exercise "Substituir exercício" replaces, while its picker is open.
     @State private var swapTarget: SwapTarget?
     /// The notice of the end of the rest on the exercise screen, as on the app's other screens.
@@ -92,14 +101,17 @@ struct SessionView: View {
     @State private var errorMessage: String?
 
     private struct TypeSheetTarget: Identifiable {
-        let id: UUID
-        let number: Int
         let type: SetType
         /// Whether its exercise has another set, so this one can be removed.
         let canRemove: Bool
+        /// The set, with its number and the rest after it.
+        let rest: OwnRest
+
+        var id: UUID { rest.id }
     }
 
     private enum TypeSheetAction {
+        case chooseRest(UUID)
         case remove(UUID)
         case copy(UUID)
     }
@@ -148,104 +160,124 @@ struct SessionView: View {
         }
     }
 
+    /// In parts, so the compiler checks each one on its own; from the inside out, they are applied in the order they
+    /// are written below.
     private var content: some View {
         let exercises = session.orderedExercises
         let setsByExercise = exercises.map(\.orderedSetLogs)
-        let progress = SessionProgress(sets: setsByExercise)
-        let nextSet = Self.nextSetText(exercises: exercises, sets: setsByExercise)
+        let outline = SessionOutline(exercises: exercises, sets: setsByExercise)
+        let nextSet = Self.nextSetText(exercises: exercises, in: outline)
 
         return NavigationStack {
-            List {
-                if exercises.isEmpty {
-                    // As in the model: what is missing and where to add it, on a card.
-                    VStack(spacing: 6) {
-                        Text("Nenhum exercício ainda")
-                            .scaledFont(14, weight: .bold)
-                            .foregroundStyle(Theme.Colors.brightText)
-                        Text("Toque em Adicionar exercício para escolher na lista.")
-                            .scaledFont(12, lineHeight: 1.4)
-                            .foregroundStyle(Theme.Colors.secondaryText)
-                    }
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 20)
-                    .padding(.horizontal, 14)
-                    .background(Theme.Colors.cardBackground, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("session.empty")
-                    .cardListRow()
-                }
+            withSheets(withQuestions(withExerciseScreen(withNotices(withReactions(
+                exerciseList(exercises, sets: setsByExercise, outline: outline),
+                nextSet: nextSet
+            )))))
+        }
+        // The end of the rest over the exercise screen, or over a session it opened: over the whole stack, so
+        // it shows whatever screen is on top.
+        .toast($exerciseScreenNotice)
+        .sensoryFeedback(.impact(weight: .light), trigger: restsEndedOnExerciseScreen)
+        // Over everything here, as on the tabs: the places of "Desfazer", "Pular" and the swiped sets' buttons.
+        .repeatedTapShield()
+    }
 
-                ForEach(Array(exercises.enumerated()), id: \.element.id) { index, performed in
-                    exerciseCard(
-                        performed,
-                        sets: setsByExercise[index],
-                        isCurrent: progress.currentExerciseIndex == index,
-                        currentSetID: progress.currentSetID
-                    )
+    /// The header, the exercises with their sets and the rest bar.
+    private func exerciseList(_ exercises: [SessionExercise], sets setsByExercise: [[SetLog]], outline: SessionOutline) -> some View {
+        let progress = SessionProgress(outline)
+        let groups = ExerciseGroups.positions(in: outline.groups)
+        return List {
+            if exercises.isEmpty {
+                // As in the model: what is missing and where to add it, on a card.
+                VStack(spacing: 6) {
+                    Text("Nenhum exercício ainda")
+                        .scaledFont(14, weight: .bold)
+                        .foregroundStyle(Theme.Colors.brightText)
+                    Text("Toque em Adicionar exercício para escolher na lista.")
+                        .scaledFont(12, lineHeight: 1.4)
+                        .foregroundStyle(Theme.Colors.secondaryText)
                 }
-
-                addExerciseButton
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 20)
+                .padding(.horizontal, 14)
+                .background(Theme.Colors.cardBackground, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("session.empty")
+                .cardListRow()
             }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .environment(\.defaultMinListRowHeight, 0)
-            .scrollDismissesKeyboard(.interactively)
-            // Right below the header, which keeps "Concluir" in sight.
-            .toast($toast, top: 8)
-            .undoToast($undoMessage, top: 8, onUndo: undoLast)
-            // The header and the rest bar stay in place, so, like the system's bars, they stop growing at
-            // the first accessibility text size: with the largest ones they would leave the sets no room.
-            .safeAreaInset(edge: .top, spacing: 0) {
-                SessionHeader(
-                    name: SessionFormatting.name(session.workoutNameSnapshot),
-                    startedAt: session.startedAt,
-                    volumeKg: SessionProgress.volumeKg(of: setsByExercise.flatMap { $0 }),
-                    progress: progress,
-                    onMinimize: minimize,
-                    onOptions: {
-                        focusedField = nil
-                        isShowingOptions = true
-                    },
-                    onFinish: requestFinish
+
+            ForEach(Array(exercises.enumerated()), id: \.element.id) { index, performed in
+                exerciseCard(
+                    performed,
+                    sets: setsByExercise[index],
+                    group: groups[index],
+                    isCurrent: progress.currentExerciseIndex == index,
+                    currentSetID: progress.currentSetID
+                )
+            }
+
+            addExerciseButton
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .environment(\.defaultMinListRowHeight, 0)
+        .scrollDismissesKeyboard(.interactively)
+        .modifier(ScrollsToSet(target: $scrollTarget))
+        // Right below the header, which keeps "Concluir" in sight.
+        .toast($toast, top: 8)
+        .undoToast($undoMessage, top: 8, onUndo: undoLast)
+        // The header and the rest bar stay in place, so, like the system's bars, they stop growing at
+        // the first accessibility text size: with the largest ones they would leave the sets no room.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            SessionHeader(
+                name: SessionFormatting.name(session.workoutNameSnapshot),
+                startedAt: session.startedAt,
+                volumeKg: SessionProgress.volumeKg(of: setsByExercise.flatMap { $0 }),
+                progress: progress,
+                onMinimize: minimize,
+                onOptions: {
+                    focusedField = nil
+                    isShowingOptions = true
+                },
+                onFinish: requestFinish
+            )
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        }
+        .keyboardOK(isTyping: focusedField != nil) {
+            focusedField = nil
+        }
+        // The list ends above the rest bar, so the bar never covers its last rows. It steps aside
+        // while a value is typed, leaving the keyboard's room to the field; the rest goes on.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if focusedField == nil, rest.timer.isRunning(for: session.id) || readyRest != nil {
+                RestTimerBar(
+                    timer: rest.timer,
+                    isReady: !rest.timer.isRunning(for: session.id),
+                    onAdd: addRest,
+                    onSkip: skipRest
                 )
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("session.rest")
             }
-            .keyboardMargin(isTyping: focusedField != nil)
-            // The list ends above the rest bar, so the bar never covers its last rows. It steps aside
-            // while a value is typed, leaving the keyboard's room to the field; the rest goes on.
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if focusedField == nil, rest.timer.isRunning(for: session.id) || readyRest != nil {
-                    RestTimerBar(
-                        timer: rest.timer,
-                        isReady: !rest.timer.isRunning(for: session.id),
-                        onAdd: addRest,
-                        onSkip: skipRest
-                    )
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("session.rest")
+        }
+        // While a set row is open, a touch anywhere else closes it, over the header and the rest bar too.
+        .overlay {
+            if let openSwipe {
+                SetSwipeDismissLayer(hole: openSwipe.frame) {
+                    self.openSwipe = nil
                 }
+                .ignoresSafeArea()
             }
-            // While a set row is open, a touch anywhere else closes it, over the header and the rest bar too.
-            .overlay {
-                if let openSwipe {
-                    SetSwipeDismissLayer(hole: openSwipe.frame) {
-                        self.openSwipe = nil
-                    }
-                    .ignoresSafeArea()
-                }
-            }
-            .screenBackground()
-            .toolbar(.hidden, for: .navigationBar)
-            .toolbar {
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("OK") {
-                        focusedField = nil
-                    }
-                }
-            }
+        }
+        .screenBackground()
+        .toolbar(.hidden, for: .navigationBar)
+    }
+
+    /// What the screen does as the field in use, the app's phase, the exercises, the next set and the rest change.
+    private func withReactions(_ list: some View, nextSet: String?) -> some View {
+        list
             .onChange(of: focusedField) { previous, _ in
                 if let previous {
                     commit(previous.logID)
@@ -263,31 +295,19 @@ struct SessionView: View {
             .onChange(of: nextSet, initial: true) { _, text in
                 rest.updateNextSet(text, for: session.id)
             }
-            // The rest reached zero on screen: "Pronto" for 2,5 s, a light vibration and the announcement.
-            // Over the exercise screen, the notice at the top and the vibration of the app's other screens.
             .onChange(of: rest.lastEnd) { _, end in
-                guard let end, end.sessionID == session.id else { return }
-                if shownExercise != nil {
-                    exerciseScreenNotice = ToastMessage(RestAlertText.notice(nextSet: end.nextSet))
-                    restsEndedOnExerciseScreen += 1
-                    return
-                }
-                readyRest = end
-                restsEnded += 1
-                AccessibilityNotification.Announcement(RestAlertText.title).post()
+                showEndOfRest(end)
             }
             .task(id: readyRest?.id) {
-                guard readyRest != nil else { return }
-                do {
-                    try await Task.sleep(for: RestReadyDuration.current())
-                } catch {
-                    return
-                }
-                readyRest = nil
+                await hideReadyRest()
             }
+    }
+
+    /// The vibrations, and one notice at a time: another one takes the place of "Desfazer".
+    private func withNotices(_ screen: some View) -> some View {
+        screen
             .sensoryFeedback(.impact(weight: .light), trigger: restsEnded)
             .sensoryFeedback(.impact(weight: .light), trigger: setActions)
-            // One notice at a time: another one takes the place of "Desfazer".
             .onChange(of: toast) { _, message in
                 if message != nil {
                     undoMessage = nil
@@ -298,17 +318,50 @@ struct SessionView: View {
                     pendingUndo = nil
                 }
             }
-            // "Ver exercício": the screen opens over the session, which goes on (the clock, the rest and its
-            // notice).
-            .navigationDestination(item: $shownExercise) { exercise in
-                ExerciseDetailView(exercise: exercise, origin: .session(name: SessionFormatting.name(session.workoutNameSnapshot)))
+    }
+
+    /// "Ver exercício": the screen opens over the session, which goes on (the clock, the rest and its notice).
+    private func withExerciseScreen(_ screen: some View) -> some View {
+        screen
+            .navigationDestination(item: $shownExercise) { shown in
+                ExerciseDetailView(exercise: shown.exercise, origin: .session(name: SessionFormatting.name(session.workoutNameSnapshot)))
             }
             // Back on the session, a notice of the exercise screen not seen to its end is not shown again.
-            .onChange(of: shownExercise) { _, exercise in
-                if exercise == nil {
+            .onChange(of: shownExercise) { _, shown in
+                if shown == nil {
                     exerciseScreenNotice = nil
                 }
             }
+    }
+
+    /// The rest reached zero on screen: "Pronto" for 2,5 s, a light vibration and the announcement. Over the
+    /// exercise screen, the notice at the top and the vibration of the app's other screens.
+    private func showEndOfRest(_ end: RestEnd?) {
+        guard let end, end.sessionID == session.id else { return }
+        if shownExercise != nil {
+            exerciseScreenNotice = ToastMessage(RestAlertText.notice(nextSet: end.nextSet))
+            restsEndedOnExerciseScreen += 1
+            return
+        }
+        readyRest = end
+        restsEnded += 1
+        AccessibilityNotification.Announcement(RestAlertText.title).post()
+    }
+
+    /// Takes "Pronto" away after its time; another rest that ends starts the time again.
+    private func hideReadyRest() async {
+        guard readyRest != nil else { return }
+        do {
+            try await Task.sleep(for: RestReadyDuration.current())
+        } catch {
+            return
+        }
+        readyRest = nil
+    }
+
+    /// "Opções do treino", "Avisar quando o descanso acabar?", "Concluir treino?" and the confirmations.
+    private func withQuestions(_ screen: some View) -> some View {
+        screen
             .sheet(isPresented: $isShowingOptions, onDismiss: actAfterOptions) {
                 SessionOptionsSheet(rest: rest) {
                     afterOptions = .discard
@@ -322,6 +375,8 @@ struct SessionView: View {
             .sheet(item: $finishSummary, onDismiss: actAfterFinishSheet) { summary in
                 FinishSessionSheet(
                     summary: summary,
+                    note: session.note ?? "",
+                    onNote: saveNote,
                     onFinish: { (end: SessionEnd) in afterFinishSheet = .finish(end) },
                     onDiscard: { afterFinishSheet = .discard }
                 )
@@ -362,15 +417,33 @@ struct SessionView: View {
             } message: {
                 Text("As séries já feitas dele saem deste treino. O treino planejado não muda.")
             }
+    }
+
+    /// The sheets of a set and of an exercise, the pickers and the error alert.
+    private func withSheets(_ screen: some View) -> some View {
+        screen
             .sheet(item: $typeSheet, onDismiss: actAfterTypeSheet) { target in
                 SetTypeSheet(
-                    number: target.number,
+                    number: target.rest.number,
                     selected: target.type,
                     removalUnavailableReason: target.canRemove ? nil : String(localized: "O exercício precisa ter pelo menos 1 série."),
+                    rest: target.rest,
                     onChoose: { (type: SetType) in setType(type, ofSetWithID: target.id) },
+                    onChooseRest: { afterTypeSheet = .chooseRest(target.id) },
                     onRemove: { afterTypeSheet = .remove(target.id) },
                     onCopy: { afterTypeSheet = .copy(target.id) }
                 )
+            }
+            .sheet(item: $ownRestSheet) { rest in
+                OwnRestSheet(rest: rest) { seconds in
+                    setOwnRest(seconds, of: rest)
+                }
+            }
+            .sheet(item: $noteSheet) { target in
+                ExerciseNoteSheet(target) { text in
+                    try ExerciseService(context: context).setNote(text, of: target.exercise)
+                    toast = ToastMessage(ExerciseNoteSheet.notice(before: target.note, after: target.exercise.note))
+                }
             }
             .fullScreenCover(isPresented: $isPickingExercises) {
                 ExercisePickerView(workoutExerciseIDs: Set(session.exercises.compactMap { $0.exercise?.id })) { exercises in
@@ -384,18 +457,17 @@ struct SessionView: View {
                 }
             }
             .errorAlert($errorMessage)
-        }
-        // The end of the rest over the exercise screen, or over a session it opened: over the whole stack, so
-        // it shows whatever screen is on top.
-        .toast($exerciseScreenNotice)
-        .sensoryFeedback(.impact(weight: .light), trigger: restsEndedOnExerciseScreen)
-        // Over everything here, as on the tabs: the places of "Desfazer", "Pular" and the swiped sets' buttons.
-        .repeatedTapShield()
     }
 
     /// The card of one exercise, with its "Última vez" and the screen's actions. Built here rather than
     /// in the list, so the compiler checks the call on its own.
-    private func exerciseCard(_ performed: SessionExercise, sets: [SetLog], isCurrent: Bool, currentSetID: UUID?) -> SessionExerciseCard {
+    private func exerciseCard(
+        _ performed: SessionExercise,
+        sets: [SetLog],
+        group: ExerciseGroups.Position?,
+        isCurrent: Bool,
+        currentSetID: UUID?
+    ) -> SessionExerciseCard {
         let isFinished = SessionProgress.isFinished(sets)
         let previousSets: [PreviousSet] = performed.exercise.flatMap { lastPerformances[$0.id] } ?? []
         let isClosed = isFinished && !openedFinished.contains(performed.id)
@@ -403,6 +475,7 @@ struct SessionView: View {
             performed: performed,
             sets: sets,
             previousSets: previousSets,
+            group: group,
             isCurrent: isCurrent,
             currentSetID: currentSetID,
             isFinished: isFinished,
@@ -415,10 +488,11 @@ struct SessionView: View {
             onSwipeBegin: beginSwipe,
             onSwipeOpenChange: { (log: SetLog, frame: CGRect?) in swipeOpenChanged(log, frame: frame) },
             onSwipeAction: { (log: SetLog, side: SetSwipe.Side) in swipeAction(side, on: log) },
-            onChooseType: { (log: SetLog, number: Int) in openTypeSheet(for: log, number: number) },
+            onChooseType: { (log: SetLog) in openTypeSheet(for: log) },
             onRemoveExercise: { requestRemoval(of: performed) },
             onShowExercise: { showExercise(of: performed) },
             onSwap: { openSwap(of: performed) },
+            onNote: { openNote(of: performed) },
             onOpenOrClose: { openOrClose(performed) }
         )
     }
@@ -529,20 +603,27 @@ struct SessionView: View {
     // MARK: - Rest
 
     /// "Próxima: Supino Reto com Barra · série 2 de 5", for the end-of-rest notice.
-    private static func nextSetText(exercises: [SessionExercise], sets: [[SetLog]]) -> String? {
-        RestAlertText.nextSet(
-            names: exercises.map(\.exerciseNameSnapshot),
-            done: sets.map { $0.map(\.isCompleted) }
-        )
+    private static func nextSetText(exercises: [SessionExercise], in outline: SessionOutline) -> String? {
+        RestAlertText.nextSet(names: exercises.map(\.exerciseNameSnapshot), in: outline)
     }
 
-    /// Starts the rest of the exercise of the set `setID` just checked, unless it is "Sem timer" or every
-    /// set of the session is done, which end a rest already running. The first rest offers the notice.
-    private func startRest(after performed: SessionExercise, setID: UUID) {
+    /// Starts the rest after the set `setID`, just checked, as `RestRule` says; no rest ("Sem timer", the
+    /// middle of a round, every set done) ends one already running. In the middle of a round, the screen goes
+    /// to the next exercise of the group. The first rest offers the notice.
+    private func startRest(after setID: UUID) {
         readyRest = nil
         let exercises = session.orderedExercises
-        let nextSet = Self.nextSetText(exercises: exercises, sets: exercises.map(\.orderedSetLogs))
-        rest.start(for: session.id, seconds: performed.restSeconds, nextSet: nextSet, setID: setID)
+        let outline = SessionOutline(exercises: exercises, sets: exercises.map(\.orderedSetLogs))
+        rest.start(
+            for: session.id,
+            seconds: RestRule.seconds(after: setID, in: outline),
+            nextSet: Self.nextSetText(exercises: exercises, in: outline),
+            setID: setID
+        )
+        if let index = outline.exercises.firstIndex(where: { $0.sets.contains { $0.id == setID } }),
+           outline.isRoundOpen(at: index), let next = outline.next(inTheGroupOf: index) {
+            scrollTarget = outline.exercises[next.exercise].sets[next.set].id
+        }
         if rest.timer.isRunning(for: session.id), rest.shouldOfferAlert {
             rest.markOfferShown()
             isOfferingAlert = true
@@ -621,7 +702,7 @@ struct SessionView: View {
             if focusedField?.logID == log.id {
                 focusedField = nil
             }
-            startRest(after: performed, setID: log.id)
+            startRest(after: log.id)
             if session.exercises.allSatisfy({ $0.setLogs.allSatisfy(\.isCompleted) }) {
                 toast = ToastMessage(String(localized: "Todas as séries feitas. Toque em Concluir."))
             }
@@ -639,16 +720,47 @@ struct SessionView: View {
     }
 
     /// Opens the set type sheet of a set; what is typed is saved first.
-    private func openTypeSheet(for log: SetLog, number: Int) {
+    private func openTypeSheet(for log: SetLog) {
         focusedField = nil
         openSwipe = nil
         commit(log.id)
+        guard let rest = ownRest(of: log) else { return }
         typeSheet = TypeSheetTarget(
-            id: log.id,
-            number: number,
             type: log.setType,
-            canRemove: (log.sessionExercise?.setLogs.count ?? 0) > 1
+            canRemove: (log.sessionExercise?.setLogs.count ?? 0) > 1,
+            rest: rest
         )
+    }
+
+    /// The rest after a set, for its sheets.
+    private func ownRest(of log: SetLog) -> OwnRest? {
+        guard let performed = log.sessionExercise else { return nil }
+        return OwnRest(
+            of: log.id,
+            in: performed.orderedSetLogs.map(\.id),
+            seconds: log.restSeconds,
+            exerciseSeconds: performed.restSeconds
+        )
+    }
+
+    /// The rest chosen in "Descanso depois da série N", only for this session; a rest already running goes on.
+    private func setOwnRest(_ seconds: Int?, of rest: OwnRest) {
+        guard let log = setLog(id: rest.id) else { return }
+        do {
+            try service.setOwnRest(seconds, of: log)
+            toast = ToastMessage(OwnRest.notice(number: rest.number, seconds: seconds))
+        } catch {
+            errorMessage = UserFacingError.message(for: error)
+        }
+    }
+
+    /// "Nota do exercício", from the ⋯ or from the note itself; what is typed in the sets is saved first.
+    private func openNote(of performed: SessionExercise) {
+        guard let exercise = performed.exercise else { return }
+        focusedField = nil
+        openSwipe = nil
+        commitAll()
+        noteSheet = ExerciseNoteTarget(exercise, name: performed.exerciseNameSnapshot)
     }
 
     private func setType(_ type: SetType, ofSetWithID id: UUID) {
@@ -660,12 +772,14 @@ struct SessionView: View {
         }
     }
 
-    /// Once the type sheet has closed: "Remover série" removes the set, a set done only after a
-    /// confirmation; "Copiar série" copies it, as the swipe does.
+    /// Once the type sheet has closed: "Descanso depois desta série" opens its own sheet; "Remover série"
+    /// removes the set, a set done only after a confirmation; "Copiar série" copies it, as the swipe does.
     private func actAfterTypeSheet() {
         guard let action = afterTypeSheet else { return }
         afterTypeSheet = nil
         switch action {
+        case .chooseRest(let id):
+            ownRestSheet = setLog(id: id).flatMap { ownRest(of: $0) }
         case .remove(let id):
             if let log = setLog(id: id) {
                 requestRemoval(of: log)
@@ -814,6 +928,11 @@ struct SessionView: View {
         }
         do {
             try service.removeSet(log)
+            // The rest its check started ends with it, as when it is deleted by a swipe.
+            rest.stop(startedBy: log.id)
+            if readyRest?.setID == log.id {
+                readyRest = nil
+            }
             toast = ToastMessage(String(localized: "Série removida"))
         } catch {
             errorMessage = UserFacingError.message(for: error)
@@ -850,7 +969,7 @@ struct SessionView: View {
         focusedField = nil
         guard commitAll() else { return }
         exerciseScreenNotice = nil
-        shownExercise = performed.exercise
+        shownExercise = ShownExercise(performed.exercise)
     }
 
     /// "Substituir exercício": the typed values are saved first, as for "Ver exercício"; the picker opens on
@@ -898,10 +1017,31 @@ struct SessionView: View {
         )
     }
 
+    /// Keeps "Nota do treino" as typed so far in "Concluir treino?". Once the session is finished or discarded
+    /// there is nothing to keep: the sheet hands the note in before it asks for either. A failure shows in the
+    /// sheet, and here when the sheet closes with it.
+    private func saveNote(_ text: String) throws {
+        guard !isClosed, session.isActive else { return }
+        do {
+            try service.setNote(text, of: session)
+            noteFailure = nil
+        } catch {
+            noteFailure = UserFacingError.message(for: error)
+            throw error
+        }
+    }
+
     /// Finishes or discards once "Concluir treino?" has closed, as its button asked; a confirmation
     /// cannot show while the sheet closes.
     private func actAfterFinishSheet() {
-        guard let action = afterFinishSheet else { return }
+        guard let action = afterFinishSheet else {
+            // Closed with a note that could not be kept.
+            if let noteFailure {
+                errorMessage = noteFailure
+                self.noteFailure = nil
+            }
+            return
+        }
         afterFinishSheet = nil
         switch action {
         case .finish(let end):
@@ -942,6 +1082,25 @@ struct SessionView: View {
         } catch {
             isClosed = false
             errorMessage = UserFacingError.message(for: error)
+        }
+    }
+}
+
+/// Brings the set `target` to the middle of the list, once, and clears it.
+private struct ScrollsToSet: ViewModifier {
+    @Binding var target: UUID?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { proxy in
+            content
+                .onChange(of: target) { _, setID in
+                    guard let setID else { return }
+                    target = nil
+                    withAnimation(reduceMotion ? nil : .default) {
+                        proxy.scrollTo(setID, anchor: .center)
+                    }
+                }
         }
     }
 }

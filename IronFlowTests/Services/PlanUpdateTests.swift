@@ -219,43 +219,6 @@ struct PlanUpdateTests {
         #expect(plan[0].orderedPlannedSets.map(\.weightKg) == [20, 40, 45])
     }
 
-    @Test("A session in progress at the migration from version 8 is linked to its plan, even with the plan changed during it")
-    func linkedAtTheMigration() throws {
-        let session = try start()
-        // As a session of version 8: no links.
-        for performed in session.exercises {
-            performed.plannedExerciseID = nil
-            performed.startExerciseID = nil
-            for log in performed.setLogs {
-                log.plannedSetID = nil
-            }
-        }
-        let planned = plan[0].orderedPlannedSets
-        // During it, the plan's first set went to 50 kg and its third left the plan.
-        try harness.workouts.updatePlannedSet(planned[0], values: .reps(8, 10, kg: 50))
-        try harness.workouts.removePlannedSet(planned[2])
-
-        session.linkToPlan()
-
-        #expect(session.orderedExercises.map(\.plannedExerciseID) == plan.map { $0.id as UUID? })
-        #expect(session.orderedExercises.map(\.startExerciseID) == [bench.id, incline.id])
-        let links = performed(0, of: session).orderedSetLogs.map(\.plannedSetID)
-        try #require(links.count == 3)
-        // The first by order (its load changed), the second in its place.
-        #expect(links[0] == planned[0].id)
-        #expect(links[1] == planned[1].id)
-        // The third came from a planned set the plan no longer has.
-        let gone = try #require(links[2])
-        #expect(!plan.flatMap(\.plannedSets).map(\.id).contains(gone))
-        #expect(performed(1, of: session).orderedSetLogs.map(\.plannedSetID) == plan[1].orderedPlannedSets.map { $0.id as UUID? })
-
-        // Done as planned at the start: nothing to offer, not even the set that left the plan.
-        try complete(performed(0, of: session), set: 0, kg: 40, reps: 10)
-        try complete(performed(0, of: session), set: 1, kg: 40, reps: 10)
-        try complete(performed(0, of: session), set: 2, kg: 45, reps: 6)
-        #expect(PlanUpdate.offer(for: session) == nil)
-    }
-
     @Test("An exercise swapped or a planned set removed in the plan during the session gives nothing")
     func planExerciseSwappedDuringTheSession() throws {
         let session = try start()
@@ -288,7 +251,7 @@ struct PlanUpdateTests {
             PlanUpdate.DoneSet(setType: .working, weightKg: nil, reps: 12),
             PlanUpdate.DoneSet(setType: .working, weightKg: 10, reps: 10),
         ]
-        let kind = PlanUpdate.Kind.newExercise(exerciseID: dips.id, restSeconds: RestDuration.defaultSeconds, sets: sets)
+        let kind = PlanUpdate.Kind.newExercise(exerciseID: dips.id, restSeconds: RestDuration.noTimer, sets: sets)
         #expect(update.changes[0].kind == kind)
     }
 

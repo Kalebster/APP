@@ -2,7 +2,7 @@ import Foundation
 
 /// A finished session as its history detail shows it.
 ///
-/// Built only from what the session recorded: its name, its totals, its exercise snapshots and the sets
+/// Built only from what the session recorded: its name, its totals, its note, its exercise snapshots and the sets
 /// done. The planned workout and the library exercise are never read for what is shown (only to know
 /// whether an exercise is a Graviton, whose kg is the help), so renaming, archiving or deleting them
 /// changes nothing here. Plain values: the screen holding them cannot reach the store.
@@ -27,6 +27,8 @@ struct HistorySessionDetail: Equatable, Sendable {
     /// The load lifted: kg × repetitions of the working and failure sets done, the Graviton left out
     /// (`SessionTotals.volumeKg`, recorded when the session was finished).
     let volumeKg: Double
+    /// "Nota do treino"; `nil` without one.
+    let note: String?
     let exercises: [ExerciseRecord]
 
     init(_ session: Session) {
@@ -35,6 +37,7 @@ struct HistorySessionDetail: Equatable, Sendable {
         calendar = session.calendar
         duration = session.duration
         volumeKg = session.volumeKg
+        note = session.note
         exercises = session.orderedExercises.compactMap { performed in
             let done = performed.orderedSetLogs.filter(\.isCompleted)
             guard !done.isEmpty else { return nil }

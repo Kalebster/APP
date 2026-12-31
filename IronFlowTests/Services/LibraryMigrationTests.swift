@@ -186,6 +186,25 @@ struct LibraryMigrationTests {
         #expect(try Self.exercise(Fixed.tibialis, in: context) == nil)
     }
 
+    @Test("A junction keeps the note of the merged exercise, below the one of the exercise that stays")
+    func junctionKeepsTheNotes() throws {
+        for (kept, merged, expected) in [
+            (nil, "Polia no meio", "Polia no meio"),
+            ("Pegada aberta", nil, "Pegada aberta"),
+            ("Pegada aberta", "Polia no meio", "Pegada aberta\nPolia no meio"),
+        ] as [(String?, String?, String)] {
+            let store = try Self.makeOldStore()
+            defer { removeTemporaryDirectory(store.directory) }
+            let container = try ModelContainerFactory.makePersistent(at: store.url)
+            let context = container.mainContext
+            try #require(try Self.exercise(Fixed.flyCable, in: context)).note = kept
+            try #require(try Self.exercise(Fixed.crossoverMid, in: context)).note = merged
+            try context.save()
+            try ExerciseLibrarySeeder(context: context).seed()
+            #expect(try Self.exercise(Fixed.flyCable, in: context)?.note == expected)
+        }
+    }
+
     @Test("A junction whose exercise that stays is hidden, or would be (its name is taken): the merged exercise becomes the person's own, in Meus, with its history, as a retired one; no two active exercises share a name")
     func junctionWithAHiddenExercise() throws {
         for keptExists in [true, false] {

@@ -12,6 +12,8 @@ final class ScreenSizeUITests: IronFlowUITestCase {
     ]
     private let plan = ["plan:Push:1|5", "plan:Pull:2", "plan:Pernas:4"]
     private let body = ["weights:81.2@14|80.6@7|80@2", "profile:180:2300", "bmr:male:30:lose"]
+    /// A note of two lines and a "bi-set" in Push, below the exercise whose set starts a rest.
+    private let notesAndGroup = ["exercise-note:Supino Reto (Barra):Banco no furo 4 e pegada um dedo depois da marca", "group:Push:2-3"]
     private let ownExercise = "own-exercise:Puxada na Máquina Articulada:back:machine:lever:lats:biceps|upperBack"
 
     private enum TextSize: String {
@@ -73,7 +75,7 @@ final class ScreenSizeUITests: IronFlowUITestCase {
 
     @MainActor
     private func goThroughTheWorkouts(_ size: TextSize) throws {
-        let (app, check) = launch("Treinos", seed: workouts + plan + ["set-types:Push"], size)
+        let (app, check) = launch("Treinos", seed: workouts + plan + ["set-types:Push"] + notesAndGroup, size)
         try check.open(app.buttons["workouts.plan"], showing: app.buttons["plan.back"], "Plano da semana")
         try check.open(element("plan.day.6", in: app), showing: app.buttons["plan.sheet.cancel"], "Sábado")
         try check.look(at: "plano-dia")
@@ -90,9 +92,16 @@ final class ScreenSizeUITests: IronFlowUITestCase {
         try check.open(card, showing: element("workout.title", in: app), "Push")
         try check.open(app.buttons.matching(identifier: "workout.set.type").firstMatch, showing: app.buttons["setType.warmup"], "Tipo da série")
         try check.look(at: "tipo-da-serie")
-        // The set's own type: it only closes.
-        try check.close(app.buttons["setType.warmup"], "Tipo da série")
+        try check.open(app.buttons["setType.rest"], showing: app.buttons["ownRest.cancel"], "Descanso da série")
+        try check.look(at: "descanso-da-serie")
+        try check.close(app.buttons["rest.option.180"], "Descanso da série")
+        try check.open(app.buttons["exercise.note"], showing: app.buttons["note.save"], "Nota do exercício")
+        try check.lookAtTheKeyboard(of: "nota-do-exercicio", in: app.textViews["note.field"], main: app.buttons["note.save"])
+        try check.close(app.buttons["note.cancel"], "Nota do exercício")
         try check.open(app.buttons.matching(identifier: "workout.rest").firstMatch, showing: app.buttons["rest.cancel"], "Descanso")
+        // Two columns with the largest text, so "PADRÃO" stays on one line; three with the default one.
+        XCTAssertEqual(app.buttons["rest.option.30"].frame.minY, app.buttons["rest.option.45"].frame.minY, accuracy: 1, "0:30 and 0:45 are not on the same row")
+        XCTAssertEqual(app.buttons["rest.option.60"].frame.minY > app.buttons["rest.option.30"].frame.maxY, size == .largest, "The wrong number of columns")
         try check.look(at: "descanso")
         try check.close(app.buttons["rest.cancel"], "Descanso")
         try check.lookAtTheKeyboard(of: "editor", in: app.textFields.matching(identifier: "workout.set.max").element(boundBy: 1), main: nil)
@@ -124,7 +133,7 @@ final class ScreenSizeUITests: IronFlowUITestCase {
     @MainActor
     private func goThroughTheSession(_ size: TextSize) throws {
         let (app, check) = launch(
-            "Treinos", seed: workouts + ["set-types:Push", "last-time:Push"], size,
+            "Treinos", seed: workouts + ["set-types:Push", "last-time:Push"] + notesAndGroup, size,
             extraArguments: ["-ui-notifications", "notDetermined"]
         )
         startWorkout(named: "Push", in: app)
@@ -146,6 +155,7 @@ final class ScreenSizeUITests: IronFlowUITestCase {
 
         try check.open(app.buttons["session.finish"], showing: app.buttons["finish.save"], "Concluir treino?")
         try check.look(at: "concluir")
+        try check.lookAtTheKeyboard(of: "concluir", in: app.textViews["finish.note"], main: app.buttons["finish.save"])
         try check.close(app.buttons["finish.save"], "Concluir treino?")
         check.finish("Treino em andamento")
     }
@@ -218,7 +228,7 @@ final class ScreenSizeUITests: IronFlowUITestCase {
 
     @MainActor
     private func goThroughTheHistory(_ size: TextSize) throws {
-        let (app, check) = launch("Histórico", seed: [ownExercise, "prototype-history-list"], size)
+        let (app, check) = launch("Histórico", seed: [ownExercise, "prototype-history-list", "session-note:Dormi mal e o ombro incomodou na série 3"], size)
         try check.open(app.buttons["history.filter"], showing: app.buttons["history.filter.cancel"], "Filtrar")
         try check.look(at: "historico-filtro")
         try check.close(app.buttons["history.filter.cancel"], "Filtrar")
@@ -247,6 +257,9 @@ final class ScreenSizeUITests: IronFlowUITestCase {
         try check.lookAtTheKeyboard(
             of: "corrigir", in: app.textFields.matching(identifier: "history.correct.reps").element(boundBy: 1), main: app.buttons["history.correct.save"]
         )
+        app.buttons["OK"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Keyboard still shown")
+        try check.lookAtTheKeyboard(of: "corrigir-nota", in: app.textFields["history.correct.note"], atTheEnd: true, main: app.buttons["history.correct.save"])
         app.buttons["OK"].tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Keyboard still shown")
         try check.look(at: "corrigir")

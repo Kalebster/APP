@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// "Tipo da série N": the four set types, each with the number in its colors, its name and what it
-/// means, the chosen one with a light gray check, and "Remover série" below; in the session in progress,
+/// "Tipo da série N": the set types, each with the number in its colors, its name and what it means, the
+/// chosen one with a light gray check, "Descanso depois desta série", and "Remover série" below; in the session in progress,
 /// "Copiar série" before it, which VoiceOver also offers on the set. Choosing a type saves it and closes
 /// the sheet. Used by the workout editor and by the session in progress.
 struct SetTypeSheet: View {
@@ -10,7 +10,12 @@ struct SetTypeSheet: View {
     /// Why "Remover série" is unavailable ("O exercício precisa ter pelo menos 1 série."); `nil` when
     /// the set can be removed.
     let removalUnavailableReason: String?
+    /// The rest after the set, as it is now.
+    let rest: OwnRest
     let onChoose: @MainActor (SetType) -> Void
+    /// "Descanso depois desta série", called once the sheet starts closing: "Descanso depois da série N"
+    /// opens once it has closed.
+    let onChooseRest: @MainActor () -> Void
     /// Called once the sheet starts closing.
     let onRemove: @MainActor () -> Void
     /// "Copiar série", called once the sheet starts closing; without it, no such button (the editor).
@@ -29,6 +34,10 @@ struct SetTypeSheet: View {
                     .foregroundStyle(Theme.Colors.brightText)
                     .accessibilityAddTraits(.isHeader)
                 types
+                OwnRestRow(rest: rest) {
+                    dismiss()
+                    onChooseRest()
+                }
                 if let onCopy {
                     copyButton(onCopy)
                 }
@@ -48,7 +57,7 @@ struct SetTypeSheet: View {
         }
     }
 
-    /// The four types in one block, a line between them.
+    /// The types in one block, a line between them.
     private var types: some View {
         VStack(spacing: 0) {
             ForEach(Array(SetType.allCases.enumerated()), id: \.element) { index, type in

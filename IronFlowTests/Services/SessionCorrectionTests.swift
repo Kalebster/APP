@@ -127,19 +127,29 @@ struct SessionCorrectionTests {
 
     // MARK: - Changes
 
-    @Test("Adding a set copies the last one, a warm-up as a working set; an exercise without sets gets an empty working set")
+    @Test("Adding a set copies the last one; after a warm-up it copies the last working set, and without one it is an empty working set")
     func addSet() throws {
-        var draft = correction(sets: [entry(.warmup, kg: "40", reps: "12")])
+        var draft = correction(sets: [entry(.working, kg: "60", reps: "9"), entry(.warmup, kg: "40", reps: "12")])
         let id = draft.exercises[0].id
         draft.addSet(toExercise: id)
         let added = try #require(draft.exercises[0].sets.last)
         #expect(added.type == .working)
-        #expect(added.weightText == "40")
-        #expect(added.repsText == "12")
+        #expect(added.weightText == "60")
+        #expect(added.repsText == "9")
         #expect(added.logID == nil)
 
-        draft.addSet(toExercise: id)
-        #expect(draft.exercises[0].sets.last?.type == .working)
+        for type in [SetType.working, .failure, .dropSet, .restPause] {
+            draft.setType(type, ofSet: try #require(draft.exercises[0].sets.last).id, inExercise: id)
+            draft.addSet(toExercise: id)
+            #expect(draft.exercises[0].sets.last?.type == type)
+        }
+
+        // Only a warm-up: nothing to copy.
+        var preparation = correction(sets: [entry(.warmup, kg: "40", reps: "12")])
+        preparation.addSet(toExercise: preparation.exercises[0].id)
+        let first = try #require(preparation.exercises[0].sets.last)
+        #expect(first.type == .working)
+        #expect(first.weightText.isEmpty && first.repsText.isEmpty)
 
         for set in draft.exercises[0].sets {
             draft.removeSet(id: set.id, fromExercise: id)

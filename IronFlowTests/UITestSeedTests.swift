@@ -17,7 +17,7 @@ struct UITestSeedTests {
 
     @Test("A list of items is read in order, with the exercises of a workout split by |")
     func parsesItems() throws {
-        let items = try UITestSeed.parse("workout:Push:Crucifixo Alto (Polia)|Barra Fixa (Pegada Aberta),workout:Vazio,plan-today:Push,finished:Push:4,session-detail:Push,open-session:Push,plan:Push:1|3|7,move:1:2,finished-today:Push,last-time:Push,custom-exercise:Meu Supino:chest,set-types:Push,weights:81.2@14|80.6@7|80@2,profile:180:2300,bmr:male:30:lose")
+        let items = try UITestSeed.parse("workout:Push:Crucifixo Alto (Polia)|Barra Fixa (Pegada Aberta),workout:Vazio,plan-today:Push,finished:Push:4,session-detail:Push,open-session:Push,plan:Push:1|3|7,move:1:2,finished-today:Push,last-time:Push,custom-exercise:Meu Supino:chest,set-types:Push,rest:Push:0,group:Push:2-3,exercise-note:Barra Fixa (Pegada Aberta):Pegada larga,session-note:Dormi mal,weights:81.2@14|80.6@7|80@2,profile:180:2300,bmr:male:30:lose")
 
         #expect(items == [
             .workout(name: "Push", exercises: ["Crucifixo Alto (Polia)", "Barra Fixa (Pegada Aberta)"]),
@@ -32,6 +32,10 @@ struct UITestSeedTests {
             .lastTime(workout: "Push"),
             .customExercise(name: "Meu Supino", group: .chest),
             .setTypes(workout: "Push"),
+            .rest(workout: "Push", seconds: 0),
+            .group(workout: "Push", exercises: 2...3),
+            .exerciseNote(exercise: "Barra Fixa (Pegada Aberta)", text: "Pegada larga"),
+            .sessionNote("Dormi mal"),
             .weights([
                 UITestSeed.WeightRecord(weightKg: 81.2, daysAgo: 14),
                 UITestSeed.WeightRecord(weightKg: 80.6, daysAgo: 7),
@@ -48,10 +52,28 @@ struct UITestSeedTests {
                      "plan:Push", "plan:Push:0", "plan:Push:8", "plan:Push:segunda", "move:1", "move:0:2", "move:2:2",
                      "move:3:1", "move:6:8", "finished-today", "last-time",
                      "custom-exercise:Meu Supino", "custom-exercise:Meu Supino:peito", "set-types", "set-types:Push:1",
+                     "group:Push", "group:Push:2", "group:Push:2-2", "group:Push:1-4", "group:Push:0-1", "exercise-note:Barra Fixa (Pegada Aberta)", "session-note",
                      "weights", "weights:", "weights:80", "weights:abc@1", "weights:80@-1", "profile:180", "profile:alto:2300",
                      "bmr:male:30", "bmr:homem:30:lose", "bmr:male:trinta:lose", "bmr:male:30:perder", "bmr:male:-1:lose"] {
             #expect(throws: UITestSeed.SeedError.self) { try UITestSeed.parse(list) }
         }
+    }
+
+    @Test("A workout has 1:30 of rest, and its exercises are put together and get a note, as the latest session, when asked")
+    func createsGroupsAndNotes() throws {
+        let container = try makeContainer()
+        let context = container.mainContext
+        try UITestSeed.apply(UITestSeed.parse(
+            "workout:Push:Crucifixo Alto (Polia)|Barra Fixa (Pegada Aberta)|Tríceps Corda (Polia),group:Push:1-2,exercise-note:Barra Fixa (Pegada Aberta):Pegada larga,finished:Push:2,session-note:Dormi mal"
+        ), in: context)
+
+        let items = try #require(context.fetch(FetchDescriptor<Workout>()).first).orderedExercises
+        #expect(items.map(\.restSeconds) == [90, 90, 90])
+        #expect(items[0].groupID != nil)
+        #expect(items.map(\.groupID) == [items[0].groupID, items[0].groupID, nil])
+        #expect(items.map(\.exercise?.note) == [nil, "Pegada larga", nil])
+        let sessions = try context.fetch(FetchDescriptor<Session>(sortBy: [SortDescriptor(\.startedAt)]))
+        #expect(sessions.map(\.note) == [nil, "Dormi mal"])
     }
 
     @Test("Body weights are recorded on their days, and the profile gets its height, goal and calculator's choices")

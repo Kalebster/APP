@@ -28,12 +28,17 @@ struct SessionProgressTests {
         return log
     }
 
+    /// The progress of a session whose exercises have `sets`, none in a group.
+    private func progress(_ sets: [[SetLog]]) -> SessionProgress {
+        SessionProgress(SessionOutline(exercises: sets.map { _ in SessionExercise(sortIndex: 0, exerciseNameSnapshot: "", muscleGroupSnapshot: .chest) }, sets: sets))
+    }
+
     @Test("The sets done, the current exercise and its first set not done")
-    func progress() {
+    func setsDoneAndCurrent() {
         let first = [set(done: true), set(done: true)]
         let secondSets = [set(done: true), set(), set()]
         let third = [set(), set()]
-        let progress = SessionProgress(sets: [first, secondSets, third])
+        let progress = self.progress([first, secondSets, third])
 
         #expect(progress.completedSets == 3)
         #expect(progress.totalSets == 7)
@@ -49,7 +54,7 @@ struct SessionProgressTests {
     func currentIsTheFirstExerciseWithASetNotDone() {
         let first = [set(done: true), set()]
         let second = [set(), set()]
-        let progress = SessionProgress(sets: [first, second])
+        let progress = self.progress([first, second])
 
         #expect(progress.currentExerciseIndex == 0)
         #expect(progress.currentSetID == first[1].id)
@@ -57,22 +62,22 @@ struct SessionProgressTests {
 
     @Test("With every set done, the last exercise; without exercises, no exercise text")
     func everythingDoneAndNothingToDo() {
-        let done = SessionProgress(sets: [[set(done: true)], [set(done: true), set(done: true)]])
+        let done = progress([[set(done: true)], [set(done: true), set(done: true)]])
         #expect(done.currentExerciseIndex == nil)
         #expect(done.currentSetID == nil)
         #expect(done.setsText == "3 de 3 séries")
         #expect(done.exerciseText == "Exercício 2 de 2")
         #expect(done.fraction == 1)
 
-        let empty = SessionProgress(sets: [])
+        let empty = progress([])
         #expect(empty.setsText == "0 de 0 séries")
         #expect(empty.exerciseText == nil)
         #expect(empty.fraction == 0)
 
         // An exercise without sets is never the current one.
-        let noSets = SessionProgress(sets: [[], [set()]])
+        let noSets = progress([[], [set()]])
         #expect(noSets.currentExerciseIndex == 1)
-        #expect(SessionProgress(sets: [[set()]]).setsText == "0 de 1 série")
+        #expect(progress([[set()]]).setsText == "0 de 1 série")
     }
 
     @Test("The load lifted counts load × repetitions of the sets done that have a load")
@@ -156,7 +161,7 @@ struct SessionProgressTests {
         #expect(SessionProgress.volumeKg(of: sets) == 60 * 10 + 55 * 12)
         #expect(SessionProgress.volumeKg(of: Array(sets.prefix(2))) == 0)
 
-        let progress = SessionProgress(sets: [sets])
+        let progress = self.progress([sets])
         #expect(progress.completedSets == 4)
         #expect(progress.totalSets == 5)
         #expect(progress.setsText == "4 de 5 séries")

@@ -16,7 +16,7 @@ struct SessionHistoryService {
         self.now = now
     }
 
-    /// Records `correction` in `session`: its day and duration (`SessionCorrection.timing(now:)`), the type,
+    /// Records `correction` in `session`: its day and duration (`SessionCorrection.timing(now:)`), its note, the type,
     /// load and repetitions of each set done, the sets and exercises taken out and the sets added; then
     /// numbers its exercises and sets again in order and records its totals again (`SessionTotals`), each
     /// exercise assisted or not as it was when the session was finished.
@@ -56,6 +56,7 @@ struct SessionHistoryService {
             session.endedAt = timing.endedAt
             session.dayKey = timing.dayKey
         }
+        session.note = NoteRules.stored(correction.noteText, limit: NoteRules.sessionLimit)
 
         let entries = Dictionary(correction.exercises.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var kept: [SessionExercise] = []

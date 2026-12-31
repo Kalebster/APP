@@ -10,7 +10,8 @@ import SwiftData
 /// comma-separated list, percent-encoded by the tests so accented names ("Tríceps") arrive as written;
 /// each item is:
 /// - `workout:<name>` or `workout:<name>:<exercise>|<exercise>`: a workout with those exercises of the
-///   built-in library, with the default planned sets;
+///   built-in library, with the default planned sets and 1:30 of rest, as a workout made before new exercises
+///   entered without a timer;
 /// - `plan-today:<workout>`: that workout planned for today's weekday;
 /// - `plan:<workout>:<weekday>|<weekday>`: that workout planned for those weekdays, 1 = Monday to
 ///   7 = Sunday;
@@ -38,6 +39,10 @@ import SwiftData
 ///   editor's model: a warm-up of 40 kg for 12–15, a feeder of 50 kg for 5–6, two working sets of 60 kg
 ///   for 8–10 and a failure set of 55 kg for 8–12;
 /// - `rest:<workout>:<seconds>`: every exercise of the workout rests that many seconds (0 is "Sem timer");
+/// - `group:<workout>:<first>-<last>`: those exercises of the workout, counted from 1, together: a "bi-set" (2)
+///   or a "tri-set" (3);
+/// - `exercise-note:<exercise>:<text>`: the exercise's note (without a comma or a colon);
+/// - `session-note:<text>`: the note of the latest finished session (without a comma or a colon);
 /// - `weights:<kg>@<days ago>|<kg>@<days ago>`: body weights measured that many days ago, at this time
 ///   of day ("81.2@14|80.6@7"), with a decimal point;
 /// - `profile:<height cm>:<calorie goal kcal>`: the height and the daily calorie goal;
@@ -81,6 +86,9 @@ enum UITestSeed {
         case ownExercise(draft: ExerciseDraft, isArchived: Bool)
         case setTypes(workout: String)
         case rest(workout: String, seconds: Int)
+        case group(workout: String, exercises: ClosedRange<Int>)
+        case exerciseNote(exercise: String, text: String)
+        case sessionNote(String)
         case weights([WeightRecord])
         case profile(heightCm: Int, goalKcal: Int)
         case bmr(sex: BiologicalSex, age: Int, goal: WeightGoal)
@@ -187,6 +195,16 @@ enum UITestSeed {
             case ("rest", 3):
                 guard let seconds = Int(parts[2]), RestDuration.isValid(seconds) else { throw SeedError.unknownItem(String(token)) }
                 return .rest(workout: parts[1], seconds: seconds)
+            case ("group", 3):
+                let places = parts[2].split(separator: "-").compactMap { Int($0) }
+                guard places.count == 2, places[0] >= 1, (1..<ExerciseGroups.maximumSize).contains(places[1] - places[0]) else {
+                    throw SeedError.unknownItem(String(token))
+                }
+                return .group(workout: parts[1], exercises: places[0]...places[1])
+            case ("exercise-note", 3):
+                return .exerciseNote(exercise: parts[1], text: parts[2])
+            case ("session-note", 2):
+                return .sessionNote(parts[1])
             case ("weights", 2):
                 let records = try parts[1].split(separator: "|").map { record -> WeightRecord in
                     let pair = record.split(separator: "@")
@@ -231,6 +249,9 @@ enum UITestSeed {
                 let workout = try service.createWorkout(name: name)
                 if !exercises.isEmpty {
                     try service.addExercises(exercises.map { try findExercise(named: $0, in: context) }, to: workout)
+                    for item in workout.orderedExercises {
+                        try service.setRestSeconds(RestDuration.defaultSeconds, of: item)
+                    }
                 }
             case .planToday(let name):
                 let workout = try findWorkout(named: name, in: context)
@@ -338,6 +359,19 @@ enum UITestSeed {
                 for item in workout.orderedExercises {
                     try service.setRestSeconds(seconds, of: item)
                 }
+            case .group(let name, let places):
+                let service = WorkoutService(context: context)
+                let exercises = try findWorkout(named: name, in: context).orderedExercises
+                for place in places.dropLast() where exercises.indices.contains(place) {
+                    try service.joinWithNext(exercises[place - 1])
+                }
+            case .exerciseNote(let name, let text):
+                try ExerciseService(context: context).setNote(text, of: findExercise(named: name, in: context))
+            case .sessionNote(let text):
+                // Written straight: the service writes the note of the session in progress only.
+                let latest = FetchDescriptor<Session>(sortBy: [SortDescriptor(\.startedAt, order: .reverse)])
+                try context.fetch(latest).first { !$0.isActive }?.note = text
+                try context.save()
             case .weights(let records):
                 for record in records {
                     let measuredAt = TrainingDay.calendar.date(byAdding: .day, value: -record.daysAgo, to: AppClock.now) ?? AppClock.now

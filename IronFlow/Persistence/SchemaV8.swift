@@ -5,7 +5,7 @@ import SwiftData
 ///
 /// Adds to `Exercise` what an exercise of the user's own chooses: its equipment, its kind of machine and
 /// its main and secondary muscles, as stable keys (`Equipment`, `MachineType`, `Muscle`). The seven main
-/// models are redeclared here (below, as they were released; the app's own are those of `SchemaV9`), not
+/// models are redeclared here (below, as they were released; the app's own are those of `SchemaV10`), not
 /// only `Exercise`: their relationships point to each other's classes, so a version 7 class reused here
 /// would still point to the version 7 ones. The models without relationships (body data, profile, days
 /// trained outside the app, weekly plan) are unchanged and reused as they are. The migration from V7 only

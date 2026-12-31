@@ -245,9 +245,10 @@ final class RestUITests: IronFlowUITestCase {
         app.buttons["session.rest.minus"].tap()
 
         // At zero: "Próxima série", "Pronto", then the bar goes.
-        // Up to 15 s left after −15, with room to spare.
+        // Up to 15 s left after −15, with room to spare: one reading of the screen took more than 17 s
+        // (run 52668098146, iOS 26.5).
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "Pronto"), object: time)
-        XCTAssertEqual(XCTWaiter().wait(for: [ready], timeout: 25), .completed, "No Pronto at the end")
+        XCTAssertEqual(XCTWaiter().wait(for: [ready], timeout: 40), .completed, "No Pronto at the end")
         let readyLabel = time.label
         XCTAssertTrue(readyLabel.contains("Próxima série"), "Rest: \(readyLabel)")
         attachScreenshot(named: "100-rest-ready", of: app)

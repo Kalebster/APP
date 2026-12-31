@@ -4,7 +4,8 @@ import Testing
 @testable import IronFlow
 
 /// What version 9 records so the Histórico and the "Sequência" never read every set: the totals of a
-/// finished session, the goal of each week, and what the migration fills in for the records of before.
+/// finished session and the goal of each week. What the migration fills in for the records of before is in
+/// `SessionRecordsMigrationTests`.
 @MainActor
 struct SessionRecordsTests {
     let harness: ServiceTestHarness
@@ -185,68 +186,5 @@ struct SessionRecordsTests {
         let monday = try #require(saoPaulo.date(from: DateComponents(year: 2026, month: 10, day: 19, hour: 0)))
         #expect(WeekGoals.weekStartKey(of: sunday, calendar: saoPaulo) == "2026-10-12")
         #expect(WeekGoals.weekStartKey(of: monday, calendar: saoPaulo) == "2026-10-19")
-    }
-
-    // MARK: - Migration
-
-    @Test("The migration fills in every session's day and time zone, the totals of the finished ones and the goal of the current week")
-    func migrationFillsTheRecords() throws {
-        var saoPaulo = Calendar(identifier: .gregorian)
-        saoPaulo.timeZone = try #require(TimeZone(identifier: "America/Sao_Paulo"))
-        let context = harness.context
-        // As a version 8 store holds them: no day, no time zone, no totals.
-        let finished = try harness.sessions.startSession(from: push)
-        try harness.sessions.completeSet(finished.orderedExercises[0].orderedSetLogs[1], weightKg: 40, reps: 8)
-        try harness.sessions.finishSession(finished)
-        harness.clock.advance(by: 3_600)
-        let active = try harness.sessions.startSession(from: push)
-        try harness.sessions.completeSet(active.orderedExercises[0].orderedSetLogs[1], weightKg: 50, reps: 8)
-        for session in [finished, active] {
-            session.dayKey = ""
-            session.timeZoneIdentifier = ""
-            SessionTotals().record(in: session)
-        }
-        // 23:30 of the 14th in São Paulo is already the 15th in UTC.
-        let late = try #require(saoPaulo.date(from: DateComponents(year: 2026, month: 10, day: 14, hour: 23, minute: 30)))
-        finished.startedAt = late
-        context.insert(WeeklyPlanDay(weekday: 2, workoutID: push.id))
-        context.insert(WeeklyPlanDay(weekday: 5, workoutID: pull.id))
-        try context.save()
-        let now = try #require(saoPaulo.date(from: DateComponents(year: 2026, month: 10, day: 16, hour: 12)))
-
-        try SessionRecordsMigration.fill(context, now: now, calendar: saoPaulo)
-
-        #expect(finished.dayKey == "2026-10-14")
-        #expect(finished.timeZoneIdentifier == "America/Sao_Paulo")
-        #expect(SessionTotals(recordedIn: finished) == SessionTotals(doneSetCount: 1, doneRepCount: 8, exerciseCount: 1, volumeKg: 320))
-        #expect(active.dayKey == TrainingDay.key(for: active.startedAt, calendar: saoPaulo))
-        #expect(active.timeZoneIdentifier == "America/Sao_Paulo")
-        #expect(SessionTotals(recordedIn: active) == SessionTotals())
-        #expect(try goals().map(\.weekStartKey) == ["2026-10-12"])
-        #expect(try goals().map(\.days) == [2])
-        #expect(!context.hasChanges)
-    }
-
-    @Test("The migration records whether each exercise of a finished session is assisted, from its exercise; an active session's wait for its end")
-    func migrationRecordsAssisted() throws {
-        let context = harness.context
-        let finished = try harness.sessions.startSession(from: push)
-        try harness.sessions.completeSet(finished.orderedExercises[0].orderedSetLogs[0], weightKg: 40, reps: 8)
-        try harness.sessions.completeSet(finished.orderedExercises[1].orderedSetLogs[0], weightKg: 30, reps: 12)
-        try harness.sessions.finishSession(finished)
-        harness.clock.advance(by: 3_600)
-        let active = try harness.sessions.startSession(from: push)
-        try harness.sessions.completeSet(active.orderedExercises[1].orderedSetLogs[0], weightKg: 30, reps: 12)
-        // As a version 8 store holds them: nothing recorded.
-        for performed in finished.exercises + active.exercises {
-            performed.wasAssisted = false
-        }
-        try context.save()
-
-        try SessionRecordsMigration.fill(context)
-
-        #expect(finished.orderedExercises.map(\.wasAssisted) == [false, true])
-        #expect(active.orderedExercises.map(\.wasAssisted) == [false, false])
-        #expect(!context.hasChanges)
     }
 }

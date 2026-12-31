@@ -2,8 +2,9 @@ import SwiftData
 import SwiftUI
 
 /// A planned workout, created or edited on one screen: every exercise with its planned sets, edited in
-/// place. The number of a set shows its type and opens the set type sheet; "+ Adicionar série" copies
-/// the last set; the menus rename, reorder and delete; "Iniciar" starts the workout.
+/// place. The number of a set shows its type and opens the set type sheet, with the rest after it;
+/// "+ Adicionar série" copies the last set; the menus rename, reorder, put exercises together ("Bi-set",
+/// "Tri-set"), write a note and delete; "Iniciar" starts the workout.
 ///
 /// Every change is saved right away. A typed value is saved when its field loses focus, with the
 /// keyboard's OK, when the screen closes, when the workout starts or when the app leaves the
@@ -22,6 +23,7 @@ struct WorkoutEditorView: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
     /// Shows the notices ("Nome salvo"), and a failure once this screen has closed.
     @Environment(RootFeedback.self) private var rootFeedback: RootFeedback?
+    @Environment(RepeatedTapShield.self) private var tapShield: RepeatedTapShield?
     /// Typed values not saved yet, by field.
     @State private var drafts: [PlannedSetField: String] = [:]
     @FocusState private var focusedField: PlannedSetField?
@@ -45,6 +47,12 @@ struct WorkoutEditorView: View {
     @State private var removal: PendingRemoval?
     /// The planned set whose type sheet is open.
     @State private var typeSheet: TypeSheetTarget?
+    /// Whether "Descanso depois desta série" was tapped in the type sheet, for once it has closed.
+    @State private var restAfterTypeSheet: UUID?
+    /// The set whose "Descanso depois da série N" is open.
+    @State private var ownRestSheet: OwnRest?
+    /// The exercise whose "Nota do exercício" is open.
+    @State private var noteSheet: ExerciseNoteTarget?
     /// The exercise whose "Descanso entre séries" is open.
     @State private var restSheet: RestSheetTarget?
     /// The exercise whose rest was just chosen, for the moment its capsule is outlined.
@@ -52,7 +60,7 @@ struct WorkoutEditorView: View {
     /// The exercise whose rest was chosen in the sheet, outlined once the sheet has closed.
     @State private var chosenRest: UUID?
     /// The exercise whose screen "Ver exercício" opened.
-    @State private var shownExercise: Exercise?
+    @State private var shownExercise: ShownExercise?
     /// The exercise "Substituir exercício" replaces, while its picker is open.
     @State private var swapTarget: SwapTarget?
     /// Set right before the workout is deleted, so the view stops reading it.
@@ -75,10 +83,12 @@ struct WorkoutEditorView: View {
     }
 
     private struct TypeSheetTarget: Identifiable {
-        let id: UUID
-        let number: Int
         let type: SetType
         let canRemove: Bool
+        /// The set, with its number and the rest after it.
+        let rest: OwnRest
+
+        var id: UUID { rest.id }
     }
 
     private struct RestSheetTarget: Identifiable {
@@ -136,25 +146,15 @@ struct WorkoutEditorView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             topBar(canReorder: items.count > 1)
         }
-        .keyboardMargin(isTyping: focusedField != nil)
+        .keyboardOK(isTyping: focusedField != nil) {
+            focusedField = nil
+        }
         .screenBackground()
         // The navigation bar is hidden for the model's own top row; the swipe back stays. The tab bar is
         // hidden too, as in the model.
         .background(InteractivePopEnabler())
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
-        .toolbar {
-            // Only for the fields of this screen: over "Renomear treino" it does nothing, and with it iOS leaves
-            // the sheet behind the keyboard when the iPhone Duo opens or closes.
-            if !isRenaming {
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("OK") {
-                        focusedField = nil
-                    }
-                }
-            }
-        }
         .onChange(of: focusedField) { previous, _ in
             if let previous {
                 commit(previous)
@@ -172,6 +172,10 @@ struct WorkoutEditorView: View {
         }
         .onDisappear {
             commitAll()
+            // A swipe back in the middle of an order finishes it.
+            if isOrdering, !isDeleted {
+                finishOrdering()
+            }
             // A swipe back closes the screen before a failure can keep it open: the root of the app
             // shows it, as this screen's own alert would never be seen.
             if let errorMessage, let rootFeedback {
@@ -179,14 +183,31 @@ struct WorkoutEditorView: View {
                 rootFeedback.errorMessage = errorMessage
             }
         }
-        .sheet(item: $typeSheet) { target in
+        .sheet(item: $typeSheet, onDismiss: {
+            guard let id = restAfterTypeSheet else { return }
+            restAfterTypeSheet = nil
+            openOwnRest(ofSetWithID: id)
+        }) { target in
             SetTypeSheet(
-                number: target.number,
+                number: target.rest.number,
                 selected: target.type,
                 removalUnavailableReason: target.canRemove ? nil : String(localized: "O exercício precisa ter pelo menos 1 série."),
+                rest: target.rest,
                 onChoose: { (type: SetType) in setType(type, ofSetWithID: target.id) },
+                onChooseRest: { restAfterTypeSheet = target.id },
                 onRemove: { removeSet(withID: target.id) }
             )
+        }
+        .sheet(item: $ownRestSheet) { rest in
+            OwnRestSheet(rest: rest) { seconds in
+                setOwnRest(seconds, of: rest)
+            }
+        }
+        .sheet(item: $noteSheet) { target in
+            ExerciseNoteSheet(target) { text in
+                try ExerciseService(context: context).setNote(text, of: target.exercise)
+                rootFeedback?.show(ExerciseNoteSheet.notice(before: target.note, after: target.exercise.note))
+            }
         }
         .sheet(item: $restSheet, onDismiss: {
             highlightedRest = chosenRest
@@ -218,8 +239,8 @@ struct WorkoutEditorView: View {
                 rootFeedback?.show(ExerciseSwap.notice(newName: exercise.name, keepsDoneSets: false))
             }
         }
-        .navigationDestination(item: $shownExercise) { exercise in
-            ExerciseDetailView(exercise: exercise, origin: .workout(name: workout.name))
+        .navigationDestination(item: $shownExercise) { shown in
+            ExerciseDetailView(exercise: shown.exercise, origin: .workout(name: workout.name))
         }
         .sheet(isPresented: $isRenaming) {
             WorkoutNameSheet(title: "Renomear treino", initialName: workout.name) { name in
@@ -250,11 +271,19 @@ struct WorkoutEditorView: View {
             }
             .editorRow(top: 0, bottom: 0)
         } else {
+            let groups = items.map(\.groupEntry)
+            let positions = ExerciseGroups.positions(in: groups)
             // 14 below the title and above the cards, the gap between the blocks of the model's editor.
-            SetTypeLegend()
+            SetTypeLegend(types: SetType.legend(using: setsByItem.joined().map(\.setType)))
                 .editorRow(top: 0, bottom: 14)
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                exerciseCard(item, sets: setsByItem[index], canReorder: items.count > 1)
+                exerciseCard(
+                    item,
+                    sets: setsByItem[index],
+                    canReorder: items.count > 1,
+                    group: positions[index],
+                    joinOption: ExerciseGroups.joinOption(at: index, in: groups)
+                )
             }
             bottomButtons
         }
@@ -269,7 +298,7 @@ struct WorkoutEditorView: View {
             if isOrdering || lift != nil {
                 Button {
                     withAnimation {
-                        isOrdering = false
+                        finishOrdering()
                     }
                 } label: {
                     Text("Concluir")
@@ -352,19 +381,36 @@ struct WorkoutEditorView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The rows of one exercise, drawn as one card: its header, the set columns, the sets and
-    /// "+ Adicionar série". Built here rather than in the list, so the compiler checks it on its own.
-    private func exerciseCard(_ item: WorkoutExercise, sets: [PlannedSet], canReorder: Bool) -> some View {
+    /// The rows of one exercise, drawn as one card: its header, its note, the set columns, the sets and
+    /// "+ Adicionar série"; above the first card of a "bi-set" or "tri-set", its label. Built here rather than
+    /// in the list, so the compiler checks it on its own.
+    private func exerciseCard(
+        _ item: WorkoutExercise,
+        sets: [PlannedSet],
+        canReorder: Bool,
+        group: ExerciseGroups.Position?,
+        joinOption: ExerciseGroups.JoinOption
+    ) -> some View {
+        let gap = editorCardGap(after: group)
+        let note = item.exercise?.note
         // A group, so the list takes each of these as its own row.
-        Group {
+        return Group {
+            if let group, group.isFirst {
+                ExerciseGroupLabel(position: group, bottom: 8, identifier: "workout.group")
+            }
             EditorExerciseHeader(
                 item: item,
                 canReorder: canReorder,
+                group: group,
+                joinOption: joinOption,
                 isConfirmingRemoval: isConfirmingRemoval(of: item),
                 removalName: removal.flatMap { $0.item.id == item.id ? $0.name : nil } ?? EditorExerciseInfo.name(of: item.exercise),
                 onShowExercise: { showExercise(of: item) },
                 onSwap: { openSwap(of: item) },
                 onReorder: startOrdering,
+                onJoin: { joinWithNext(item) },
+                onSplit: { leaveGroup(item) },
+                onNote: { openNote(of: item) },
                 onRemove: { confirmRemoval(of: item) },
                 onConfirmRemoval: confirmedRemoval,
                 hold: EditorHoldGesture(
@@ -375,29 +421,37 @@ struct WorkoutEditorView: View {
                 )
             )
             // 12 from the card's left edge to the icon, as in the model; the ⋯ keeps its place.
-            .cardSegmentRow(.top, gap: editorCardGap, leading: editorCardInset)
+            .cardSegmentRow(.top, group: group, gap: gap, leading: editorCardInset)
             .id(EditorScrollID(itemID: item.id))
-            PlannedSetColumns()
-                .cardSegmentRow(.middle, gap: editorCardGap, leading: editorCardInset, trailing: editorCardInset)
+            if let note {
+                // As wide as in the model: 8 inside the card.
+                ExerciseNoteButton(note: note, top: 15) {
+                    openNote(of: item)
+                }
+                .cardSegmentRow(.middle, group: group, gap: gap)
+            }
+            PlannedSetColumns(isBelowNote: note != nil)
+                .cardSegmentRow(.middle, group: group, gap: gap, leading: editorCardInset, trailing: editorCardInset)
             ForEach(Array(sets.enumerated()), id: \.element.id) { index, plannedSet in
                 PlannedSetRow(
                     number: index + 1,
                     plannedSet: plannedSet,
                     text: { (field: PlannedSetField) -> Binding<String> in text(of: field, in: plannedSet) },
-                    focusedField: $focusedField
-                ) {
-                    openTypeSheet(for: plannedSet, number: index + 1, setCount: sets.count)
-                }
-                .cardSegmentRow(.middle, gap: editorCardGap, leading: editorCardInset, trailing: editorCardInset)
+                    focusedField: $focusedField,
+                    onChooseType: { openTypeSheet(for: plannedSet) },
+                    onChooseRest: { openOwnRest(ofSetWithID: plannedSet.id) }
+                )
+                .cardSegmentRow(.middle, group: group, gap: gap, leading: editorCardInset, trailing: editorCardInset)
             }
             EditorAddSetRow(
                 restSeconds: item.restSeconds,
+                gap: gap,
                 isRestHighlighted: highlightedRest == item.id,
                 onRest: { openRestSheet(for: item) }
             ) {
                 addSet(to: item)
             }
-            .cardSegmentRow(.bottom, gap: editorCardGap, leading: editorCardInset, trailing: editorCardInset)
+            .cardSegmentRow(.bottom, group: group, gap: gap, leading: editorCardInset, trailing: editorCardInset)
         }
     }
 
@@ -632,6 +686,9 @@ struct WorkoutEditorView: View {
     private func goBack() {
         focusedField = nil
         guard commitAll() else { return }
+        if isOrdering {
+            finishOrdering()
+        }
         dismiss()
     }
 
@@ -650,10 +707,104 @@ struct WorkoutEditorView: View {
         }
     }
 
-    private func openTypeSheet(for plannedSet: PlannedSet, number: Int, setCount: Int) {
+    /// "Concluir", a swipe back, or an exercise held and released: the cards come back, and a group whose
+    /// exercises are no longer next to each other ends, with a notice.
+    private func finishOrdering() {
+        isOrdering = false
+        do {
+            if let message = try service.settleGroups(in: workout).message {
+                rootFeedback?.show(message)
+            }
+        } catch {
+            errorMessage = UserFacingError.message(for: error)
+        }
+    }
+
+    // MARK: - "Bi-set" and "tri-set"
+
+    /// "Juntar com o próximo", once even with a double tap: "BI-SET: Supino Reto + Supino Inclinado".
+    private func joinWithNext(_ item: WorkoutExercise) {
+        tapShield?.protectScreen()
         focusedField = nil
         commitAll()
-        typeSheet = TypeSheetTarget(id: plannedSet.id, number: number, type: plannedSet.setType, canRemove: setCount > 1)
+        do {
+            let hasJoined = try withAnimation { try service.joinWithNext(item) }
+            guard hasJoined else { return }
+            let items = workout.orderedExercises
+            guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+            let groups = items.map(\.groupEntry)
+            if let position = ExerciseGroups.positions(in: groups)[index] {
+                let names = items[ExerciseGroups.members(of: index, in: groups)].map { EditorExerciseInfo.name(of: $0.exercise) }
+                rootFeedback?.show(position.joinedNotice(names: names))
+            }
+        } catch {
+            errorMessage = UserFacingError.message(for: error)
+        }
+    }
+
+    /// "Separar do grupo", once even with a double tap.
+    private func leaveGroup(_ item: WorkoutExercise) {
+        tapShield?.protectScreen()
+        focusedField = nil
+        commitAll()
+        do {
+            let hasLeft = try withAnimation { try service.leaveGroup(item) }
+            guard hasLeft else { return }
+            rootFeedback?.show(String(localized: "Separado do grupo"))
+        } catch {
+            errorMessage = UserFacingError.message(for: error)
+        }
+    }
+
+    // MARK: - Note
+
+    private func openNote(of item: WorkoutExercise) {
+        guard let exercise = item.exercise else { return }
+        focusedField = nil
+        commitAll()
+        noteSheet = ExerciseNoteTarget(exercise, name: exercise.name)
+    }
+
+    // MARK: - Sets
+
+    private func openTypeSheet(for plannedSet: PlannedSet) {
+        guard let rest = ownRest(of: plannedSet) else { return }
+        focusedField = nil
+        commitAll()
+        typeSheet = TypeSheetTarget(
+            type: plannedSet.setType,
+            canRemove: (plannedSet.workoutExercise?.plannedSets.count ?? 0) > 1,
+            rest: rest
+        )
+    }
+
+    /// "Descanso depois da série N", from the type sheet or from the line below the set.
+    private func openOwnRest(ofSetWithID id: UUID) {
+        guard let plannedSet = plannedSet(withID: id), let rest = ownRest(of: plannedSet) else { return }
+        focusedField = nil
+        commitAll()
+        ownRestSheet = rest
+    }
+
+    /// The rest after a set, for its sheets.
+    private func ownRest(of plannedSet: PlannedSet) -> OwnRest? {
+        guard let item = plannedSet.workoutExercise else { return nil }
+        return OwnRest(
+            of: plannedSet.id,
+            in: item.orderedPlannedSets.map(\.id),
+            seconds: plannedSet.restSeconds,
+            exerciseSeconds: item.restSeconds
+        )
+    }
+
+    private func setOwnRest(_ seconds: Int?, of rest: OwnRest) {
+        guard let plannedSet = plannedSet(withID: rest.id) else { return }
+        do {
+            try service.setOwnRest(seconds, of: plannedSet)
+            rootFeedback?.show(OwnRest.notice(number: rest.number, seconds: seconds))
+        } catch {
+            errorMessage = UserFacingError.message(for: error)
+        }
     }
 
     private func openRestSheet(for item: WorkoutExercise) {
@@ -706,7 +857,7 @@ struct WorkoutEditorView: View {
     private func showExercise(of item: WorkoutExercise) {
         focusedField = nil
         guard commitAll() else { return }
-        shownExercise = item.exercise
+        shownExercise = ShownExercise(item.exercise)
     }
 
     /// "Substituir exercício": the typed values are saved first, as for "Ver exercício"; the picker opens on
@@ -778,6 +929,7 @@ struct WorkoutEditorView: View {
         liftFeedback += 1
         if destination != lift.from {
             moveExercises(from: IndexSet(integer: lift.from), to: EditorLift.moveOffset(from: lift.from, to: destination))
+            finishOrdering()
         }
         if lift.itemIDs.indices.contains(lift.from) {
             scrollTarget = lift.itemIDs[lift.from]
