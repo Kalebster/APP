@@ -437,12 +437,23 @@ struct SessionService {
         return SessionReplacement(performed: added, keepsDoneSets: true)
     }
 
+    /// How many of the latest finished sessions "Última vez" reads at once, before looking for an exercise.
+    nonisolated static var lastPerformanceBatchSize: Int { 20 }
+
     /// "Última vez" for the exercises of `session`: the sets done the last time each one was performed, by
-    /// exercise id (see `LastPerformance.previousSets`). The store finds the last session of each exercise, so a
-    /// long history is never read whole, even for an exercise never done.
-    func lastPerformances(for session: Session) throws -> [UUID: [PreviousSet]] {
-        var found: [UUID: [PreviousSet]] = [:]
-        for exerciseID in Set(session.exercises.compactMap({ $0.exercise?.id })) {
+    /// exercise id (see `LastPerformance.previousSets`). The latest sessions, read at once, almost always have every
+    /// exercise; the store finds the last session of each one missing there, so a long history is never read whole,
+    /// even for an exercise never done.
+    func lastPerformances(for session: Session, latest: Int = lastPerformanceBatchSize) throws -> [UUID: [PreviousSet]] {
+        let exerciseIDs = Set(session.exercises.compactMap { $0.exercise?.id })
+        guard !exerciseIDs.isEmpty else { return [:] }
+        var descriptor = Self.finishedSessionsDescriptor
+        descriptor.fetchLimit = latest
+        let sessions = try context.fetch(descriptor)
+        var found = LastPerformance.previousSets(for: exerciseIDs, in: sessions, excluding: session.id)
+        // Fewer than asked for: that was the whole history.
+        guard sessions.count == latest else { return found }
+        for exerciseID in exerciseIDs.subtracting(found.keys) {
             found[exerciseID] = try lastPerformance(of: exerciseID, excluding: session.id)
         }
         return found
