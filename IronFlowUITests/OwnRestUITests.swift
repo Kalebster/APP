@@ -53,9 +53,9 @@ final class OwnRestUITests: IronFlowUITestCase {
         XCTAssertTrue(waitForToastToLeave(in: app), "Notice still shown")
         attachScreenshot(named: "198-editor-own-rest", of: app)
 
-        // The line answers down to the fields of the set below it, and opens the same choice.
+        // The line answers down to the fields of the set below it, 32 tall, and opens the same choice.
         let next = app.textFields.matching(identifier: "workout.set.weight").element(boundBy: 2)
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: next.frame.midX, dy: next.frame.minY - 2)).tap()
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: tag.frame.midX, dy: next.frame.midY - 16 - 2)).tap()
         XCTAssertTrue(standard.waitForExistence(timeout: 10), "The space above set 3 did not open the rest of set 2")
         app.buttons["rest.option.180"].tap()
         XCTAssertTrue(standard.waitForNonExistence(timeout: 10), "The sheet did not close")

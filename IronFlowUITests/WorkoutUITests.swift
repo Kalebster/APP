@@ -781,8 +781,8 @@ final class WorkoutUITests: IronFlowUITestCase {
         let app = launchOnTab("Treinos", seed: ["workout:Push:Supino Reto (Barra)"])
         openWorkout(named: "Push", in: app)
         for identifier in ["workout.set.weight", "workout.set.min", "workout.set.max"] {
-            tapAround(fields(identifier, in: app).element(boundBy: 0), below: 3, in: app)
-            tapAround(fields(identifier, in: app).element(boundBy: 1), above: 2, in: app)
+            tapAround(fields(identifier, in: app).element(boundBy: 0), height: 32, below: 3, in: app)
+            tapAround(fields(identifier, in: app).element(boundBy: 1), height: 32, above: 2, in: app)
         }
     }
 
