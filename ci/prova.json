@@ -1,27 +1,25 @@
 {
   "partes": [
     {
-      "nome": "aba respondida",
+      "nome": "biset com e sem a pausa",
+      "ios": "26.5",
+      "codigo": "depois",
+      "testes": [
+        "IronFlowUITests/ExerciseGroupUITests/testProva5SemPausa",
+        "IronFlowUITests/ExerciseGroupUITests/testProva6SemPausa",
+        "IronFlowUITests/ExerciseGroupUITests/testProva5ComPausa",
+        "IronFlowUITests/ExerciseGroupUITests/testProva6ComPausa"
+      ]
+    },
+    {
+      "nome": "biset com e sem a pausa",
       "ios": "27.2",
       "codigo": "depois",
       "testes": [
-        "IronFlowUITests/OpenTabTapUITests"
-      ]
-    },
-    {
-      "nome": "aba respondida",
-      "ios": "26.5",
-      "codigo": "depois",
-      "testes": [
-        "IronFlowUITests/OpenTabTapUITests"
-      ]
-    },
-    {
-      "nome": "biset sem a pausa",
-      "ios": "26.5",
-      "codigo": "depois",
-      "testes": [
-        "IronFlowUITests/ExerciseGroupUITests/testTheRoundsOfABiSet"
+        "IronFlowUITests/ExerciseGroupUITests/testProva5SemPausa",
+        "IronFlowUITests/ExerciseGroupUITests/testProva6SemPausa",
+        "IronFlowUITests/ExerciseGroupUITests/testProva5ComPausa",
+        "IronFlowUITests/ExerciseGroupUITests/testProva6ComPausa"
       ]
     }
   ]

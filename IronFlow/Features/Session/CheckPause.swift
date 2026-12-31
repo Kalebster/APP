@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The moment after the card of a finished exercise closes in which no ✓ answers: the rows below it move up, and the
-/// second tap of a double tap would mark a set of the next exercise. Only the ✓s; everything else on the screen
-/// answers at once.
+/// The moment in which no ✓ answers, after one that moves the rows: the card of a finished exercise closes, or the
+/// list goes to the next exercise of the group. The second tap of a double tap would mark or unmark another set.
+/// Only the ✓s; everything else on the screen answers at once.
 @MainActor
 @Observable
 final class CheckPause {
@@ -29,13 +29,13 @@ struct CheckPauseTimer: View {
     var body: some View {
         Color.clear
             .accessibilityHidden(true)
-            // The time starts once the closed card is on screen, so a slow update does not use it up.
+            // The time starts once the change is on screen, so a slow update does not use it up.
             .task(id: pause.id) {
                 guard let id = pause.id else { return }
                 do {
                     try await Task.sleep(for: TapShieldDuration.current())
                 } catch {
-                    // Another card closed, with its own pause, or the screen left.
+                    // A newer pause, with its own time, or the screen left.
                     return
                 }
                 pause.end(id)

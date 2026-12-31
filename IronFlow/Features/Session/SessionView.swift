@@ -46,7 +46,7 @@ struct SessionView: View {
     @State private var lastPerformances: [UUID: [PreviousSet]] = [:]
     /// Finished exercises opened again, by performed exercise id; the others stay closed.
     @State private var openedFinished: Set<UUID> = []
-    /// The ✓s take no touch for a moment after the card of a finished exercise closes.
+    /// The ✓s take no touch for a moment after a ✓ moves the rows of the list.
     @State private var checkPause = CheckPause()
     /// Rests that reached zero on screen, for the vibration.
     @State private var restsEnded = 0
@@ -642,8 +642,8 @@ struct SessionView: View {
 
     /// Starts the rest after the set `setID`, just checked, as `RestRule` says; no rest ("Sem timer", the
     /// middle of a round, every set done) ends one already running. In a group, the screen goes to the exercise
-    /// of the next set: the next one of the round or, at its end, the first again. The first rest offers the
-    /// notice.
+    /// of the next set: the next one of the round or, at its end, the first again. As the list moves, no ✓ answers
+    /// for a moment. The first rest offers the notice.
     private func startRest(after setID: UUID) {
         readyRest = nil
         let exercises = session.orderedExercises
@@ -657,6 +657,7 @@ struct SessionView: View {
         if let index = outline.exercises.firstIndex(where: { $0.sets.contains { $0.id == setID } }),
            let next = outline.next(inTheGroupOf: index), next.exercise != index {
             scrollTarget = outline.exercises[next.exercise].sets[next.set].id
+            if !ProcessInfo.processInfo.arguments.contains("-prova-sem-pausa") { checkPause.start() }
         }
         if rest.timer.isRunning(for: session.id), rest.shouldOfferAlert {
             rest.markOfferShown()

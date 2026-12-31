@@ -93,10 +93,15 @@ final class ExerciseGroupUITests: IronFlowUITestCase {
     /// Set 1 of each exercise without a rest between them, the screen on the next one; the rest at the end of the
     /// round, and then set 2 of the first. Each ✓ is a double tap: the second one, with the list on its way to the
     /// other exercise, neither marks nor unmarks anything.
+    @MainActor func testProva5SemPausa() throws { try rounds(5, ["-prova-sem-pausa"]) }
+    @MainActor func testProva6SemPausa() throws { try rounds(6, ["-prova-sem-pausa"]) }
+    @MainActor func testProva5ComPausa() throws { try rounds(5, []) }
+    @MainActor func testProva6ComPausa() throws { try rounds(6, []) }
+
     @MainActor
-    func testTheRoundsOfABiSet() throws {
+    private func rounds(_ taps: Int, _ extra: [String]) throws {
         continueAfterFailure = false
-        let app = launchOnTab("Treinos", seed: [push, "set-types:Push", "rest:Push:300", "group:Push:1-2"])
+        let app = launchOnTab("Treinos", seed: [push, "set-types:Push", "rest:Push:300", "group:Push:1-2"], extraArguments: ["-ui-tap-shield-seconds", "2"] + extra)
         startWorkout(named: "Push", in: app)
         let label = groups("session.group", in: app).firstMatch
         XCTAssertTrue(label.waitForExistence(timeout: 10), "No label over the group")
@@ -106,7 +111,7 @@ final class ExerciseGroupUITests: IronFlowUITestCase {
 
         // The first set of Supino Reto: no rest, and set 1 of Supino Inclinado is the current one, in sight.
         let progress = element("session.progress", in: app)
-        app.buttons.matching(identifier: "session.set.check").element(boundBy: 0).tap(withNumberOfTaps: 2, numberOfTouches: 1)
+        app.buttons.matching(identifier: "session.set.check").element(boundBy: 0).tap(withNumberOfTaps: taps, numberOfTouches: 1)
         XCTAssertTrue(waitForLabel(of: progress, containing: "1 de 14 séries"), "Progress: \(progress.label)")
         let current = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "session.set.type", "atual"))
         XCTAssertTrue(waitForLabel(of: current.firstMatch, toBe: "Série 1, atual"), "Current set: \(current.firstMatch.label)")
@@ -132,7 +137,7 @@ final class ExerciseGroupUITests: IronFlowUITestCase {
         let row = current.firstMatch.frame.midY
         let checks = app.buttons.matching(identifier: "session.set.check").allElementsBoundByIndex
         let check = try XCTUnwrap(checks.first { abs($0.frame.midY - row) < 10 }, "No ✓ on the current set")
-        check.tap(withNumberOfTaps: 2, numberOfTouches: 1)
+        check.tap(withNumberOfTaps: taps, numberOfTouches: 1)
         XCTAssertTrue(rest.waitForExistence(timeout: 10), "No rest at the end of the round")
         XCTAssertTrue(progress.label.hasPrefix("2 de 14 séries"), "The second tap reached a ✓: \(progress.label)")
         XCTAssertTrue(progress.label.contains("Exercício 1 de 4"), "Progress: \(progress.label)")
