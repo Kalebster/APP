@@ -370,6 +370,17 @@ final class ExerciseDetailUITests: IronFlowUITestCase {
         XCTAssertTrue(muscles.exists, "No muscles")
         XCTAssertLessThanOrEqual(muscles.frame.maxX, screen.maxX, "The muscles card goes past the screen")
         attachScreenshot(named: "116-exercise-detail-large-text", of: app)
+
+        // The metrics of the chart, whole: one below the other when they do not fit side by side.
+        let metrics = [0, 1].map { app.buttons["exercise.chart.metric.\($0)"] }
+        try bringIntoReach(metrics[1], in: app)
+        for metric in metrics {
+            // 13 of padding on each side of the text, and 4 above and below it.
+            XCTAssertTrue(isWholeWithTheLargestText(metric.label, in: metric.frame.insetBy(dx: 13, dy: 4)), "'\(metric.label)' is cut: \(metric.frame)")
+            XCTAssertLessThanOrEqual(metric.frame.maxX, screen.maxX, "'\(metric.label)' goes past the screen")
+        }
+        XCTAssertFalse(metrics[0].frame.intersects(metrics[1].frame), "The metrics overlap: \(metrics[0].frame), \(metrics[1].frame)")
+        attachScreenshot(named: "205-exercise-chart-large-text", of: app)
         scrollToBottom(in: app)
         let card = app.buttons.matching(identifier: "exercise.history.session").firstMatch
         XCTAssertTrue(card.exists, "No session card")

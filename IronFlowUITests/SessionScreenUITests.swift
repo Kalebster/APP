@@ -193,7 +193,8 @@ final class SessionScreenUITests: IronFlowUITestCase {
     @MainActor
     func testFinishedExerciseClosesAndOpens() throws {
         continueAfterFailure = false
-        let app = launchOnTab("Treinos", seed: [push, "last-time:Push"])
+        // A long rest: with 90 s, on a slow machine it was over before the end of the list was looked at.
+        let app = launchOnTab("Treinos", seed: [push, "last-time:Push", "rest:Push:600"])
         startWorkout(named: "Push", in: app)
 
         for index in 0..<3 {
@@ -250,7 +251,11 @@ final class SessionScreenUITests: IronFlowUITestCase {
     @MainActor
     func testRemovingSetsAndExercises() throws {
         continueAfterFailure = false
-        let app = launchOnTab("Treinos", seed: ["workout:Pull:Barra Fixa (Pegada Aberta)|Rosca Direta (Barra)"], extraArguments: longToastArguments)
+        let app = launchOnTab(
+            "Treinos",
+            seed: ["workout:Pull:Barra Fixa (Pegada Aberta)|Rosca Direta (Barra)", "rest:Pull:300"],
+            extraArguments: longToastArguments
+        )
         startWorkout(named: "Pull", in: app)
         XCTAssertTrue(waitForCount(checks(in: app), 6), "The session should have 6 sets")
 
@@ -284,8 +289,10 @@ final class SessionScreenUITests: IronFlowUITestCase {
         XCTAssertTrue(app.buttons["Opções de Barra Fixa (Pegada Aberta)"].waitForNonExistence(timeout: 10), "Exercise not removed")
         XCTAssertTrue(waitForCount(checks(in: app), 3), "The other exercise lost sets")
 
-        // One with a set done asks first.
+        // One with a set done asks first; the rest that set started ends with it.
         checks(in: app).element(boundBy: 0).tap()
+        let rest = element("session.rest", in: app)
+        XCTAssertTrue(rest.waitForExistence(timeout: 10), "No rest after the set")
         app.buttons["Opções de Rosca Direta (Barra)"].tap()
         XCTAssertTrue(removeExercise.waitForExistence(timeout: 10), "No Remover do treino in the ⋯ menu")
         removeExercise.tap()
@@ -294,6 +301,7 @@ final class SessionScreenUITests: IronFlowUITestCase {
         confirmExercise.tap()
         XCTAssertTrue(element("session.empty", in: app).waitForExistence(timeout: 10), "Exercise with sets done not removed")
         XCTAssertEqual(element("session.progress", in: app).label, "0 de 0 séries")
+        XCTAssertTrue(rest.waitForNonExistence(timeout: 10), "The rest of the exercise removed goes on")
     }
 
     @MainActor

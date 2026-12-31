@@ -333,6 +333,12 @@ final class SetSwipeUITests: IronFlowUITestCase {
         let undo = app.buttons["undo.button"]
         XCTAssertTrue(undo.waitForExistence(timeout: 10), "No Desfazer with the largest text")
         XCTAssertGreaterThanOrEqual(undo.frame.height, 44, "Desfazer answers on \(undo.frame.height) points")
+        // The notice whole, with the button below it.
+        let text = app.descendants(matching: .any).matching(identifier: "undo").firstMatch.staticTexts["Série 1 apagada"]
+        XCTAssertTrue(text.exists, "The notice does not say what was deleted")
+        XCTAssertTrue(isWholeWithTheLargestText("Série 1 apagada", in: text.frame), "The notice is cut: \(text.frame)")
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(text.frame) && app.windows.firstMatch.frame.contains(undo.frame), "The notice leaves the screen: \(text.frame), \(undo.frame)")
+        attachScreenshot(named: "204-session-undo-accessibility", of: app)
         undo.tap()
         XCTAssertTrue(waitForSets(6, in: app), "Desfazer did not bring the set back")
     }

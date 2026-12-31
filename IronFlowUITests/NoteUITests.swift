@@ -114,6 +114,66 @@ final class NoteUITests: IronFlowUITestCase {
         XCTAssertTrue(waitForToast("Nota salva", in: app), "No notice after saving")
     }
 
+    /// Drags the sheet of the note down by its title, past where it closes.
+    @MainActor
+    private func dragTheSheetDown(in app: XCUIApplication) {
+        let title = app.staticTexts["Nota do exercício"].firstMatch
+        XCTAssertTrue(waitUntilSettled(title), "The sheet is not in place")
+        let start = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(
+            forDuration: 0.05,
+            thenDragTo: start.withOffset(CGVector(dx: 0, dy: app.windows.firstMatch.frame.maxY - title.frame.maxY - 20)),
+            withVelocity: .fast,
+            thenHoldForDuration: 0
+        )
+    }
+
+    /// The sheet dragged down with the note changed asks "Descartar a nota?": "Cancelar" goes back to what was typed
+    /// and "Descartar" closes. With nothing changed the drag closes it, and the sheet's own "Cancelar" always does.
+    @MainActor
+    func testDraggingTheNoteAwayAsksOnceItChanged() throws {
+        continueAfterFailure = false
+        let app = launchOnTab("Treinos", seed: [push, "exercise-note:Supino Reto (Barra):banco no furo 4"])
+        openWorkout(named: "Push", in: app)
+        let note = app.buttons["exercise.note"]
+        let field = noteField("note.field", in: app)
+        let question = app.staticTexts["Descartar a nota?"]
+        XCTAssertTrue(note.waitForExistence(timeout: 10), "The note is not in the editor")
+
+        tap(note, in: app, until: { field.exists }, "Nota do exercício not shown")
+        dismissKeyboardIntroductionIfShown(in: app)
+        dragTheSheetDown(in: app)
+        XCTAssertTrue(field.waitForNonExistence(timeout: 10), "The drag did not close the sheet with nothing changed")
+        XCTAssertFalse(question.exists, "Asked to discard nothing")
+
+        tap(note, in: app, until: { field.exists }, "Nota do exercício not shown again")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "The keyboard is not open")
+        field.typeText(" 7")
+        XCTAssertTrue(waitUntilTrue({ (field.value as? String)?.hasSuffix(" 7") == true }, timeout: 15), "The field holds \(String(describing: field.value))")
+        let typed = field.value as? String ?? ""
+        dragTheSheetDown(in: app)
+        XCTAssertTrue(question.waitForExistence(timeout: 10), "No question before losing the note")
+        attachScreenshot(named: "203-exercise-note-discard", of: app)
+        cancelDialog(confirmLabel: "Descartar", in: app)
+        XCTAssertTrue(question.waitForNonExistence(timeout: 10), "The question did not close")
+        XCTAssertTrue(field.waitForValue(typed), "The note typed was lost: \(String(describing: field.value))")
+
+        dragTheSheetDown(in: app)
+        confirm("Descartar", title: "Descartar a nota?", in: app)
+        XCTAssertTrue(field.waitForNonExistence(timeout: 10), "Descartar did not close the sheet")
+        XCTAssertEqual(note.label, "Nota do exercício: banco no furo 4")
+
+        // "Cancelar" is already an answer: it does not ask.
+        tap(note, in: app, until: { field.exists }, "Nota do exercício not shown once more")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "The keyboard is not open")
+        field.typeText(" 8")
+        XCTAssertTrue(waitUntilTrue({ (field.value as? String)?.hasSuffix(" 8") == true }, timeout: 15), "The field holds \(String(describing: field.value))")
+        app.buttons["note.cancel"].tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 10), "Cancelar did not close the sheet")
+        XCTAssertFalse(question.exists, "Cancelar asked")
+        XCTAssertEqual(note.label, "Nota do exercício: banco no furo 4")
+    }
+
     /// Kept while it is typed: it is there after the sheet and the app were closed, and in the Histórico,
     /// where "Corrigir treino" changes it.
     @MainActor

@@ -155,7 +155,7 @@ final class ScreenSizeUITests: IronFlowUITestCase {
 
         try check.open(app.buttons["session.finish"], showing: app.buttons["finish.save"], "Concluir treino?")
         try check.look(at: "concluir")
-        try check.lookAtTheKeyboard(of: "concluir", in: app.textViews["finish.note"], main: app.buttons["finish.save"])
+        try check.lookAtTheKeyboard(of: "concluir", in: app.textViews["finish.note"], whole: true, main: app.buttons["finish.save"])
         try check.close(app.buttons["finish.save"], "Concluir treino?")
         check.finish("Treino em andamento")
     }
