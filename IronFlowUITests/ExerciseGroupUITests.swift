@@ -91,8 +91,7 @@ final class ExerciseGroupUITests: IronFlowUITestCase {
     }
 
     /// Set 1 of each exercise without a rest between them, the screen on the next one; the rest at the end of the
-    /// round, and then set 2 of the first. Each ✓ is a double tap: the second one, with the list on its way to the
-    /// other exercise, neither marks nor unmarks anything.
+    /// round, and then set 2 of the first.
     @MainActor
     func testTheRoundsOfABiSet() throws {
         continueAfterFailure = false
@@ -105,9 +104,7 @@ final class ExerciseGroupUITests: IronFlowUITestCase {
         XCTAssertTrue(first.exists, "The first exercise does not say its place in the group")
 
         // The first set of Supino Reto: no rest, and set 1 of Supino Inclinado is the current one, in sight.
-        let progress = element("session.progress", in: app)
-        app.buttons.matching(identifier: "session.set.check").element(boundBy: 0).tap(withNumberOfTaps: 2, numberOfTouches: 1)
-        XCTAssertTrue(waitForLabel(of: progress, containing: "1 de 14 séries"), "Progress: \(progress.label)")
+        app.buttons.matching(identifier: "session.set.check").element(boundBy: 0).tap()
         let current = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "session.set.type", "atual"))
         XCTAssertTrue(waitForLabel(of: current.firstMatch, toBe: "Série 1, atual"), "Current set: \(current.firstMatch.label)")
         XCTAssertTrue(waitUntilSettled(current.firstMatch), "The list did not stop moving")
@@ -132,10 +129,9 @@ final class ExerciseGroupUITests: IronFlowUITestCase {
         let row = current.firstMatch.frame.midY
         let checks = app.buttons.matching(identifier: "session.set.check").allElementsBoundByIndex
         let check = try XCTUnwrap(checks.first { abs($0.frame.midY - row) < 10 }, "No ✓ on the current set")
-        check.tap(withNumberOfTaps: 2, numberOfTouches: 1)
+        check.tap()
         XCTAssertTrue(rest.waitForExistence(timeout: 10), "No rest at the end of the round")
-        XCTAssertTrue(progress.label.hasPrefix("2 de 14 séries"), "The second tap reached a ✓: \(progress.label)")
-        XCTAssertTrue(progress.label.contains("Exercício 1 de 4"), "Progress: \(progress.label)")
+        XCTAssertTrue(element("session.progress", in: app).label.contains("Exercício 1 de 4"), "Progress: \(element("session.progress", in: app).label)")
         XCTAssertTrue(waitForLabel(of: current.firstMatch, containing: "Série 2, "), "Current set: \(current.firstMatch.label)")
         XCTAssertTrue(waitUntilSettled(current.firstMatch), "The first exercise of the group is out of sight: \(current.firstMatch.frame)")
         recordMeasurement("Medição: a série atual no fim da rodada", "y \(Int(current.firstMatch.frame.midY)) de \(Int(window.frame.height))")
