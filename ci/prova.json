@@ -15,6 +15,14 @@
       "testes": [
         "IronFlowUITests/OpenTabTapUITests"
       ]
+    },
+    {
+      "nome": "biset sem a pausa",
+      "ios": "26.5",
+      "codigo": "depois",
+      "testes": [
+        "IronFlowUITests/ExerciseGroupUITests/testTheRoundsOfABiSet"
+      ]
     }
   ]
 }
