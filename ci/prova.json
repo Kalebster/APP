@@ -1,7 +1,7 @@
 {
   "partes": [
     {
-      "nome": "aba com registro",
+      "nome": "aba respondida",
       "ios": "27.2",
       "codigo": "depois",
       "testes": [
@@ -9,13 +9,11 @@
       ]
     },
     {
-      "nome": "medida e unidade",
-      "ios": "27.2",
-      "codigo": "depois-otimizado",
+      "nome": "aba respondida",
+      "ios": "26.5",
+      "codigo": "depois",
       "testes": [
-        "IronFlowTests/LastTimeMeasureTests",
-        "IronFlowTests/LastPerformanceReadTests",
-        "IronFlowTests/SessionServiceTests"
+        "IronFlowUITests/OpenTabTapUITests"
       ]
     }
   ]

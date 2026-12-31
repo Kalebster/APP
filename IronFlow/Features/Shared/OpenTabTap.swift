@@ -120,9 +120,9 @@ private final class TabBarAnswerer: SystemDelegateStandIn, UITabBarControllerDel
         guard Self.ownQuestions.contains(selector) else {
             return super.responds(to: selector)
         }
-        // The one of the two SwiftUI answers, or the first when it answers neither.
+        // The one of the two SwiftUI answers, or both when it answers neither: which one is asked changes with the iOS.
         let answered = Self.ownQuestions.filter { system?.responds(to: $0) == true }
-        return answered.isEmpty ? selector == Self.ownQuestions.first : answered.contains(selector)
+        return answered.isEmpty || answered.contains(selector)
     }
 
     func tabBarController(_ tabs: UITabBarController, shouldSelect screen: UIViewController) -> Bool {
