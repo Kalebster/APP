@@ -451,16 +451,23 @@ extension XCTestCase {
         XCTAssertTrue(XCTWaiter().wait(for: [focused], timeout: 10) == .completed, "A tap beside the text did not focus the field", file: file, line: line)
     }
 
-    /// Taps `above` points above the top of a field, or `below` its end, in the space around what is drawn, and
-    /// checks that it gets the keyboard focus. The field is drawn `height` tall around its text, whose frame is the
-    /// one of the element.
+    /// Checks that a field answers on at least `height` points, more than the ones it is drawn on: its area on the
+    /// screen has them, and a tap on the first and on the last gives it the keyboard focus.
     @MainActor
-    func tapAround(_ field: XCUIElement, height: CGFloat, above: CGFloat? = nil, below: CGFloat? = nil, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(waitUntilSettled(field), "The field is not in place", file: file, line: line)
-        let y = above.map { field.frame.midY - height / 2 - $0 } ?? field.frame.midY + height / 2 + (below ?? 0)
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: field.frame.midX, dy: y)).tap()
-        let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
-        XCTAssertTrue(XCTWaiter().wait(for: [focused], timeout: 10) == .completed, "A tap at \(y) did not focus the field at \(field.frame)", file: file, line: line)
+    func assertAnswers(on height: CGFloat, _ field: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        for isTop in [true, false] {
+            XCTAssertTrue(waitUntilSettled(field), "The field is not in place", file: file, line: line)
+            let area = field.frame
+            XCTAssertGreaterThanOrEqual(area.height, height - 0.5, "The field answers on \(area)", file: file, line: line)
+            let y = isTop ? area.minY + 1 : area.maxY - 1
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: area.midX, dy: y)).tap()
+            let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
+            XCTAssertTrue(XCTWaiter().wait(for: [focused], timeout: 10) == .completed, "A tap at \(y) did not focus the field at \(area)", file: file, line: line)
+            if isTop {
+                tapOK(in: app)
+            }
+        }
+        tapOK(in: app)
     }
 
     @MainActor

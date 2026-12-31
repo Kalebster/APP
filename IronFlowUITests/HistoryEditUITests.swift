@@ -222,9 +222,9 @@ final class HistoryEditUITests: IronFlowUITestCase {
         let app = launchOnHistory()
         openPernas(in: app)
         startCorrection(in: app)
-        tapAround(app.textFields["history.correct.duration"], height: 34, above: 4, in: app)
-        tapAround(app.textFields.matching(identifier: "history.correct.weight").element(boundBy: 1), height: 38, below: 2, in: app)
-        tapAround(app.textFields.matching(identifier: "history.correct.reps").element(boundBy: 1), height: 38, above: 2, in: app)
+        assertAnswers(on: 44, app.textFields["history.correct.duration"], in: app)
+        assertAnswers(on: 44, app.textFields.matching(identifier: "history.correct.weight").element(boundBy: 1), in: app)
+        assertAnswers(on: 44, app.textFields.matching(identifier: "history.correct.reps").element(boundBy: 1), in: app)
     }
 
     // MARK: - Apagar
