@@ -65,6 +65,8 @@ final class ReviewDayUITests: IronFlowUITestCase {
         return found
     }
 
+    /// The label, without ending the test when the element is not there.
+    @MainActor private func text(_ element: XCUIElement) -> String { element.exists ? element.label : "(fora da tela)" }
     @MainActor private func buttons(_ id: String, _ app: XCUIApplication) -> XCUIElementQuery { app.buttons.matching(identifier: id) }
     @MainActor private func fields(_ id: String, _ app: XCUIApplication) -> XCUIElementQuery { app.textFields.matching(identifier: id) }
     @MainActor private func all(_ id: String, _ app: XCUIApplication) -> XCUIElementQuery { app.descendants(matching: .any).matching(identifier: id) }
@@ -187,16 +189,19 @@ final class ReviewDayUITests: IronFlowUITestCase {
             app.buttons["note.save"].tap()
             XCTAssertTrue(app.buttons["exercise.note"].waitForExistence(timeout: 10), "A nota não aparece no exercício")
             let rest = app.buttons["rest.option.90"]
-            let capsule = buttons("workout.rest", app).firstMatch
-            try bringIntoReach(capsule, in: app)
-            tap(capsule, in: app, until: { rest.exists }, "O descanso não abriu")
-            tap(rest, in: app, until: { !rest.exists }, "O descanso não fechou")
+            for index in 0..<2 {
+                let capsule = buttons("workout.rest", app).element(boundBy: index)
+                try bringIntoReach(capsule, in: app)
+                tap(capsule, in: app, until: { rest.exists }, "O descanso não abriu")
+                tap(rest, in: app, until: { !rest.exists }, "O descanso não fechou")
+                XCTAssertTrue(waitForToastToLeave(in: app))
+            }
             XCTAssertTrue(waitForToastToLeave(in: app))
         }
         step("Iniciar o treino", in: app) {
             if element("workout.title", in: app).exists { goBackFromEditor(in: app) } else { openTab("Treinos", in: app) }
             startWorkout(named: workout, in: app)
-            XCTAssertTrue(waitForLabel(of: progress, containing: "0 de 12 séries"), "Progresso: \(progress.label)")
+            XCTAssertTrue(waitForLabel(of: progress, containing: "0 de 12 séries"), "Progresso: \(text(progress))")
         }
         step("Digitar carga e repeticoes com virgula", in: app) {
             showSession(app)
@@ -206,7 +211,7 @@ final class ReviewDayUITests: IronFlowUITestCase {
             closeKeyboard(app)
             let check = buttons("session.set.check", app).element(boundBy: 0)
             tap(check, in: app, until: { check.isSelected }, "A série não foi marcada")
-            XCTAssertTrue(waitForLabel(of: progress, containing: "1 de 12 séries"), "Progresso: \(progress.label)")
+            XCTAssertTrue(waitForLabel(of: progress, containing: "1 de 12 séries"), "Progresso: \(text(progress))")
         }
         step("Primeira serie do segundo do bi-set", in: app) {
             showSession(app)
@@ -224,7 +229,7 @@ final class ReviewDayUITests: IronFlowUITestCase {
             let now = current.frame.midY
             let check = try XCTUnwrap(buttons("session.set.check", app).allElementsBoundByIndex.first { abs($0.frame.midY - now) < 14 })
             check.tap()
-            XCTAssertTrue(waitForLabel(of: progress, containing: "2 de 12 séries"), "Progresso: \(progress.label)")
+            XCTAssertTrue(waitForLabel(of: progress, containing: "2 de 12 séries"), "Progresso: \(text(progress))")
             XCTAssertTrue(element("session.rest", in: app).waitForExistence(timeout: 10), "Sem descanso no fim da rodada (descanso do 2º exercício: \(buttons("workout.rest", app).count))")
         }
         step("Mudar o tipo de uma serie e o descanso dela", in: app) {
@@ -234,7 +239,7 @@ final class ReviewDayUITests: IronFlowUITestCase {
             let second = buttons("session.set.type", app).element(boundBy: 2)
             tap(second, in: app, until: { drop.exists }, "A folha do tipo não abriu")
             tap(drop, in: app, until: { !drop.exists }, "A folha do tipo não fechou")
-            XCTAssertTrue(waitForLabel(of: second, containing: "Drop set"), "Tipo: \(second.label)")
+            XCTAssertTrue(waitForLabel(of: second, containing: "Drop set"), "Tipo: \(text(second))")
             let own = app.buttons["setType.rest"]
             tap(buttons("session.set.type", app).element(boundBy: 1), in: app, until: { own.exists }, "A folha do tipo não abriu")
             own.tap()
@@ -263,7 +268,7 @@ final class ReviewDayUITests: IronFlowUITestCase {
             app.terminate()
             reopen(app, after: 10)
             showSession(app)
-            XCTAssertTrue(waitForLabel(of: progress, containing: "2 de 12 séries"), "Progresso: \(progress.label)")
+            XCTAssertTrue(waitForLabel(of: progress, containing: "2 de 12 séries"), "Progresso: \(text(progress))")
             XCTAssertEqual(fields("session.set.weight", app).element(boundBy: 0).value as? String, "22,5")
             XCTAssertEqual(fields("session.set.weight", app).element(boundBy: 1).value as? String, "25", "A carga digitada antes de fechar sumiu")
             XCTAssertTrue(app.buttons["exercise.note"].firstMatch.exists, "A nota do exercício sumiu")
@@ -277,7 +282,7 @@ final class ReviewDayUITests: IronFlowUITestCase {
             showSession(app)
             let kept = fields("session.set.reps", app).element(boundBy: 1).value as? String
             print("OBSERVACAO|repetições digitadas sem sair do campo, app morto na hora: \(kept ?? "nada")")
-            XCTAssertTrue(waitForLabel(of: progress, containing: "2 de 12 séries"), "Progresso: \(progress.label)")
+            XCTAssertTrue(waitForLabel(of: progress, containing: "2 de 12 séries"), "Progresso: \(text(progress))")
         }
         step("Substituir um exercicio", in: app) {
             showSession(app)
@@ -292,7 +297,7 @@ final class ReviewDayUITests: IronFlowUITestCase {
             replace.tap()
             let new = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Opções de Tríceps Testa")).firstMatch
             XCTAssertTrue(new.waitForExistence(timeout: 10), "O exercício não foi substituído")
-            XCTAssertTrue(waitForLabel(of: progress, containing: "2 de 12 séries"), "Progresso: \(progress.label)")
+            XCTAssertTrue(waitForLabel(of: progress, containing: "2 de 12 séries"), "Progresso: \(text(progress))")
         }
         step("Apagar uma serie e desfazer", in: app) {
             showSession(app)
@@ -301,11 +306,11 @@ final class ReviewDayUITests: IronFlowUITestCase {
             XCTAssertTrue(waitUntilSettled(row))
             let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.5))
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -(row.frame.width / 2 + 24), dy: 0)), withVelocity: 500, thenHoldForDuration: 0.1)
-            XCTAssertTrue(waitForLabel(of: progress, containing: "2 de 11 séries"), "Progresso: \(progress.label)")
+            XCTAssertTrue(waitForLabel(of: progress, containing: "2 de 11 séries"), "Progresso: \(text(progress))")
             XCTAssertTrue(waitForUndo("Série 3 apagada", in: app), "Sem o Desfazer")
             attachScreenshot(named: "dia-15-desfazer-aberto", of: app)
             app.buttons["undo.button"].tap()
-            XCTAssertTrue(waitForLabel(of: progress, containing: "2 de 12 séries"), "Desfazer não trouxe a série: \(progress.label)")
+            XCTAssertTrue(waitForLabel(of: progress, containing: "2 de 12 séries"), "Desfazer não trouxe a série: \(text(progress))")
             XCTAssertTrue(waitForLabel(of: buttons("session.set.type", app).element(boundBy: 2), containing: "Drop set"), "A série voltou sem o tipo")
         }
         step("Concluir com nota", in: app) {
@@ -369,21 +374,21 @@ final class ReviewDayUITests: IronFlowUITestCase {
             app.buttons["OK"].tap()
             app.buttons["history.correct.save"].tap()
             let first = all("history.detail.set", app).firstMatch
-            XCTAssertTrue(waitForLabel(of: first, containing: "27,5 kg × 12"), "Depois de corrigir: \(first.label)")
+            XCTAssertTrue(waitForLabel(of: first, containing: "27,5 kg × 12"), "Depois de corrigir: \(text(first))")
         }
         step("Evolucao do exercicio", in: app) {
             openTab("Exercícios", in: app)
             let search = app.textFields["exercises.search"]
             search.tapAndWaitForKeyboardFocus()
-            search.typeText("supino reto")
-            XCTAssertTrue(search.waitForValue("supino reto"))
+            search.typeText("supino inclinado")
+            XCTAssertTrue(search.waitForValue("supino inclinado"))
             search.typeText("\n")
-            let card = all("exercises.card", app).matching(NSPredicate(format: "label BEGINSWITH %@", "Supino Reto, ")).firstMatch
-            XCTAssertTrue(card.waitForExistence(timeout: 10), "Sem o cartão do Supino Reto")
+            let card = all("exercises.card", app).matching(NSPredicate(format: "label BEGINSWITH %@", "Supino Inclinado, ")).firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 10), "Sem o cartão do Supino Inclinado")
             card.tap()
             let last = element("exercise.lastTime", in: app)
             XCTAssertTrue(last.waitForExistence(timeout: 15), "Sem a última vez")
-            print("ULTIMA|\(last.label)")
+            print("ULTIMA|\(text(last))")
         }
         step("Montar a semana", in: app) {
             openTab("Treinos", in: app)
@@ -396,7 +401,7 @@ final class ReviewDayUITests: IronFlowUITestCase {
             let option = app.buttons["plan.option.\(workout)"]
             XCTAssertTrue(option.waitForExistence(timeout: 10))
             tap(option, in: app, until: { !option.exists }, "A folha do dia não fechou")
-            XCTAssertTrue(waitForLabel(of: today, containing: workout), "Hoje: \(today.label)")
+            XCTAssertTrue(waitForLabel(of: today, containing: workout), "Hoje: \(text(today))")
         }
         step("Mover o treino de dia", in: app) {
             // The next week's Wednesday, with nothing done yet that day.
@@ -404,7 +409,7 @@ final class ReviewDayUITests: IronFlowUITestCase {
             app.launchArguments = ["-ui-testing", "-ui-store", store, "-ui-now", "2026-10-21T09:00"] + longToastArguments
             app.launch()
             let today = element("home.today", in: app)
-            XCTAssertTrue(waitForLabel(of: today, containing: "programado para hoje"), "Hoje: \(today.label)")
+            XCTAssertTrue(waitForLabel(of: today, containing: "programado para hoje"), "Hoje: \(text(today))")
             let item = app.buttons["Mover para outro dia"]
             tap(app.buttons["home.today.menu"], in: app, until: { item.exists }, "O ⋯ de hoje não abriu")
             item.tap()
@@ -412,7 +417,7 @@ final class ReviewDayUITests: IronFlowUITestCase {
             XCTAssertTrue(friday.waitForExistence(timeout: 10))
             attachScreenshot(named: "dia-24-mover-aberto", of: app)
             tap(friday, in: app, until: { !friday.exists }, "A folha não fechou")
-            XCTAssertTrue(waitForLabel(of: today, containing: "foi para sexta"), "Hoje: \(today.label)")
+            XCTAssertTrue(waitForLabel(of: today, containing: "foi para sexta"), "Hoje: \(text(today))")
         }
         step("Criar um exercicio proprio", in: app) {
             openTab("Exercícios", in: app)
@@ -447,7 +452,7 @@ final class ReviewDayUITests: IronFlowUITestCase {
             field.typeAndWait("80,5")
             attachScreenshot(named: "dia-26-peso-aberto", of: app)
             app.buttons["metric.editor.save"].tap()
-            XCTAssertTrue(waitForLabel(of: card, containing: "80,5"), "Peso: \(card.label)")
+            XCTAssertTrue(waitForLabel(of: card, containing: "80,5"), "Peso: \(text(card))")
         }
         step("Segundo treino com a ultima vez", in: app) {
             openTab("Treinos", in: app)
@@ -473,12 +478,12 @@ final class ReviewDayUITests: IronFlowUITestCase {
             XCTAssertEqual(rows.count, 2, "Treinos no Histórico")
             print("LINHAS|" + rows.allElementsBoundByIndex.map(\.label).joined(separator: "|"))
             openTab("Exercícios", in: app)
-            print("EXERCICIOS|\(element("exercises.total", in: app).label)")
+            print("EXERCICIOS|\(text(element("exercises.total", in: app)))")
             openTab("Treinos", in: app)
             openWorkout(named: workout, in: app)
             XCTAssertTrue(all("workout.group", app).firstMatch.waitForExistence(timeout: 10), "O bi-set sumiu do treino")
             XCTAssertTrue(app.buttons["exercise.note"].firstMatch.exists, "A nota sumiu do exercício")
-            XCTAssertEqual(element("workout.summary", in: app).label.hasPrefix("4 exercícios"), true, "Resumo: \(element("workout.summary", in: app).label)")
+            XCTAssertTrue(text(element("workout.summary", in: app)).hasPrefix("4 exercícios"), "Resumo: \(text(element("workout.summary", in: app)))")
         }
         recordMeasurement("Medição: o dia de uma pessoa", results.joined(separator: "\n"))
     }

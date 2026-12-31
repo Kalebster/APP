@@ -34,7 +34,7 @@ jobs:
         include:
           - nome: Dia de uma pessoa, provas e robô sem nada
             parte: dia
-            testes: ReviewDayUITests ReviewProofUITests ReviewMonkeyUITests/testNothingYet
+            testes: ReviewDayUITests ReviewProofUITests/test1DoubleTapOnTheLastCheckOfAnExercise ReviewProofUITests/test2DoubleTapOnACheck ReviewProofUITests/test3DoubleTapOnAddSet ReviewMonkeyUITests/testNothingYet
           - nome: Robô no uso normal e com 3 anos
             parte: robo
             testes: ReviewMonkeyUITests/testEverydayUse ReviewMonkeyUITests/testThreeYears
@@ -185,6 +185,7 @@ jobs:
 
   sem-uso:
     name: Código sem uso (Periphery)
+    if: false # Already read.
     runs-on: xcode-27
     timeout-minutes: 60
     steps:

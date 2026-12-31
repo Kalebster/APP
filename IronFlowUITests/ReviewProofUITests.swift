@@ -22,10 +22,11 @@ final class ReviewProofUITests: IronFlowUITestCase {
             XCTAssertTrue(waitForLabel(of: progress, containing: "\(done) de 6 séries"), "Progresso: \(progress.label)")
         }
         XCTAssertTrue(waitUntilSettled(checks(app).element(boundBy: 2)))
-        checks(app).element(boundBy: 2).doubleTap()
+        // XCUITest's double tap has its second one 0.07 s later; a person's comes from 0.1 to 0.35 s later: 5 go through it.
+        checks(app).element(boundBy: 2).tap(withNumberOfTaps: 5, numberOfTouches: 1)
         _ = waitUntilTrue({ !progress.label.contains("2 de 6") }, timeout: 5)
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
-        say("toque duplo no último ✓ do exercício: \(progress.label)")
+        say("5 toques rápidos no último ✓ do exercício: \(progress.label)")
         attachScreenshot(named: "prova-1-toque-duplo-ultimo-check", of: app)
         XCTAssertTrue(progress.label.contains("3 de 6 séries"), "Depois do toque duplo: \(progress.label)")
     }
@@ -38,9 +39,9 @@ final class ReviewProofUITests: IronFlowUITestCase {
         startWorkout(named: "Push", in: app)
         let progress = element("session.progress", in: app)
         XCTAssertTrue(waitUntilSettled(checks(app).element(boundBy: 0)))
-        checks(app).element(boundBy: 0).doubleTap()
+        checks(app).element(boundBy: 0).tap(withNumberOfTaps: 4, numberOfTouches: 1)
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
-        say("toque duplo no primeiro ✓: \(progress.label), descanso \(element("session.rest", in: app).exists)")
+        say("4 toques rápidos no primeiro ✓: \(progress.label), descanso \(element("session.rest", in: app).exists)")
         attachScreenshot(named: "prova-2-toque-duplo-check", of: app)
         XCTAssertTrue(progress.label.contains("1 de 6 séries"), "Depois do toque duplo: \(progress.label)")
     }
@@ -54,10 +55,10 @@ final class ReviewProofUITests: IronFlowUITestCase {
         let progress = element("session.progress", in: app)
         let add = app.buttons.matching(identifier: "session.addSet").firstMatch
         XCTAssertTrue(waitUntilSettled(add))
-        add.doubleTap()
+        add.tap(withNumberOfTaps: 4, numberOfTouches: 1)
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
         let sheet = app.buttons["setType.warmup"].exists
-        say("toque duplo em Adicionar série: \(progress.label), folha do tipo aberta \(sheet)")
+        say("4 toques rápidos em Adicionar série: \(progress.label), folha do tipo aberta \(sheet)")
         attachScreenshot(named: "prova-3-toque-duplo-adicionar", of: app)
         XCTAssertTrue(progress.label.contains("0 de 7 séries"), "Depois do toque duplo: \(progress.label)")
         XCTAssertFalse(sheet, "O segundo toque abriu a folha do tipo")

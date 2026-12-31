@@ -125,7 +125,8 @@ final class ReviewMonkeyUITests: IronFlowUITestCase {
             done += 1
             if done % 25 == 0 {
                 guard app.state == .runningForeground else { continue }
-                if let shown = try? app.snapshot(), texts(of: shown) < 3 { problem("A tela ficou vazia (\(texts(of: shown)) textos)", at: done) }
+                // A screen caught in the middle of its animation has no text for a moment: empty only when it stays so.
+                if !waitUntilTrue({ ((try? app.snapshot()).map { texts(of: $0) } ?? 0) >= 3 }, timeout: 8) { problem("A tela ficou vazia", at: done) }
                 if !returnToTheTabs(app) {
                     problem("Não achei o caminho de volta às abas", at: done)
                     app.terminate()
@@ -133,12 +134,20 @@ final class ReviewMonkeyUITests: IronFlowUITestCase {
                 }
                 let tab = ["Início", "Treinos", "Exercícios", "Histórico", "Ajustes"][(done / 25) % 5]
                 let button = app.tabBars.buttons[tab]
+                if !button.waitForExistence(timeout: 5) { _ = returnToTheTabs(app) }
+                guard button.waitForExistence(timeout: 10) else {
+                    problem("As abas não voltaram", at: done)
+                    app.terminate()
+                    open()
+                    continue
+                }
                 button.tap()
                 if !waitUntilTrue({ button.isSelected }, timeout: 15) {
                     button.tap()
                     if !waitUntilTrue({ button.isSelected }, timeout: 15) { problem("A aba \(tab) não abriu", at: done) }
                 }
                 if let shown = try? app.snapshot(), texts(of: shown) < 5 { problem("A aba \(tab) está vazia", at: done) }
+                if done % 50 == 0 { finishTheWorkout(app) }
                 print("ROBO|conferido|\(name)|\(done) toques|\(Int(Date().timeIntervalSince(start))) s")
             }
         }
@@ -152,6 +161,34 @@ final class ReviewMonkeyUITests: IronFlowUITestCase {
         openTab("Histórico", in: app)
         attachScreenshot(named: "robo-\(name)-historico-depois", of: app)
         recordMeasurement("Medição: robô \(name)", (["\(done) toques, semente \(number)"] + problems).joined(separator: "\n"))
+    }
+
+    /// Every 50 touches, what the random touches rarely reach: the workout in progress with a set done is finished, or,
+    /// without one, a workout is started for the next ones. Nothing here fails the test: the store is checked at the end.
+    @MainActor
+    private func finishTheWorkout(_ app: XCUIApplication) {
+        let bar = app.buttons["session.bar"], name = element("session.name", in: app)
+        guard bar.exists else {
+            app.tabBars.buttons["Treinos"].tap()
+            let start = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Iniciar ")).firstMatch
+            guard start.waitForExistence(timeout: 5), start.isHittable else { return }
+            start.tap()
+            if name.waitForExistence(timeout: 10) { note("iniciou um treino", nil, 0, 0) }
+            _ = returnToTheTabs(app)
+            return
+        }
+        bar.tap()
+        guard name.waitForExistence(timeout: 10) else { return }
+        let done = app.buttons.matching(NSPredicate(format: "identifier == %@ AND selected == true", "session.set.check"))
+        let undone = app.buttons.matching(NSPredicate(format: "identifier == %@ AND selected == false", "session.set.check"))
+        if !done.firstMatch.exists, undone.firstMatch.exists, undone.firstMatch.isHittable { undone.firstMatch.tap() }
+        let finish = app.buttons["session.finish"], save = app.buttons["finish.save"]
+        if finish.exists, finish.isHittable { finish.tap() }
+        if save.waitForExistence(timeout: 6), save.isEnabled, save.isHittable {
+            save.tap()
+            if name.waitForNonExistence(timeout: 12) { note("concluiu o treino", nil, 0, 0) }
+        }
+        _ = returnToTheTabs(app)
     }
 
     /// What the store had at the first opening, plus what was finished, less what was deleted, is what it has now.
