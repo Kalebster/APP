@@ -5,7 +5,8 @@ name: iOS CI
 # no code) are left out. There is no pull_request
 # trigger: a pull request shows the result of the push run of its head commit. On every merge, main runs again,
 # unless a commit of the pull request with exactly the same files already passed the full CI (see the job
-# same-files). Started by hand, it is the full CI too, unless tests are typed: then it is the short
+# same-files); the message of the merge must not carry the "[skip ci]" of the commits it joins, or GitHub runs
+# nothing on main. Started by hand, it is the full CI too, unless tests are typed: then it is the short
 # diagnostic run (see the job ui-tests), which never counts as the green CI of a stage. With "tamanhos", it is
 # instead the run of the iPhone sizes the full CI leaves out, of the iPhone Duo and of the icon on the Home Screen
 # (see the job ui-sizes): once in a stage that touches sizes, before the TestFlight and before the launch.
