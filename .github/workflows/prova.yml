@@ -117,7 +117,7 @@ jobs:
         run: |
           for file in /tmp/ironflow-prova/*.log; do
             [ -f "$file" ] || continue
-            echo "== $file"; head -400 "$file" | cut -c1-600
+            echo "== $file"; head -700 "$file" | cut -c1-3000
           done
           tail -15 build/test.log | cut -c1-300
       - name: Export screenshots

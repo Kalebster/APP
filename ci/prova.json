@@ -1,67 +1,17 @@
 {
   "partes": [
     {
-      "nome": "nota inteira",
-      "ios": "26.5",
-      "codigo": "depois",
-      "testes": [
-        "IronFlowUITests/ScreenSizeUITests/testTheSessionWithTheLargestText"
-      ],
-      "aparelho": "iPhone SE (3rd generation)"
-    },
-    {
-      "nome": "aba",
+      "nome": "aba com registro",
       "ios": "27.2",
       "codigo": "depois",
       "testes": [
-        "IronFlowUITests/OpenTabTapUITests",
-        "IronFlowUITests/SessionScreenUITests/testFinishedExerciseClosesAndOpens",
-        "IronFlowUITests/WorkoutUITests/testAValueThatCannotBeSavedIsReported",
-        "IronFlowUITests/DoubleTapUITests/testFinishingAnExerciseMarksNoSetUnderIt",
-        "IronFlowUITests/ExerciseGroupUITests/testTheRoundsOfABiSet"
+        "IronFlowUITests/OpenTabTapUITests/testTheTreinosTabAsksToo"
       ]
     },
     {
-      "nome": "aba e corrigidos",
-      "ios": "26.5",
-      "codigo": "depois",
-      "testes": [
-        "IronFlowUITests/OpenTabTapUITests",
-        "IronFlowUITests/DoubleTapUITests/testFinishingAnExerciseMarksNoSetUnderIt",
-        "IronFlowUITests/ExerciseGroupUITests/testTheRoundsOfABiSet",
-        "IronFlowUITests/WorkoutUITests/testTheSpaceBetweenTheSetsAnswers",
-        "IronFlowUITests/HistoryEditUITests/testTheFieldsOfTheCorrectionAnswerOn44Points",
-        "IronFlowUITests/OwnRestUITests/testRestOfOneSetInTheEditor"
-      ]
-    },
-    {
-      "nome": "corrigidos",
-      "ios": "26.5",
-      "codigo": "antes",
-      "testes": [
-        "IronFlowUITests/DoubleTapUITests/testFinishingAnExerciseMarksNoSetUnderIt",
-        "IronFlowUITests/ExerciseGroupUITests/testTheRoundsOfABiSet",
-        "IronFlowUITests/WorkoutUITests/testTheSpaceBetweenTheSetsAnswers",
-        "IronFlowUITests/HistoryEditUITests/testTheFieldsOfTheCorrectionAnswerOn44Points",
-        "IronFlowUITests/OwnRestUITests/testRestOfOneSetInTheEditor"
-      ]
-    },
-    {
-      "nome": "aba e novos-1",
-      "ios": "26.5",
-      "codigo": "antes",
-      "testes": [
-        "IronFlowUITests/OpenTabTapUITests",
-        "IronFlowUITests/TypedValueUITests",
-        "IronFlowUITests/NewWorkoutUITests",
-        "IronFlowUITests/NoteUITests/testDraggingTheNoteAwayAsksOnceItChanged",
-        "IronFlowUITests/DoubleTapUITests/testMarkingADayAsksNothing"
-      ]
-    },
-    {
-      "nome": "medida",
+      "nome": "medida das buscas",
       "ios": "27.2",
-      "codigo": "antes-otimizado",
+      "codigo": "depois-otimizado",
       "testes": [
         "IronFlowTests/LastTimeMeasureTests"
       ]
