@@ -1,0 +1,67 @@
+name: Prova da revisão, unidade
+
+# Only in the branch prova-revisao, never merged: the unit tests of the review, with what each one said.
+on:
+  push:
+    branches: [prova-revisao]
+    paths: [".github/workflows/unidade.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unidade-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  XCODE_PATH: /Applications/Xcode_27.3.app
+  XCODE_VERSION: "27.3"
+  XCODE_BUILD: 27C47
+  IOS_VERSION: "27.2"
+  SIMULATOR_DESTINATION: "platform=iOS Simulator,arch=arm64,name=iPhone 17,OS=27.2"
+  DERIVED_DATA_PATH: build/DerivedData
+  UNIT_RESULT_BUNDLE_PATH: build/UnitTestResults.xcresult
+
+jobs:
+  unidade:
+    name: Testes de unidade da revisão
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select and verify pinned Xcode
+        run: ci/select-xcode.sh
+      - name: Build for testing
+        run: |
+          set -euo pipefail
+          mkdir -p build/diagnostics
+          ci/build-for-testing.sh SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule
+      - name: Boot simulator
+        run: ci/boot-simulator.sh
+      - name: Unit tests of the review
+        run: |
+          set +e
+          xcodebuild test-without-building \
+            -project IronFlow.xcodeproj -scheme IronFlow -configuration Debug \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -derivedDataPath "$DERIVED_DATA_PATH" -resultBundlePath "$UNIT_RESULT_BUNDLE_PATH" \
+            -only-testing:IronFlowTests/ReviewProofTests -only-testing:IronFlowTests/ReviewFuzzTests -only-testing:IronFlowTests/SummaryIndicatorsTests \
+            CODE_SIGNING_ALLOWED=NO > build/unit-test.log 2>&1
+          echo "FIM|saída $?"
+          grep -aE "^MEDIDA|^SORTEIO|✘|✔|recorded an issue|Test run|Test [Cc]ase .*(passed|failed)" build/unit-test.log | cut -c1-600 | head -120
+          echo "== arquivo"; cat /tmp/ironflow-revisao/unidade.txt
+          echo "== resultado"
+          xcrun xcresulttool get test-results tests --path "$UNIT_RESULT_BUNDLE_PATH" > build/tests.json
+          python3 - build/tests.json <<'PY'
+          import json, sys
+          def walk(node, path):
+              kind, name = node.get("nodeType"), node.get("name", "")
+              if kind == "Test Case": print("CASO|" + node.get("result", "?") + "|" + name + "|" + str(node.get("duration", "")))
+              if kind in ("Failure Message", "Argument") and node.get("result") != "Passed": print("   " + kind + "|" + name[:500])
+              for child in node.get("children", []): walk(child, path + [name])
+          for node in json.load(open(sys.argv[1])).get("testNodes", []): walk(node, [])
+          PY
+          echo "== últimas linhas"; tail -15 build/unit-test.log | cut -c1-300
+          exit 0

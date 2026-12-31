@@ -5,6 +5,7 @@ name: Prova da revisão
 on:
   push:
     branches: [prova-revisao]
+    paths: ["IronFlow/**", "IronFlowUITests/**"]
 
 permissions:
   contents: read
@@ -141,21 +142,6 @@ jobs:
           ci/build-for-testing.sh SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule
       - name: Boot simulator
         run: ci/boot-simulator.sh
-      - name: Unit tests of the review
-        continue-on-error: true
-        run: |
-          set -uo pipefail
-          xcodebuild test-without-building \
-            -project IronFlow.xcodeproj -scheme IronFlow -configuration Debug \
-            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
-            -derivedDataPath "$DERIVED_DATA_PATH" -resultBundlePath "$UNIT_RESULT_BUNDLE_PATH" \
-            -only-testing:IronFlowTests/ReviewProofTests -only-testing:IronFlowTests/ReviewFuzzTests -only-testing:IronFlowTests/SummaryIndicatorsTests \
-            CODE_SIGNING_ALLOWED=NO > build/unit-test.log 2>&1
-          status=$?
-          grep -aE "MEDIDA|✘|recorded an issue|Test run|Test [Cc]ase .*(passed|failed)|error: " build/unit-test.log | cut -c1-500 | head -80
-          cat /tmp/ironflow-revisao/unidade.txt || true
-          echo "== últimas linhas"; tail -15 build/unit-test.log | cut -c1-300
-          exit "$status"
       - name: Measure
         id: tests
         run: |
