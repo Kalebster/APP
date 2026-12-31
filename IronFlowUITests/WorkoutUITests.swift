@@ -111,15 +111,6 @@ final class WorkoutUITests: IronFlowUITestCase {
         }
     }
 
-    /// Ends typing with the keyboard's OK, which saves the field.
-    @MainActor
-    private func tapOK(in app: XCUIApplication) {
-        let ok = app.buttons["OK"]
-        XCTAssertTrue(ok.waitForExistence(timeout: 10), "Keyboard OK not shown")
-        ok.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Keyboard still shown")
-    }
-
     /// Opens the set type sheet of the set at `index` and chooses `type` ("warmup", "working"...).
     @MainActor
     private func chooseType(_ type: String, forSetAt index: Int, in app: XCUIApplication) {

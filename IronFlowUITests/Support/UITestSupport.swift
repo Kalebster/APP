@@ -451,6 +451,15 @@ extension XCTestCase {
         XCTAssertTrue(XCTWaiter().wait(for: [focused], timeout: 10) == .completed, "A tap beside the text did not focus the field", file: file, line: line)
     }
 
+    /// Ends typing with the keyboard's OK, which saves the field.
+    @MainActor
+    func tapOK(in app: XCUIApplication) {
+        let ok = app.buttons["OK"]
+        XCTAssertTrue(ok.waitForExistence(timeout: 10), "Keyboard OK not shown")
+        ok.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Keyboard still shown")
+    }
+
     /// Checks that a field answers on at least `height` points, more than the ones it is drawn on: its area on the
     /// screen has them, and a tap on the first and on the last gives it the keyboard focus.
     @MainActor
