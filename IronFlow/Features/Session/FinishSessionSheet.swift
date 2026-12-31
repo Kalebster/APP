@@ -56,15 +56,38 @@ struct FinishSessionSheet: View {
         }
     }
 
-    /// With the keyboard open, the whole note is in sight above the buttons: the system scrolls only to its text.
+    /// With the keyboard open, the whole note is in sight above the buttons: the system scrolls only to its text. The
+    /// note comes there when the keyboard is up and each time the room above it changes, as when the buttons shrink.
     private var finishSheet: some View {
         ScrollViewReader { scroller in
             finishContent
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
-                    withAnimation(reduceMotion ? nil : .default) {
-                        scroller.scrollTo(Self.noteID, anchor: .bottom)
-                    }
+                    showWholeNote(scroller)
                 }
+                .onScrollPhaseChange { old, new, context in
+                    provaNote("phase \(old) -> \(new) y \(context.geometry.contentOffset.y) content \(context.geometry.contentSize.height) container \(context.geometry.containerSize.height) insets \(context.geometry.contentInsets)")
+                }
+                .onScrollGeometryChange(for: ProvaScroll.self) { g in
+                    ProvaScroll(y: g.contentOffset.y.rounded(), content: g.contentSize.height, room: g.containerSize.height - g.contentInsets.bottom)
+                } action: { _, new in
+                    provaNote("scroll \(new)")
+                }
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    geometry.containerSize.height - geometry.contentInsets.top - geometry.contentInsets.bottom
+                } action: { old, new in
+                    provaNote("room \(old) -> \(new)")
+                    showWholeNote(scroller)
+                }
+        }
+    }
+
+    private struct ProvaScroll: Equatable { let y: CGFloat; let content: CGFloat; let room: CGFloat }
+
+    private func showWholeNote(_ scroller: ScrollViewProxy) {
+        provaNote("showWholeNote typing \(isTypingNote)")
+        guard isTypingNote else { return }
+        withAnimation(reduceMotion ? nil : .default) {
+            scroller.scrollTo(Self.noteID, anchor: .bottom)
         }
     }
 
@@ -306,4 +329,12 @@ struct FinishSessionSheet: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier(identifier)
     }
+}
+
+/// Only in the branch prova-correcoes.
+func provaNote(_ text: String) {
+    let url = URL(filePath: "/tmp/ironflow-prova/nota.log")
+    try? FileManager.default.createDirectory(atPath: "/tmp/ironflow-prova", withIntermediateDirectories: true)
+    let before = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+    try? (before + "\(Date().timeIntervalSince1970) " + text + "\n").write(to: url, atomically: true, encoding: .utf8)
 }
