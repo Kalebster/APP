@@ -3,7 +3,7 @@ import SwiftData
 import Testing
 @testable import IronFlow
 
-/// "Última vez" finds each exercise's last session in the store: what it reads must be what reading every finished
+/// "Última vez" reads the latest sessions and finds in the store only the exercises missing there: what it reads must be what reading every finished
 /// session gives (`LastPerformance.previousSets`), on histories drawn with a fixed seed.
 @MainActor
 struct LastPerformanceReadTests {
@@ -146,10 +146,12 @@ struct LastPerformanceReadTests {
         let neverDone = try harness.exercises.createCustomExercise(name: "Nunca feito", muscleGroup: .back)
         try harness.sessions.addExercises(library + [neverDone], to: current)
 
-        let last = try harness.sessions.lastPerformances(for: current)
-
-        #expect(last == (try readingEverything(for: current)))
-        #expect(!last.isEmpty)
-        #expect(last[neverDone.id] == nil)
+        // However many of the latest sessions are read before the store looks for the exercises missing there.
+        for latest in [1, 5, SessionService.lastPerformanceBatchSize] {
+            let last = try harness.sessions.lastPerformances(for: current, latest: latest)
+            #expect(last == (try readingEverything(for: current)))
+            #expect(!last.isEmpty)
+            #expect(last[neverDone.id] == nil)
+        }
     }
 }

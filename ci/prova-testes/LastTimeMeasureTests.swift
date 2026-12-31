@@ -46,52 +46,6 @@ struct LastTimeMeasureTests {
         try context.save()
     }
 
-    enum Way: CaseIterable { case app, recentesEDepois, linhas, linhasSoIds }
-
-    private static func read(_ way: Way, for session: Session, in context: ModelContext) throws -> [UUID: [PreviousSet]] {
-        let ids = Set(session.exercises.compactMap { $0.exercise?.id })
-        let sessionID = session.id
-        switch way {
-        case .app:
-            return try SessionService(context: context).lastPerformances(for: session)
-        case .recentesEDepois:
-            // The latest sessions in one read, and the store asked only for what is not in them.
-            var recent = SessionService.finishedSessionsDescriptor
-            recent.fetchLimit = 20
-            let sessions = try context.fetch(recent)
-            var found = LastPerformance.previousSets(for: ids, in: sessions, excluding: sessionID)
-            guard sessions.count == 20 else { return found }
-            for id in ids.subtracting(found.keys) {
-                var descriptor = SessionService.finishedSessionsDescriptor
-                descriptor.predicate = #Predicate { session in
-                    session.endedAt != nil && session.id != sessionID && session.exercises.contains { $0.exercise?.id == id }
-                }
-                descriptor.fetchLimit = 1
-                if let last = try context.fetch(descriptor).first {
-                    found[id] = LastPerformance.previousSets(for: [id], in: [last], excluding: sessionID)[id]
-                }
-            }
-            return found
-        case .linhas, .linhasSoIds:
-            // The exercise's own rows, the last session first.
-            var found: [UUID: [PreviousSet]] = [:]
-            for id in ids {
-                var descriptor = FetchDescriptor<SessionExercise>(
-                    predicate: way == .linhas
-                        ? #Predicate { $0.exercise?.id == id && $0.session?.endedAt != nil }
-                        : #Predicate { $0.exercise?.id == id },
-                    sortBy: [SortDescriptor(\.session?.startedAt, order: .reverse), SortDescriptor(\.session?.createdAt, order: .reverse)]
-                )
-                descriptor.fetchLimit = way == .linhas ? 1 : 2
-                let rows = try context.fetch(descriptor)
-                if let last = rows.compactMap(\.session).first(where: { !$0.isActive && $0.id != sessionID }) {
-                    found[id] = LastPerformance.previousSets(for: [id], in: [last], excluding: sessionID)[id]
-                }
-            }
-            return found
-        }
-    }
-
     @Test("MEDIDA: the reads of a long and varied history")
     func reads() throws {
         let directory = try makeTemporaryDirectory()
@@ -133,12 +87,10 @@ struct LastTimeMeasureTests {
             try context.save()
         }
         for name in ["Feitos", "Um feito há 7 treinos", "Um nunca feito"] {
-            for way in Way.allCases {
-                try median("Última vez, \(name), \(way)") { context in
-                    let session = try #require(try context.fetch(FetchDescriptor<Session>(predicate: #Predicate { $0.workoutNameSnapshot == name })).first)
-                    let read = try Self.read(way, for: session, in: context)
-                    #expect(read.count == (name == "Um nunca feito" ? 2 : 3))
-                }
+            try median("Última vez, \(name)") { context in
+                let session = try #require(try context.fetch(FetchDescriptor<Session>(predicate: #Predicate { $0.workoutNameSnapshot == name })).first)
+                let read = try SessionService(context: context).lastPerformances(for: session)
+                #expect(read.count == (name == "Um nunca feito" ? 2 : 3))
             }
         }
     }

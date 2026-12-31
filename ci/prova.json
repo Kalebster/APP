@@ -5,15 +5,17 @@
       "ios": "27.2",
       "codigo": "depois",
       "testes": [
-        "IronFlowUITests/OpenTabTapUITests/testTheTreinosTabAsksToo"
+        "IronFlowUITests/OpenTabTapUITests"
       ]
     },
     {
-      "nome": "medida das buscas",
+      "nome": "medida e unidade",
       "ios": "27.2",
       "codigo": "depois-otimizado",
       "testes": [
-        "IronFlowTests/LastTimeMeasureTests"
+        "IronFlowTests/LastTimeMeasureTests",
+        "IronFlowTests/LastPerformanceReadTests",
+        "IronFlowTests/SessionServiceTests"
       ]
     }
   ]
