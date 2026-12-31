@@ -18,8 +18,14 @@ final class ReviewPerformanceUITests: IronFlowUITestCase {
             XCTAssertTrue(element("home.header", in: app).waitForExistence(timeout: 240), "O Início não apareceu")
             app.terminate()
             app.launchArguments = ["-ui-testing", "-ui-store", store] + periodNowArguments + perf
-            app.launch()
-            XCTAssertTrue(element("home.metric.bodyWeight", in: app).waitForExistence(timeout: 60))
+            for opening in 1...4 {
+                app.launch()
+                XCTAssertTrue(element("home.metric.bodyWeight", in: app).waitForExistence(timeout: 60))
+                if opening < 4 {
+                    RunLoop.current.run(until: Date().addingTimeInterval(3))
+                    app.terminate()
+                }
+            }
             mark("\(name): app aberto no Início")
             go(through: app, years: years, name: name)
             app.terminate()

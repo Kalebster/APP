@@ -153,6 +153,12 @@ enum PerformanceTrace {
         report(line)
     }
 
+    /// The time since the process started, for the parts of the opening.
+    static func sinceStart(_ name: String) {
+        guard isReporting, !ProcessInfo.processInfo.arguments.contains("-ui-seed"), let start = processStart else { return }
+        report("Medição|\(name)\(nameSuffix)|\(milliseconds(Date().timeIntervalSince(start)))")
+    }
+
     // MARK: - Scrolling
 
     /// Watches the frames while a scroll view of `screen` scrolls, from when it starts moving to when it

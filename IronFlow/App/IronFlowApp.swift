@@ -13,6 +13,7 @@ struct IronFlowApp: App {
     @State private var store: Result<ModelContainer, any Error>
 
     init() {
+        PerformanceTrace.sinceStart("Abertura · 1 até o app começar")
         #if DEBUG
         // Test hook: the touches that reach the window go to the log in the interface tests (`-ui-testing`).
         TouchLog.startIfTesting()
@@ -43,9 +44,10 @@ struct IronFlowApp: App {
     /// before the tabs are shown.
     @MainActor
     private static func loadStore() -> Result<ModelContainer, any Error> {
-        let result = openStore()
+        let result = PerformanceTrace.part("Abertura · 2 só abrir o banco") { openStore() }
         if case .success(let container) = result {
-            seedExerciseLibrary(in: container)
+            PerformanceTrace.part("Abertura · 3 só conferir a biblioteca") { seedExerciseLibrary(in: container) }
+            PerformanceTrace.sinceStart("Abertura · 4 até o banco pronto")
             #if DEBUG
             // Test hook: ready-made data for the interface tests (`-ui-testing` and `-ui-seed`).
             UITestSeed.applyIfRequested(in: container)
