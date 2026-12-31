@@ -135,8 +135,6 @@ enum Theme {
     }
 
     enum Metrics {
-        static let cornerRadius: CGFloat = 16
-        static let cardPadding: CGFloat = 16
         static let screenPadding: CGFloat = 16
         static let cardSpacing: CGFloat = 12
         /// The width of the closed iPhone Duo, measured in the simulator: the widest a screen's content gets when
@@ -146,17 +144,7 @@ enum Theme {
 }
 
 extension View {
-    /// Content inside a rounded card with a subtle border.
-    func cardStyle() -> some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.Metrics.cornerRadius, style: .continuous)
-        return padding(Theme.Metrics.cardPadding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.Colors.cardBackground, in: shape)
-            .overlay(shape.strokeBorder(Theme.Colors.cardBorder, lineWidth: 1))
-    }
-
-    /// Content inside a rounded card with a subtle border, with the padding and corners of the
-    /// Início and Treinos models (`cardStyle()` keeps those of the other screens).
+    /// Content inside a rounded card with a subtle border, with the padding and corners of its model.
     func cardStyle(padding: EdgeInsets, cornerRadius: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         return self.padding(padding)

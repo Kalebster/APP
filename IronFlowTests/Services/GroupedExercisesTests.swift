@@ -254,6 +254,47 @@ struct GroupedExercisesTests {
         #expect(RestRule.seconds(after: ofNew.id, in: outline) == 0)
     }
 
+    @Test("Corrigir treino: an exercise taken out of a bi-set leaves none, and of a tri-set leaves a bi-set")
+    func correcting() throws {
+        let history = SessionHistoryService(context: harness.context, now: harness.clock.now)
+        func finished() throws -> Session {
+            let session = try harness.sessions.startSession(from: workout)
+            for exercise in 0..<4 {
+                _ = try complete(exercise, 0, of: session)
+            }
+            try harness.sessions.finishSession(session)
+            harness.clock.advance(by: 60)
+            return session
+        }
+        func take(_ index: Int, outOf session: Session) throws {
+            var correction = SessionCorrection(session)
+            correction.removeExercise(id: correction.exercises[index].id)
+            try history.correct(session, with: correction)
+        }
+        try join(0)
+        let biSet = try finished()
+        #expect(groups(biSet.orderedExercises) == "aa--")
+        try take(1, outOf: biSet)
+        #expect(names(biSet) == "A C D")
+        #expect(groups(biSet.orderedExercises) == "---")
+
+        // The one in the middle: the two others are together, and stay so.
+        try join(1)
+        let triSet = try finished()
+        #expect(groups(triSet.orderedExercises) == "aaa-")
+        try take(1, outOf: triSet)
+        #expect(names(triSet) == "A C D")
+        #expect(groups(triSet.orderedExercises) == "aa-")
+        // Its last set taken out takes the exercise out too.
+        var correction = SessionCorrection(triSet)
+        correction.removeSet(id: correction.exercises[0].sets[0].id, fromExercise: correction.exercises[0].id)
+        try history.correct(triSet, with: correction)
+        #expect(names(triSet) == "C D")
+        #expect(groups(triSet.orderedExercises) == "--")
+        // The plan is as it was.
+        #expect(planned == "aaa-")
+    }
+
     @Test("Finishing leaves out of the group the exercise without a set done")
     func finishing() throws {
         try join(0, 1)

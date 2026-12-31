@@ -83,6 +83,8 @@ struct SetSwipeRow<Content: View>: View {
     /// The room between the row and the card's edges.
     private static var cardInset: CGFloat { 8 }
 
+    /// With "Reduzir movimento" the row opens, closes and acts at once.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var offset: CGFloat = 0
     @State private var base: CGFloat = 0
     @State private var isDragging = false
@@ -179,6 +181,8 @@ struct SetSwipeRow<Content: View>: View {
         isDragging = false
         let position = SetSwipe.offset(base: base, translation: translation, width: width)
         switch SetSwipe.release(offset: position, width: width, isCancelled: isCancelled) {
+        case .act(let side) where reduceMotion:
+            act(side)
         case .act(let side):
             // The row goes all the way out, and then acts.
             isActing = true
@@ -200,7 +204,7 @@ struct SetSwipeRow<Content: View>: View {
             }
         case .open(let side):
             layerSide = side
-            withAnimation(.easeOut(duration: 0.22)) {
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.22)) {
                 offset = SetSwipe.openOffset(side)
             }
             onOpenChange(frame)
@@ -212,6 +216,11 @@ struct SetSwipeRow<Content: View>: View {
 
     /// The row slides back; the layer goes once it is covered.
     private func close() {
+        guard !reduceMotion else {
+            offset = 0
+            layerSide = nil
+            return
+        }
         withAnimation(.easeOut(duration: 0.22)) {
             offset = 0
         } completion: {

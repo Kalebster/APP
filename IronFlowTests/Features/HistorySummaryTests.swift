@@ -136,12 +136,28 @@ struct HistorySummaryTests {
         #expect(HistorySummary.tile(.trainingTime, records: one, period: .month) == HistoryTile(value: "1", unit: "h 00", caption: "de treino", spoken: "1 hora de treino"))
 
         #expect(HistorySummary.tile(.workouts, records: [], period: .month).value == "0")
-        #expect(HistorySummary.tile(.trainingTime, records: [], period: .month) == HistoryTile(value: "0", unit: "h 00", caption: "de treino", spoken: "0 minutos de treino"))
+        #expect(HistorySummary.tile(.trainingTime, records: [], period: .month) == HistoryTile(value: "0", unit: "min", caption: "de treino", spoken: "0 minutos de treino"))
         #expect(HistorySummary.tile(.volume, records: [], period: .month).value == "0")
         #expect(HistorySummary.tile(.averageDuration, records: [], period: .month).value == "0")
         #expect(HistorySummary.tile(.workoutsPerWeek, records: [], period: .month).value == "0")
         #expect(HistorySummary.tile(.volumePerWorkout, records: [], period: .month).value == "0")
         #expect(HistorySummary.tile(.largestVolume, records: [], period: .month) == HistoryTile(value: "0", unit: "t", caption: "maior volume", spoken: "0 toneladas, maior volume"))
+    }
+
+    @Test("Tempo de treino under an hour is in minutes, from an hour on in hours and minutes")
+    func trainingTimeUnderAnHour() {
+        func tile(_ minutes: Double) -> HistoryTile {
+            HistorySummary.tile(.trainingTime, records: [record("A", "2026-10-15", minutes: minutes, kg: 0)], period: .month)
+        }
+        #expect(tile(13) == HistoryTile(value: "13", unit: "min", caption: "de treino", spoken: "13 minutos de treino"))
+        #expect(tile(1) == HistoryTile(value: "1", unit: "min", caption: "de treino", spoken: "1 minuto de treino"))
+        #expect(tile(59.4) == HistoryTile(value: "59", unit: "min", caption: "de treino", spoken: "59 minutos de treino"))
+        #expect(tile(59.6) == HistoryTile(value: "1", unit: "h 00", caption: "de treino", spoken: "1 hora de treino"))
+    }
+
+    @Test("What the volume counts is said in Personalizar")
+    func volumeExplanation() {
+        #expect(String(localized: HistoryMetric.volume.explanation) == "Kg × repetições, sem aquecimento e preparatória")
     }
 
     @Test("The time of the period is rounded to minutes once; thousands of repetitions have a dot")

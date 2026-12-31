@@ -312,8 +312,14 @@ struct MetricEditorSheet: View {
             guard let value = try HomeSummary.value(for: metric, text: text) else { return }
             save(value)
         } catch {
-            errorMessage = UserFacingError.message(for: error)
+            show(UserFacingError.message(for: error))
         }
+    }
+
+    /// Shows `message` below the value and has VoiceOver read it.
+    private func show(_ message: String) {
+        errorMessage = message
+        AccessibilityNotification.Announcement(message).post()
     }
 
     private func save(_ value: Double) {
@@ -323,7 +329,7 @@ struct MetricEditorSheet: View {
             do {
                 try onSave(value)
             } catch {
-                errorMessage = UserFacingError.message(for: error)
+                show(UserFacingError.message(for: error))
                 return
             }
         }

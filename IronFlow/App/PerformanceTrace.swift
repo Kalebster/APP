@@ -62,7 +62,10 @@ enum PerformanceTrace {
     private static let isReporting: Bool = {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
-        return arguments.contains("-ui-testing") && arguments.contains("-ui-perf")
+        guard arguments.contains("-ui-testing"), arguments.contains("-ui-perf") else { return false }
+        // CI looks for this text in the Release app: one as short as "-ui-perf" stays in the code, out of its sight.
+        logger.notice("The test hook logs how long each moment takes")
+        return true
         #else
         return false
         #endif
@@ -72,7 +75,9 @@ enum PerformanceTrace {
     /// (`-ui-perf-empty`): what the simulator and the Debug build take by themselves, on the same machine.
     private static let nameSuffix: String = {
         #if DEBUG
-        return ProcessInfo.processInfo.arguments.contains("-ui-perf-empty") ? " (sem dados)" : ""
+        guard ProcessInfo.processInfo.arguments.contains("-ui-perf-empty") else { return "" }
+        logger.notice("The test hook logs the moments without ready-made data")
+        return " (sem dados)"
         #else
         return ""
         #endif

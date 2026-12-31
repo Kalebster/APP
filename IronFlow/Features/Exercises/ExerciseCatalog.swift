@@ -10,7 +10,6 @@ enum ExerciseCatalog {
         let id: UUID
         let name: String
         let group: MuscleGroup
-        let libraryKey: String?
         let isCustom: Bool
         let isArchived: Bool
         /// The equipment an exercise of the user's own chose (`Exercise.equipmentRaw`); `nil` is "Outro".
@@ -87,11 +86,6 @@ enum ExerciseCatalog {
             isCustom: false,
             searchKey: ExerciseBaseIndex.searchKeys[base.name] ?? Validation.comparisonKey(forName: base.name)
         )
-    }
-
-    /// The bases and the active exercises of the user's own, in alphabetical order.
-    static func items(from sources: [Source]) -> [Item] {
-        lists(from: sources).active
     }
 
     /// The bases with the active exercises of the user's own, and the archived exercises of the user's own,
@@ -251,7 +245,6 @@ extension ExerciseCatalog.Source {
             id: exercise.id,
             name: exercise.name,
             group: exercise.muscleGroup,
-            libraryKey: exercise.libraryKey,
             isCustom: exercise.isCustom,
             isArchived: exercise.isArchived,
             equipmentKey: exercise.isCustom ? exercise.equipmentRaw : nil

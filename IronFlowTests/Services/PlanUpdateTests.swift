@@ -119,7 +119,7 @@ struct PlanUpdateTests {
         ]))
     }
 
-    @Test("Swapped after a set done: the exercise that came in the sets left is the one offered, and only the planned sets done with it take its loads")
+    @Test("Swapped after a set done: the exercise that came in the sets left is the one offered, and the planned sets not done with it stay without a load")
     func swapAfterASetDone() throws {
         let session = try start()
         try complete(performed(0, of: session), set: 0, kg: 40, reps: 10)
@@ -132,13 +132,15 @@ struct PlanUpdateTests {
         // The set done with Crucifixo is the plan's second: the first was done with Supino.
         let planned = plan[0].orderedPlannedSets
         #expect(update.changes[0].kind == .swap(itemID: plan[0].id, exerciseID: fly.id, loads: [
+            PlanUpdate.SetLoad(plannedSetID: planned[0].id, weightKg: nil),
             PlanUpdate.SetLoad(plannedSetID: planned[1].id, weightKg: 30),
+            PlanUpdate.SetLoad(plannedSetID: planned[2].id, weightKg: nil),
         ]))
 
         try harness.sessions.finishSession(session)
         #expect(try harness.workouts.applyPlanUpdate(update.changes, to: workout) == 1)
         #expect(plan[0].exercise?.id == fly.id)
-        #expect(plan[0].orderedPlannedSets.map(\.weightKg) == [40, 30, 45])
+        #expect(plan[0].orderedPlannedSets.map(\.weightKg) == [nil, 30, nil])
     }
 
     @Test("A set removed in the session changes nothing; the sets after it are compared with their own planned sets")
@@ -212,11 +214,15 @@ struct PlanUpdateTests {
         let planned = plan[0].orderedPlannedSets
         #expect(update.changes[0].kind == .swap(itemID: plan[0].id, exerciseID: fly.id, loads: [
             PlanUpdate.SetLoad(plannedSetID: planned[0].id, weightKg: 20),
+            PlanUpdate.SetLoad(plannedSetID: planned[1].id, weightKg: nil),
+            PlanUpdate.SetLoad(plannedSetID: planned[2].id, weightKg: nil),
         ]))
         try harness.sessions.finishSession(session)
         #expect(try harness.workouts.applyPlanUpdate(update.changes, to: workout) == 1)
         #expect(plan[0].exercise?.id == fly.id)
-        #expect(plan[0].orderedPlannedSets.map(\.weightKg) == [20, 40, 45])
+        // The 40 and the 45 were Supino's: they would be the next session's loads for Crucifixo.
+        #expect(plan[0].orderedPlannedSets.map(\.weightKg) == [20, nil, nil])
+        #expect(plan[0].orderedPlannedSets.map(\.repsMin) == [8, 8, 6])
     }
 
     @Test("An exercise swapped or a planned set removed in the plan during the session gives nothing")

@@ -108,9 +108,10 @@ struct ExerciseChartCard: View {
         .accessibilityIdentifier("exercise.chart.period")
     }
 
-    /// The two metrics of the exercise: 32 points tall, 44 of touch; the one chosen in white.
+    /// The two metrics of the exercise: 32 points tall, 44 of touch; the one chosen in white. Side by side, or one
+    /// below the other when the text is too large for both.
     private var metricButtons: some View {
-        HStack(spacing: 6) {
+        FlowLayout(spacing: 6, lineSpacing: 12) {
             ForEach(metrics, id: \.self) { (choice: ExerciseMetric) in
                 MetricButton(title: choice.title, isSelected: choice == metric) {
                     metric = choice
@@ -175,7 +176,9 @@ private struct MetricButton: View {
             Text(verbatim: title)
                 .scaledFont(13, weight: .semibold)
                 .foregroundStyle(isSelected ? Theme.Colors.primaryButtonText : Theme.Colors.mediumText)
-                .lineLimit(1)
+                // Whole at any text size: in more lines when it does not fit in one.
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 4)
                 .padding(.horizontal, 13)
                 .frame(minHeight: height)
                 .background(isSelected ? Theme.Colors.primaryButton : Color.clear, in: Capsule())

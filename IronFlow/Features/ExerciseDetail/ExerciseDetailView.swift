@@ -87,6 +87,7 @@ private struct ExerciseDetailScreen: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openWorkoutEditor) private var openWorkoutEditor
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The root's notices and errors, for what happens once the screen has closed ("Exercício apagado").
     @Environment(RootFeedback.self) private var rootFeedback: RootFeedback?
     @Environment(HistoryChanges.self) private var historyChanges: HistoryChanges?
@@ -481,7 +482,7 @@ private struct ExerciseDetailScreen: View {
             do {
                 try ExerciseService(context: context).remove(exercise, confirmedWorkoutIDs: question.workoutIDs)
                 toast = ToastMessage(String(localized: "Exercício arquivado"))
-                withAnimation {
+                withAnimation(reduceMotion ? nil : .default) {
                     scrollPosition.scrollTo(edge: .top)
                 }
             } catch {

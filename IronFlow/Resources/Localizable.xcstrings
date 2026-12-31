@@ -55,6 +55,9 @@
     "%@. Abrir" : {
 
     },
+    "%@. Dá para desfazer." : {
+
+    },
     "%@. Hoje: %@." : {
 
     },
@@ -1263,6 +1266,9 @@
     "Segunda-feira" : {
 
     },
+    "Sem aquecimento e preparatória" : {
+
+    },
     "Sem carga" : {
 
     },
@@ -1326,7 +1332,7 @@
     "Smith" : {
 
     },
-    "Soma das séries válidas e de falha desta semana" : {
+    "Soma das séries desta semana, sem aquecimento e preparatória" : {
 
     },
     "Sua semana" : {
@@ -1366,9 +1372,6 @@
 
     },
     "Só nesta semana. A Programação semanal não muda." : {
-
-    },
-    "Só séries válidas e de falha" : {
 
     },
     "Tem %@: ele vem para hoje" : {

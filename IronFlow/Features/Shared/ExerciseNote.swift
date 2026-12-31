@@ -71,7 +71,8 @@ struct ExerciseNoteMenuItem: View {
 /// "Nota do exercício": the note shown in every workout with the exercise, up to 200 letters, with the
 /// keyboard already open and what was typed counted. "Salvar" with the field empty erases it. `onSave`
 /// receives the text; when it throws, the sheet stays open with the error below the field. "Salvar" and
-/// "Apagar nota" act once, even when tapped twice.
+/// "Apagar nota" act once, even when tapped twice. With the text changed, dragging the sheet down asks "Descartar
+/// a nota?"; "Cancelar" closes it at once.
 struct ExerciseNoteSheet: View {
     let name: String
     /// Whether the exercise has a note, which "Apagar nota" erases.
@@ -82,13 +83,20 @@ struct ExerciseNoteSheet: View {
     @State private var text: String
     @State private var errorMessage: String?
     @State private var hasActed = false
+    @State private var isConfirmingDiscard = false
+    /// The note when the sheet opened.
+    private let initialText: String
 
     init(_ target: ExerciseNoteTarget, onSave: @escaping @MainActor (String) throws -> Void) {
         name = target.name
         hasNote = target.note != nil
         self.onSave = onSave
-        _text = State(initialValue: target.note ?? "")
+        initialText = target.note ?? ""
+        _text = State(initialValue: initialText)
     }
+
+    /// Whether there is something typed to lose.
+    private var isChanged: Bool { text != initialText && !hasActed }
 
     var body: some View {
         FittedSheet {
@@ -141,6 +149,16 @@ struct ExerciseNoteSheet: View {
             // The keyboard is open here: at the largest text sizes the buttons left no room for the field.
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
+        .holdsSheet(isChanged) {
+            isConfirmingDiscard = true
+        }
+        .confirmationDialog(Text("Descartar a nota?"), isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
+            Button("Descartar", role: .destructive) {
+                hasActed = true
+                dismiss()
+            }
+            Button("Cancelar", role: .cancel) {}
+        }
     }
 
     /// The letters of the note, without the ones about to leave the field (see `noteLimit`).
@@ -187,6 +205,8 @@ struct NoteField: View {
     let limit: Int
     let opensKeyboard: Bool
     let identifier: String
+    /// Told whether the field is in use, for a screen that changes with it.
+    var isTyping: Binding<Bool>?
 
     @FocusState private var isFocused: Bool
     @ScaledMetric(relativeTo: .callout) private var lineHeight: CGFloat = 22
@@ -223,6 +243,9 @@ struct NoteField: View {
             }
             .clipShape(shape)
             .overlay(shape.strokeBorder(isFocused ? Theme.Colors.accent : Theme.Colors.cardBorder, lineWidth: 1))
+            .onChange(of: isFocused) { _, isFocused in
+                isTyping?.wrappedValue = isFocused
+            }
             .onAppear {
                 if opensKeyboard {
                     isFocused = true
