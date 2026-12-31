@@ -7,8 +7,9 @@ import SwiftUI
 /// "Corrigir treino" changes the screen in place: "Cancelar" and "Salvar" at the top, with no back button
 /// and no swipe back, and the form (`SessionCorrectionForm`) below. "Salvar" records everything at once
 /// (`SessionHistoryService.correct`) and comes back to the detail with "Treino corrigido"; "Cancelar" with
-/// changes asks first, and so does a tap on the tab already open, which would close the screen. "Apagar treino" asks, deletes the session and closes the screen with "Treino
-/// apagado". Saving and deleting act once, even when tapped twice.
+/// changes asks first, and so does a tap on the tab already open, which would close the screen. "Apagar treino"
+/// asks, deletes the session and closes the screen with "Treino apagado". Saving and deleting act once, even when
+/// tapped twice.
 ///
 /// The screen keeps what it shows as plain values, read again after each change made here or elsewhere
 /// (`HistoryChanges`); it closes when the session no longer exists, and never reads a deleted session.
@@ -20,6 +21,7 @@ struct HistorySessionScreen: View {
     /// The notices over every tab: "Treino corrigido", and "Treino apagado" once the screen has closed.
     @Environment(RootFeedback.self) private var rootFeedback: RootFeedback?
     @Environment(HistoryChanges.self) private var historyChanges: HistoryChanges?
+    @Environment(OpenCorrection.self) private var openCorrection: OpenCorrection?
 
     /// What the detail shows; `nil` only for a session that no longer exists.
     @State private var detail: HistorySessionDetail?
@@ -58,8 +60,11 @@ struct HistorySessionScreen: View {
                 Text("Ele sai do histórico, dos totais e da meta da semana. Não dá para desfazer.")
             }
             .errorAlert($errorMessage)
-            .holdsOpenTabTap(correction != startingCorrection, openTabTap) {
+            .holdsOpenTabTap(hasChanges, openTabTap) {
                 askToDiscard(thenLeave: true)
+            }
+            .onChange(of: hasChanges) { _, hasChanges in
+                openCorrection?.hasChanges = hasChanges
             }
             // Corrected or deleted here or in another tab: read again, or closed when it is gone.
             .onChange(of: historyChanges?.version) {
@@ -132,6 +137,9 @@ struct HistorySessionScreen: View {
         }
     }
 
+    /// Whether there is a correction with something to lose.
+    private var hasChanges: Bool { correction != startingCorrection }
+
     /// The correction in progress, for the form. As the form goes away ("Cancelar", "Salvar"), a view of it
     /// (the date picker, a field) may still read or write it once: it reads the last value and writes
     /// nothing, where `Binding($correction)` would stop the app on a correction no longer there.
@@ -164,7 +172,7 @@ struct HistorySessionScreen: View {
 
     /// "Cancelar": without changes it just goes back to the detail; with them, it asks first.
     private func cancel() {
-        if correction != startingCorrection {
+        if hasChanges {
             askToDiscard(thenLeave: false)
         } else {
             endCorrection()

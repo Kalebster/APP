@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 
 /// The app's present moment. People always get the real time. A Debug build launched for interface tests
 /// with `-ui-now <AAAA-MM-DD>T<HH:MM>` starts at that moment, in the device's time zone, and runs from
@@ -43,6 +44,8 @@ enum AppClock {
               let index = arguments.firstIndex(of: "-ui-now"),
               arguments.indices.contains(index + 1),
               let moment = moment(arguments[index + 1], calendar: calendar) else { return 0 }
+        // CI looks for this text in the Release app: one as short as "-ui-now" stays in the code, out of its sight.
+        Logger(subsystem: AppLog.subsystem, category: "clock").notice("The test clock starts at the moment asked for")
         return moment.timeIntervalSince(realNow).rounded()
         #else
         return 0

@@ -89,7 +89,7 @@ enum HistoryMetric: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .workouts: "Quantos treinos você fez no período"
         case .trainingTime: "A soma da duração dos treinos"
-        case .volume: "Kg × repetições das séries válidas e de falha"
+        case .volume: "Kg × repetições, sem aquecimento e preparatória"
         case .sets: "Séries feitas, sem contar o aquecimento"
         case .reps: "Repetições feitas nas séries"
         case .averageDuration: "Quanto dura um treino, em média"
@@ -252,9 +252,13 @@ enum HistorySummary {
             let caption = count == 1 ? String(localized: "treino") : String(localized: "treinos")
             return HistoryTile(value: "\(count)", unit: nil, caption: caption, spoken: "\(count) \(caption)")
         case .trainingTime:
-            let unit = String(localized: "h \(String(format: "%02ld", minutes % 60))")
             let caption = String(localized: "de treino")
             let spoken = minutes == 0 ? String(localized: "0 minutos") : SessionFormatting.spokenDurationText(Double(minutes) * 60)
+            // "13 min" under an hour, "2 h 45" from there on.
+            guard minutes >= 60 else {
+                return HistoryTile(value: "\(minutes)", unit: "min", caption: caption, spoken: "\(spoken) \(caption)")
+            }
+            let unit = String(localized: "h \(String(format: "%02ld", minutes % 60))")
             return HistoryTile(value: "\(minutes / 60)", unit: unit, caption: caption, spoken: "\(spoken) \(caption)")
         case .volume:
             let tonnes = tonnesText(volumeKg)

@@ -773,6 +773,19 @@ final class WorkoutUITests: IronFlowUITestCase {
         checkTapsNearTheEdges(of: sessionReps, named: "Treino reps", in: app)
     }
 
+    /// All the space between two sets answers: the 4 points below a field are its own, and the 3 above the next one
+    /// are the next one's.
+    @MainActor
+    func testTheSpaceBetweenTheSetsAnswers() throws {
+        continueAfterFailure = false
+        let app = launchOnTab("Treinos", seed: ["workout:Push:Supino Reto (Barra)"])
+        openWorkout(named: "Push", in: app)
+        for identifier in ["workout.set.weight", "workout.set.min", "workout.set.max"] {
+            tapAround(fields(identifier, in: app).element(boundBy: 0), below: 3, in: app)
+            tapAround(fields(identifier, in: app).element(boundBy: 1), above: 2, in: app)
+        }
+    }
+
     /// With the keyboard up, a tap near the edge of the next field moves the focus there and keeps what
     /// was typed in the field left, saved after OK: the load to the minimum in the editor, the load to
     /// the repetitions in the session. Each value has 10 s to show, as in the other waits: one look at the

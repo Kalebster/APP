@@ -15,10 +15,11 @@ enum ToastDuration {
         testSeconds(in: arguments).map { .seconds($0) } ?? standard(for: text)
     }
 
-    /// How long a notice with "Desfazer" stays ("Série 2 apagada"): 5 s, as in the model; in a Debug build
-    /// launched for interface tests, the seconds of `-ui-toast-seconds`, as for the other notices.
-    static func undo(arguments: [String] = ProcessInfo.processInfo.arguments) -> Duration {
-        testSeconds(in: arguments).map { .seconds($0) } ?? .seconds(5)
+    /// How long a notice with "Desfazer" stays ("Série 2 apagada"): 5 s, as in the model, or 20 s with VoiceOver,
+    /// which has to read it and find the button; in a Debug build launched for interface tests, the seconds of
+    /// `-ui-toast-seconds`, as for the other notices.
+    static func undo(withVoiceOver: Bool, arguments: [String] = ProcessInfo.processInfo.arguments) -> Duration {
+        testSeconds(in: arguments).map { .seconds($0) } ?? .seconds(withVoiceOver ? 20 : 5)
     }
 
     /// The seconds of `-ui-toast-seconds`, only in a Debug build launched for interface tests.

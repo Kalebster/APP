@@ -10,7 +10,6 @@ final class OpenTabTap {
 
     /// Goes where the tap that was held would have gone: the first screen of the tab.
     func goToFirstScreen() {
-        provaNote("VOLTA, telas \(controller?.navigationController?.viewControllers.count ?? -1)")
         controller?.navigationController?.popToRootViewController(animated: true)
     }
 }
@@ -68,75 +67,53 @@ private struct OpenTabTapReader: UIViewControllerRepresentable {
         private func takeOver() {
             guard viewIfLoaded?.window != nil, let tabs = tabBarController, tabs.delegate !== answerer else { return }
             // Never one of these after another: only SwiftUI's own is given back.
-            answerer.system = (tabs.delegate as? TabBarAnswerer)?.system ?? tabs.delegate
-            let mine = TabBarAnswerer.ownQuestions.map { answerer.system?.responds(to: $0) == true }
+            if let other = tabs.delegate as? TabBarAnswerer {
+                answerer.system = other.system
+            } else {
+                answerer.system = tabs.delegate
+            }
             tabs.delegate = answerer
             self.tabs = tabs
-            provaNote("ASSUMIU iOS \(UIDevice.current.systemVersion) \(type(of: tabs)) delegate \(String(describing: answerer.system.map { type(of: $0) })) responde tela/aba \(mine) agora \(tabs.delegate === answerer) abas \(tabs.tabs.count) barra \(type(of: tabs.tabBar)) delegate da barra \(String(describing: tabs.tabBar.delegate.map { type(of: $0) })) nav \(String(describing: navigationController.map { type(of: $0) }))")
         }
 
         private func giveBack() {
             guard let tabs, tabs.delegate === answerer else { return }
-            tabs.delegate = answerer.system
-            provaNote("DEVOLVEU")
+            tabs.delegate = answerer.systemDelegate
         }
     }
 }
 
-private final class TabBarAnswerer: NSObject, UITabBarControllerDelegate {
-    /// SwiftUI's own. Read off the main actor only by the two questions of the Objective-C runtime below, which
-    /// UIKit asks on the main thread.
-    nonisolated(unsafe) weak var system: (any UITabBarControllerDelegate)?
+private final class TabBarAnswerer: SystemDelegateStandIn, UITabBarControllerDelegate {
     var onTap: @MainActor () -> Void = {}
+    var systemDelegate: (any UITabBarControllerDelegate)? { system as? any UITabBarControllerDelegate }
 
-    nonisolated static let ownQuestions = [
+    private nonisolated static let ownQuestions = [
         #selector(UITabBarControllerDelegate.tabBarController(_:shouldSelect:)),
         #selector(UITabBarControllerDelegate.tabBarController(_:shouldSelectTab:)),
     ]
 
     nonisolated override func responds(to selector: Selector!) -> Bool {
         guard Self.ownQuestions.contains(selector) else {
-            return super.responds(to: selector) || system?.responds(to: selector) == true
+            return super.responds(to: selector)
         }
         // The one of the two SwiftUI answers, or the first when it answers neither.
         let answered = Self.ownQuestions.filter { system?.responds(to: $0) == true }
         return answered.isEmpty ? selector == Self.ownQuestions.first : answered.contains(selector)
     }
 
-    nonisolated override func forwardingTarget(for selector: Selector!) -> Any? {
-        provaNote("PASSOU \(selector.map(NSStringFromSelector) ?? "?")")
-        return system
-    }
-
     func tabBarController(_ tabs: UITabBarController, shouldSelect screen: UIViewController) -> Bool {
-        provaNote("PERGUNTOU tela, aberta \(screen === tabs.selectedViewController)")
         guard screen !== tabs.selectedViewController else {
             onTap()
             return false
         }
-        return system?.tabBarController?(tabs, shouldSelect: screen) ?? true
+        return systemDelegate?.tabBarController?(tabs, shouldSelect: screen) ?? true
     }
 
     func tabBarController(_ tabs: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
-        provaNote("PERGUNTOU aba \(tab.title), aberta \(tab === tabs.selectedTab)")
         guard tab !== tabs.selectedTab else {
             onTap()
             return false
         }
-        return system?.tabBarController?(tabs, shouldSelectTab: tab) ?? true
-    }
-}
-
-/// Only in the branch prova-correcoes.
-nonisolated func provaNote(_ line: String) {
-    let path = "/tmp/ironflow-prova/aba.log"
-    try? FileManager.default.createDirectory(atPath: "/tmp/ironflow-prova", withIntermediateDirectories: true)
-    guard let data = "\(Date().timeIntervalSince1970) \(line)\n".data(using: .utf8) else { return }
-    if let handle = FileHandle(forWritingAtPath: path) {
-        _ = try? handle.seekToEnd()
-        try? handle.write(contentsOf: data)
-        try? handle.close()
-    } else {
-        FileManager.default.createFile(atPath: path, contents: data)
+        return systemDelegate?.tabBarController?(tabs, shouldSelectTab: tab) ?? true
     }
 }

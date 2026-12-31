@@ -12,9 +12,6 @@ struct TodayMove: Equatable {
     /// the line under the card's title.
     let movedAwayText: String?
 
-    /// Nothing moved and nowhere to move: no ⋯.
-    static let none = TodayMove(swapID: nil, daysToMoveTo: [], movedAwayText: nil)
-
     /// What the card offers today, `today` being its weekday (1 = Monday). `workoutName(_:)` gives the name
     /// of a workout that exists.
     static func resolve(

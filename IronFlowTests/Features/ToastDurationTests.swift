@@ -35,17 +35,28 @@ struct ToastDurationTests {
         #expect(ToastDuration.current(for: short, arguments: ["-ui-testing", "-ui-toast-seconds"]) == .seconds(2.5))
     }
 
-    @Test("A notice with Desfazer stays 5 s unless -ui-testing and a valid -ui-toast-seconds")
+    @Test("A notice with Desfazer stays 5 s, 20 s with VoiceOver, unless -ui-testing and a valid -ui-toast-seconds")
     func undoDuration() {
-        #expect(ToastDuration.undo(arguments: []) == .seconds(5))
-        #expect(ToastDuration.undo(arguments: ["-ui-toast-seconds", "15"]) == .seconds(5))
-        #if DEBUG
-        #expect(ToastDuration.undo(arguments: ["-ui-testing", "-ui-toast-seconds", "15"]) == .seconds(15))
-        #else
-        #expect(ToastDuration.undo(arguments: ["-ui-testing", "-ui-toast-seconds", "15"]) == .seconds(5))
-        #endif
-        for value in ["", "x", "0", "-5", "inf", "nan"] {
-            #expect(ToastDuration.undo(arguments: ["-ui-testing", "-ui-toast-seconds", value]) == .seconds(5))
+        for (isVoiceOverOn, standard) in [(false, Duration.seconds(5)), (true, .seconds(20))] {
+            func undo(_ arguments: [String]) -> Duration {
+                ToastDuration.undo(withVoiceOver: isVoiceOverOn, arguments: arguments)
+            }
+            #expect(undo([]) == standard)
+            #expect(undo(["-ui-toast-seconds", "15"]) == standard)
+            #if DEBUG
+            #expect(undo(["-ui-testing", "-ui-toast-seconds", "15"]) == .seconds(15))
+            #else
+            #expect(undo(["-ui-testing", "-ui-toast-seconds", "15"]) == standard)
+            #endif
+            for value in ["", "x", "0", "-5", "inf", "nan"] {
+                #expect(undo(["-ui-testing", "-ui-toast-seconds", value]) == standard)
+            }
         }
+    }
+
+    @Test("VoiceOver reads that the change can be undone")
+    func undoAnnouncement() {
+        #expect(UndoMessage("Série 2 apagada").announcement == "Série 2 apagada. Dá para desfazer.")
+        #expect(UndoMessage("Série 2 copiada abaixo").announcement == "Série 2 copiada abaixo. Dá para desfazer.")
     }
 }

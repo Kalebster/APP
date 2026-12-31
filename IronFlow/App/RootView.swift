@@ -48,7 +48,6 @@ struct RootView: View {
         Binding {
             selectedTab
         } set: { tab in
-            provaNote("ESCOLHA \(tab), aberta \(tab == selectedTab)")
             if tab != selectedTab {
                 switch tab {
                 case .home: PerformanceTrace.begin(.home)

@@ -134,6 +134,51 @@ final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
         return app
     }
 
+    /// The last ✓ of an exercise: its card closes and the sets below it move up, under the finger. The second tap
+    /// marks none of them; anything but a ✓ answers at once, and a little later the ✓s do again.
+    @MainActor
+    func testFinishingAnExerciseMarksNoSetUnderIt() throws {
+        continueAfterFailure = false
+        let app = startPush()
+        let checks = all("session.set.check", in: app)
+        for index in 0..<4 {
+            checks.element(boundBy: index).tap()
+            XCTAssertTrue(waitForProgress(index + 1, of: 14, in: app), "Progress: \(element("session.progress", in: app).label)")
+        }
+        let last = checks.element(boundBy: 4)
+        XCTAssertTrue(waitUntilSettled(last), "The last set is not in place")
+        tapRepeatedly(last, times: 5)
+        let done = app.buttons["session.exercise.done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "The finished exercise did not close")
+        // The closed card opens while the ✓s still wait.
+        let close = app.buttons["session.exercise.close"]
+        tap(done, in: app, until: { close.exists }, "The closed card did not open at once")
+        XCTAssertTrue(waitForProgress(5, of: 14, in: app), "Progress after the double tap: \(element("session.progress", in: app).label)")
+        close.tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "The card did not close")
+
+        let next = checks.element(boundBy: 0)
+        XCTAssertTrue(waitUntilSettled(next), "The next set is not in place")
+        tapThePlace(middle(of: next), in: app, until: {
+            element("session.progress", in: app).label.hasPrefix("6 de 14 séries")
+        }, "The ✓s never answered again")
+    }
+
+    /// A day of "Sua semana" marked by the first tap: the second one does not ask to unmark it. A little later the
+    /// same day asks.
+    @MainActor
+    func testMarkingADayAsksNothing() throws {
+        continueAfterFailure = false
+        let app = launchOnHome(extraArguments: longShield)
+        let today = element("home.week.today", in: app)
+        XCTAssertTrue(waitUntilSettled(today), "Sua semana not shown")
+        tapRepeatedly(today)
+        XCTAssertTrue(waitForLabel(of: today, containing: "marcado como feito fora do app"), "Today: \(today.label)")
+        let question = app.staticTexts["Desmarcar este dia?"]
+        XCTAssertTrue(staysAway(question), "The double tap asked to unmark the day")
+        tapThePlace(middle(of: today), in: app, until: { question.exists }, "The day never answered again")
+    }
+
     /// Drags a set of the session sideways until it stays open with its button in view.
     @MainActor
     private func openSet(_ index: Int, by distance: CGFloat, showing button: XCUIElement, in app: XCUIApplication) {

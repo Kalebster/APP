@@ -48,8 +48,9 @@ struct SummaryIndicatorLoader {
             case .streak:
                 values[metric] = try SummaryIndicators.streak(weeks: known.planGoal > 0 ? streakWeeks(currentGoal: known.planGoal) : nil)
             case .weekVolume:
-                let sets = try sessionsOfTheWeek().flatMap { $0.exercises.flatMap(\.setLogs) }
-                values[metric] = SummaryIndicators.weekVolume(kg: SessionProgress.volumeKg(of: sets))
+                // What each session recorded, as the Histórico: an exercise changed later never changes a workout done.
+                let kilograms = try sessionsOfTheWeek().reduce(0.0) { $0 + $1.volumeKg }
+                values[metric] = SummaryIndicators.weekVolume(kg: kilograms)
             case .weekTime:
                 let seconds = try sessionsOfTheWeek().reduce(0.0) { $0 + ($1.duration ?? 0) }
                 values[metric] = SummaryIndicators.weekTime(seconds: seconds)

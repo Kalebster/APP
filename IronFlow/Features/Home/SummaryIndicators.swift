@@ -123,7 +123,7 @@ enum SummaryIndicators {
             value: number,
             unit: nil,
             caption: String(localized: "kg na semana"),
-            line: String(localized: "Só séries válidas e de falha"),
+            line: String(localized: "Sem aquecimento e preparatória"),
             spoken: String(localized: "\(number) kg na semana")
         )
     }

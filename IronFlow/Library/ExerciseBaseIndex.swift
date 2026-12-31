@@ -26,11 +26,6 @@ enum ExerciseBaseIndex {
         byChoice[Choice(base: base, option: option, variation: variation)]
     }
 
-    /// The base of a library exercise, by its key.
-    static func base(ofKey key: String) -> ExerciseBase? {
-        DefaultExerciseLibrary.byKey[key].flatMap { bases[$0.base] }
-    }
-
     /// The equipment the equipment filter finds a base by: that of its common combinations.
     static let filterEquipment: [String: Set<Equipment>] = Dictionary(uniqueKeysWithValues: ExerciseBaseLibrary.all.map { base in
         (base.name, Set(base.common.map(\.equipment)))

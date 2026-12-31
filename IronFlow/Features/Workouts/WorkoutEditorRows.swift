@@ -272,10 +272,18 @@ struct PlannedSetColumns: View {
 
 /// One planned set in the editor: its number in the colors of its type (a tap opens the set type sheet),
 /// the load and the repetitions, minimum "a" maximum. In one line, or in two with the accessibility
-/// text sizes; with a rest of its own, "Descanso 3:00" below them. The typed values are kept by the editor (`text`), never here.
+/// text sizes; with a rest of its own, "Descanso 3:00" below them. The typed values are kept by the editor
+/// (`text`), never here.
+///
+/// 39 points from one set to the next leave no room for 44 to the touch, so all of the space answers: a field takes
+/// the 3 points above it and the 4 below; "Descanso 3:00", the 34 between two fields.
 struct PlannedSetRow: View {
     let number: Int
     let plannedSet: PlannedSet
+    /// Whether the set above has a rest of its own, whose line answers down to this set's fields.
+    let isBelowRestLine: Bool
+    /// Whether "+ Adicionar série", which answers on its own 44 points, comes below.
+    let isLast: Bool
     let text: @MainActor (PlannedSetField) -> Binding<String>
     let focusedField: FocusState<PlannedSetField?>.Binding
     let onChooseType: @MainActor () -> Void
@@ -288,7 +296,8 @@ struct PlannedSetRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        VStack(spacing: 0) {
+        let hasRestLine = plannedSet.restSeconds != nil
+        return VStack(spacing: 0) {
             values
             if let seconds = plannedSet.restSeconds {
                 restLine(seconds)
@@ -296,15 +305,20 @@ struct PlannedSetRow: View {
             }
         }
         // 39 from one set to the next, as in the model: the field of 32, 2 above and below it, and the 3
-        // between the rows of the card.
-        .padding(.top, 3)
-        .padding(.bottom, 4)
+        // between the rows of the card. Those 3 are in the row of a rest line above, which answers there: a touch
+        // never goes from a row to the next.
+        .padding(.top, spaceAbove)
+        .padding(.bottom, hasRestLine ? spaceBelowRestLine : 4)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("workout.set")
     }
 
-    /// "⏱ Descanso 3:00" or "⏱ Sem timer depois desta série", 3 below the fields and 4 above the end of the row,
-    /// as in the model. Its 44 points to the touch go up behind the fields, which answer where both are.
+    private var spaceAbove: CGFloat { isBelowRestLine ? 0 : 3 }
+
+    private var spaceBelowRestLine: CGFloat { isLast ? 4 : 7 }
+
+    /// "⏱ Descanso 3:00" or "⏱ Sem timer depois desta série", 3 below the fields and 7 above the next ones, as in
+    /// the model. It answers on all of that; behind the fields too, which answer where both are.
     private func restLine(_ seconds: Int) -> some View {
         Button(action: onChooseRest) {
             HStack(spacing: 5) {
@@ -319,12 +333,12 @@ struct PlannedSetRow: View {
             // 52 from the card's edge: the number's column and the space after it.
             .padding(.leading, numberWidth + PlannedSetRowMetrics.spacing + 4)
             .padding(.top, 3 + 13)
-            .padding(.bottom, 4)
+            .padding(.bottom, spaceBelowRestLine)
             .contentShape(Rectangle())
         }
         .buttonStyle(PrototypeButtonStyle())
         .padding(.top, -13)
-        .padding(.bottom, -4)
+        .padding(.bottom, -spaceBelowRestLine)
         .accessibilityLabel(Text("Série \(number): descanso \(RestDuration.spokenText(seconds))"))
         .accessibilityHint(Text("Toque para mudar"))
         .accessibilityIdentifier("workout.set.rest")
@@ -405,6 +419,13 @@ struct PlannedSetRow: View {
             // the last 4 points on the right gave the focus to the next field (measured).
             .contentShape(Rectangle())
             .onTapGesture {
+                focusedField.wrappedValue = field
+            }
+            // In one line only: in two, the fields are taller than 44.
+            .answersAround(
+                above: dynamicTypeSize.isAccessibilitySize ? 0 : spaceAbove,
+                below: dynamicTypeSize.isAccessibilitySize || plannedSet.restSeconds != nil ? 0 : 4
+            ) {
                 focusedField.wrappedValue = field
             }
             .accessibilityLabel(label)

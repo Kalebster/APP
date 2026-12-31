@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       partes: ${{ steps.ler.outputs.partes }}
-      otimizado: ${{ steps.ler.outputs.otimizado }}
+      codigos: ${{ steps.ler.outputs.codigos }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,13 +36,18 @@ jobs:
               "27.2": {"imagem": "xcode-27", "xcode": "27.3", "build": "27C47"},
               "26.5": {"imagem": "macos-26", "xcode": "26.6", "build": "17F113"},
           }
-          parts = [{**machines[part["ios"]], **part, "testes": " ".join(part["testes"])} for part in chosen["partes"]]
+          parts = [{"codigo": "depois", **machines[part["ios"]], **part, "testes": " ".join(part["testes"])} for part in chosen["partes"]]
           print("partes=" + json.dumps(parts))
-          print("otimizado=" + ("sim" if chosen.get("otimizado") else ""))
+          print("codigos=" + json.dumps(sorted({part["codigo"] for part in parts})))
           PY
 
   compilar:
+    name: compilar (${{ matrix.codigo }})
     needs: escolher
+    strategy:
+      fail-fast: false
+      matrix:
+        codigo: ${{ fromJSON(needs.escolher.outputs.codigos) }}
     runs-on: xcode-27
     timeout-minutes: 45
     env:
@@ -54,11 +59,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # "antes": the app as it is in main, with the new interface tests.
+      - if: ${{ startsWith(matrix.codigo, 'antes') }}
+        run: |
+          git fetch -q --depth 1 origin 69746cfe38f973cbdf760f34ea285abfb0ae659a
+          rm -rf IronFlow IronFlowTests
+          git checkout -q FETCH_HEAD -- IronFlow IronFlowTests
+      - run: cp ci/prova-testes/*.swift IronFlowTests/
       - run: ci/select-xcode.sh
       - run: xcrun simctl list devices available
       - name: Build for testing
         env:
-          OTIMIZADO: ${{ needs.escolher.outputs.otimizado }}
+          OTIMIZADO: ${{ endsWith(matrix.codigo, 'otimizado') && 'sim' || '' }}
         run: |
           set -euo pipefail
           mkdir -p build/diagnostics
@@ -70,14 +82,15 @@ jobs:
       - run: tar -czf build/products.tgz -C "$DERIVED_DATA_PATH/Build" Products
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: products
+          name: products-${{ matrix.codigo }}
           path: build/products.tgz
           compression-level: 0
           retention-days: 1
 
   rodar:
-    name: ${{ matrix.parte.nome }} (iOS ${{ matrix.parte.ios }})
+    name: ${{ matrix.parte.nome }} (iOS ${{ matrix.parte.ios }}, ${{ matrix.parte.codigo }})
     needs: [escolher, compilar]
+    if: ${{ !cancelled() && needs.escolher.result == 'success' }}
     runs-on: ${{ matrix.parte.imagem }}
     timeout-minutes: 100
     strategy:
@@ -103,7 +116,7 @@ jobs:
         run: ci/create-simulator.sh
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: products
+          name: products-${{ matrix.parte.codigo }}
           path: build/package
       - run: tar -xzf build/package/products.tgz -C build/package && rm build/package/products.tgz
       - run: ci/boot-simulator.sh
@@ -145,7 +158,7 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
-          name: fotos-${{ strategy.job-index }}
+          name: fotos-${{ matrix.parte.codigo }}-${{ strategy.job-index }}
           path: build/screenshots
           if-no-files-found: warn
           retention-days: 7
@@ -177,7 +190,9 @@ jobs:
             mkdir -p "publish/$GITHUB_REF_NAME"
             find fotos -name '*.png' | while read -r file; do
               name="$(basename "$file" .png | sed -E 's/_[0-9]+_[0-9A-F-]{36}$//')"
-              cp "$file" "publish/$GITHUB_REF_NAME/$name.png"
+              part="$(echo "$file" | cut -d/ -f2)"
+              mkdir -p "publish/$GITHUB_REF_NAME/$part"
+              cp "$file" "publish/$GITHUB_REF_NAME/$part/$name.png"
             done
             ls "publish/$GITHUB_REF_NAME"
             git -C publish checkout -q --orphan next

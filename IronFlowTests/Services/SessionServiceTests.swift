@@ -1261,9 +1261,8 @@ struct SessionServiceTests {
         #expect(LastPerformance.previousSets(for: [bench.id], in: [finished], excluding: nil)[bench.id] == [PreviousSet(weightKg: 20, reps: 10)])
     }
 
-    @Test("The last time reads the finished sessions 20 at a time, the most recent first, until every exercise is found, however far back")
-    func lastTimeInBatches() throws {
-        #expect(SessionService.lastPerformanceBatchSize == 20)
+    @Test("The last time is found however far back it is")
+    func lastTimeFarBack() throws {
         // The oldest has both exercises; each of the 45 after it only the bench press, heavier each time.
         try finishedSession { bench, curl in
             try harness.sessions.completeSet(bench[0], weightKg: 10, reps: 10)
@@ -1277,7 +1276,7 @@ struct SessionServiceTests {
         let current = try harness.sessions.startSession(from: workout)
 
         let last = try harness.sessions.lastPerformances(for: current)
-        // The bench press from the first batch; the curl from the third, the oldest session.
+        // The bench press from the last session; the curl from the oldest.
         #expect(last[bench.id] == [PreviousSet(weightKg: 55, reps: 10)])
         #expect(last[curl.id] == [PreviousSet(weightKg: 8, reps: 12)])
     }

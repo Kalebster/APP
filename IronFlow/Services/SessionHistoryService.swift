@@ -85,6 +85,8 @@ struct SessionHistoryService {
             kept.append(performed)
         }
         SortIndexing.renumber(kept, at: timestamp)
+        // A "bi-set" left with one exercise is no group any more; a "tri-set" left with two is a "bi-set".
+        ExerciseGroups.settle(kept, at: timestamp)
 
         session.updatedAt = timestamp
         SessionTotals(finished: done).record(in: session)
