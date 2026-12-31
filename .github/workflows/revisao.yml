@@ -149,7 +149,7 @@ jobs:
             -project IronFlow.xcodeproj -scheme IronFlow -configuration Debug \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
             -derivedDataPath "$DERIVED_DATA_PATH" -resultBundlePath "$UNIT_RESULT_BUNDLE_PATH" \
-            -only-testing:IronFlowTests/ReviewProofTests -only-testing:IronFlowTests/SummaryIndicatorsTests \
+            -only-testing:IronFlowTests/ReviewProofTests -only-testing:IronFlowTests/ReviewFuzzTests -only-testing:IronFlowTests/SummaryIndicatorsTests \
             CODE_SIGNING_ALLOWED=NO > build/unit-test.log 2>&1
           grep -aE "MEDIDA|✘|recorded an issue|Test run" build/unit-test.log | cut -c1-500 | head -40
       - name: Measure
