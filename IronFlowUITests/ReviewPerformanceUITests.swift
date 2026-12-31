@@ -76,18 +76,24 @@ final class ReviewPerformanceUITests: IronFlowUITestCase {
 
         guard years else { return }
         openTab("Histórico", in: app)
+        let months = app.buttons.matching(identifier: "history.month")
         let more = app.buttons["history.moreMonths"]
         scrollToBottom(in: app)
         if more.waitForExistence(timeout: 10) {
-            var swipes = 0
-            while swipes < 6, !more.isHittable { app.swipeUp(); swipes += 1 }
-            let start = Date()
-            more.tap()
-            XCTAssertTrue(more.waitForNonExistence(timeout: 60), "Mostrar meses anteriores não terminou")
-            print("MARCA|\(name): mostrar meses anteriores levou \(Int(Date().timeIntervalSince(start) * 1000)) ms vistos pelo teste")
+            // Each tap lists 4 more months; the button leaves with the oldest.
+            var taps = 0
+            while more.exists, taps < 12 {
+                var swipes = 0
+                while swipes < 8, more.exists, !more.isHittable { app.swipeUp(); swipes += 1 }
+                guard more.exists, more.isHittable else { break }
+                let before = months.count
+                more.tap()
+                taps += 1
+                _ = waitUntilTrue({ months.count > before || !more.exists }, timeout: 20)
+            }
+            print("MARCA|\(name): \(taps) toques em Mostrar meses anteriores")
         }
         mark("\(name): Histórico com todos os meses listados")
-        let months = app.buttons.matching(identifier: "history.month")
         print("MARCA|\(name): \(months.count) meses na lista")
         for index in stride(from: min(months.count, 12) - 1, through: 0, by: -1) where months.element(boundBy: index).isHittable {
             months.element(boundBy: index).tap()

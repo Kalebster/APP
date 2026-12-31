@@ -24,6 +24,15 @@ struct ReviewProofTests {
         #expect(kept == [79, 80])
     }
 
+    /// In a file the CI shows: what a test prints is not in the log when the tests run in a clone of the simulator.
+    private static func report(_ line: String) {
+        print(line)
+        try? FileManager.default.createDirectory(atPath: "/tmp/ironflow-revisao", withIntermediateDirectories: true)
+        let url = URL(filePath: "/tmp/ironflow-revisao/unidade.txt")
+        let before = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        try? (before + line + "\n").write(to: url, atomically: true, encoding: .utf8)
+    }
+
     /// 3 years of 4 workouts a week, of 8 workouts in turn, each with 10 exercises of 4 sets: 80 exercises done.
     private static func makeHistory(at url: URL) throws {
         let container = try ModelContainerFactory.makePersistent(at: url)
@@ -74,7 +83,7 @@ struct ReviewProofTests {
                 try work(container.mainContext)
                 again.append(start.duration(to: clock.now))
             }
-            print("MEDIDA|\(name)|primeira vez \(first.sorted()[1])|de novo \(again.sorted()[1])")
+            Self.report("MEDIDA|\(name)|primeira vez \(first.sorted()[1])|de novo \(again.sorted()[1])")
         }
         try median("Aba Exercícios, 80 exercícios feitos: última data") { _ = try ExerciseLastDone.read(in: $0) }
 

@@ -151,7 +151,11 @@ jobs:
             -derivedDataPath "$DERIVED_DATA_PATH" -resultBundlePath "$UNIT_RESULT_BUNDLE_PATH" \
             -only-testing:IronFlowTests/ReviewProofTests -only-testing:IronFlowTests/ReviewFuzzTests -only-testing:IronFlowTests/SummaryIndicatorsTests \
             CODE_SIGNING_ALLOWED=NO > build/unit-test.log 2>&1
-          grep -aE "MEDIDA|✘|recorded an issue|Test run" build/unit-test.log | cut -c1-500 | head -40
+          status=$?
+          grep -aE "MEDIDA|✘|recorded an issue|Test run|Test [Cc]ase .*(passed|failed)|error: " build/unit-test.log | cut -c1-500 | head -80
+          cat /tmp/ironflow-revisao/unidade.txt || true
+          echo "== últimas linhas"; tail -15 build/unit-test.log | cut -c1-300
+          exit "$status"
       - name: Measure
         id: tests
         run: |
