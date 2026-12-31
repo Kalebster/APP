@@ -283,7 +283,9 @@ extension XCTestCase {
     @MainActor
     func waitForLabel(of element: XCUIElement, containing text: String) -> Bool {
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", text), object: element)
-        return XCTWaiter().wait(for: [expectation], timeout: 10) == .completed
+        // On a slow machine one reading alone took 9,3 s, and the time ended with the next one under way: what the
+        // screen shows then still counts.
+        return XCTWaiter().wait(for: [expectation], timeout: 10) == .completed || (element.exists && element.label.contains(text))
     }
 
     /// Waits for the notice at the top of the screen to read `text`, looking every tenth of a second. Every
@@ -339,7 +341,8 @@ extension XCTestCase {
     @MainActor
     func waitForLabel(of element: XCUIElement, toBe label: String, timeout: TimeInterval = 10) -> Bool {
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: element)
-        return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
+        // As in `waitForLabel(of:containing:)`: what the screen shows when the time ends still counts.
+        return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed || (element.exists && element.label == label)
     }
 
     /// The button `label` of the confirmation whose title starts with `title`, once that confirmation is
@@ -522,7 +525,9 @@ extension XCTestCase {
                 if attempt > 1, done() {
                     return true
                 }
-                guard Date() < deadline else {
+                // As in `waitUntilSettled`: past the deadline, an element that was in place in every reading so far still
+                // gets the readings that are missing. On a slow machine each one took 5 to 16 s.
+                guard Date() < deadline || ((1..<3).contains(frames.count) && frames.allSatisfy { $0 == frames[0] }) else {
                     XCTFail("\(failure) (\(element.description) not within reach and in place)", file: file, line: line)
                     return false
                 }

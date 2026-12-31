@@ -1,29 +1,13 @@
 {
   "partes": [
     {
-      "nome": "aba",
-      "ios": "27.2",
+      "nome": "aba e novos-1",
+      "ios": "26.5",
+      "codigo": "depois",
       "testes": [
         "IronFlowUITests/OpenTabTapUITests",
         "IronFlowUITests/SessionScreenUITests/testFinishedExerciseClosesAndOpens",
-        "IronFlowUITests/WorkoutUITests/testAValueThatCannotBeSavedIsReported"
-      ]
-    },
-    {
-      "nome": "aba",
-      "ios": "26.5",
-      "testes": [
-        "IronFlowUITests/OpenTabTapUITests",
-        "IronFlowUITests/TypedValueUITests",
-        "IronFlowUITests/NewWorkoutUITests",
-        "IronFlowUITests/NoteUITests/testDraggingTheNoteAwayAsksOnceItChanged",
-        "IronFlowUITests/DoubleTapUITests/testFinishingAnExerciseMarksNoSetUnderIt"
-      ]
-    },
-    {
-      "nome": "novos-1",
-      "ios": "27.2",
-      "testes": [
+        "IronFlowUITests/WorkoutUITests/testAValueThatCannotBeSavedIsReported",
         "IronFlowUITests/TypedValueUITests",
         "IronFlowUITests/NewWorkoutUITests",
         "IronFlowUITests/NoteUITests/testDraggingTheNoteAwayAsksOnceItChanged",
@@ -33,7 +17,8 @@
     },
     {
       "nome": "novos-2",
-      "ios": "27.2",
+      "ios": "26.5",
+      "codigo": "depois",
       "testes": [
         "IronFlowUITests/ExerciseGroupUITests/testTheRoundsOfABiSet",
         "IronFlowUITests/SessionScreenUITests/testRemovingSetsAndExercises",
@@ -46,24 +31,36 @@
     },
     {
       "nome": "unidade",
-      "ios": "27.2",
+      "ios": "26.5",
+      "codigo": "depois",
       "testes": [
         "IronFlowTests"
       ]
     },
     {
-      "nome": "nota-inteira",
+      "nome": "aba",
       "ios": "27.2",
-      "aparelho": "iPhone SE (3rd generation)",
+      "codigo": "depois",
       "testes": [
-        "IronFlowUITests/ScreenSizeUITests/testTheSessionWithTheLargestText"
+        "IronFlowUITests/OpenTabTapUITests",
+        "IronFlowUITests/SessionScreenUITests/testFinishedExerciseClosesAndOpens",
+        "IronFlowUITests/WorkoutUITests/testAValueThatCannotBeSavedIsReported"
+      ]
+    },
+    {
+      "nome": "medida",
+      "ios": "27.2",
+      "codigo": "depois-otimizado",
+      "testes": [
+        "IronFlowTests/LastTimeMeasureTests"
       ]
     },
     {
       "nome": "novos-1",
-      "ios": "27.2",
+      "ios": "26.5",
       "codigo": "antes",
       "testes": [
+        "IronFlowUITests/OpenTabTapUITests",
         "IronFlowUITests/TypedValueUITests",
         "IronFlowUITests/NewWorkoutUITests",
         "IronFlowUITests/NoteUITests/testDraggingTheNoteAwayAsksOnceItChanged",
@@ -73,7 +70,7 @@
     },
     {
       "nome": "novos-2",
-      "ios": "27.2",
+      "ios": "26.5",
       "codigo": "antes",
       "testes": [
         "IronFlowUITests/ExerciseGroupUITests/testTheRoundsOfABiSet",
@@ -86,20 +83,38 @@
       ]
     },
     {
-      "nome": "nota-inteira",
-      "ios": "27.2",
-      "codigo": "antes",
-      "aparelho": "iPhone SE (3rd generation)",
+      "nome": "nota inteira",
+      "ios": "26.5",
+      "codigo": "depois",
       "testes": [
         "IronFlowUITests/ScreenSizeUITests/testTheSessionWithTheLargestText"
+      ],
+      "aparelho": "iPhone SE (3rd generation)"
+    },
+    {
+      "nome": "novos-1",
+      "ios": "27.2",
+      "codigo": "depois",
+      "testes": [
+        "IronFlowUITests/TypedValueUITests",
+        "IronFlowUITests/NewWorkoutUITests",
+        "IronFlowUITests/NoteUITests/testDraggingTheNoteAwayAsksOnceItChanged",
+        "IronFlowUITests/DoubleTapUITests/testFinishingAnExerciseMarksNoSetUnderIt",
+        "IronFlowUITests/DoubleTapUITests/testMarkingADayAsksNothing"
       ]
     },
     {
-      "nome": "medida",
+      "nome": "novos-2",
       "ios": "27.2",
-      "codigo": "depois-otimizado",
+      "codigo": "depois",
       "testes": [
-        "IronFlowTests/LastTimeMeasureTests"
+        "IronFlowUITests/ExerciseGroupUITests/testTheRoundsOfABiSet",
+        "IronFlowUITests/SessionScreenUITests/testRemovingSetsAndExercises",
+        "IronFlowUITests/SetSwipeUITests/testSwipeWithTheLargestText",
+        "IronFlowUITests/ExerciseDetailUITests/testLargeTextKeepsTheScreenReadable",
+        "IronFlowUITests/WorkoutUITests/testTheSpaceBetweenTheSetsAnswers",
+        "IronFlowUITests/OwnRestUITests/testRestOfOneSetInTheEditor",
+        "IronFlowUITests/HistoryEditUITests/testTheFieldsOfTheCorrectionAnswerOn44Points"
       ]
     },
     {
@@ -109,6 +124,15 @@
       "testes": [
         "IronFlowTests/LastTimeMeasureTests"
       ]
+    },
+    {
+      "nome": "nota inteira",
+      "ios": "27.2",
+      "codigo": "depois",
+      "testes": [
+        "IronFlowUITests/ScreenSizeUITests/testTheSessionWithTheLargestText"
+      ],
+      "aparelho": "iPhone SE (3rd generation)"
     }
   ]
 }

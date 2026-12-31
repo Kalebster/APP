@@ -22,7 +22,6 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       partes: ${{ steps.ler.outputs.partes }}
-      codigos: ${{ steps.ler.outputs.codigos }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,59 +37,11 @@ jobs:
           }
           parts = [{"codigo": "depois", **machines[part["ios"]], **part, "testes": " ".join(part["testes"])} for part in chosen["partes"]]
           print("partes=" + json.dumps(parts))
-          print("codigos=" + json.dumps(sorted({part["codigo"] for part in parts})))
           PY
-
-  compilar:
-    name: compilar (${{ matrix.codigo }})
-    needs: escolher
-    strategy:
-      fail-fast: false
-      matrix:
-        codigo: ${{ fromJSON(needs.escolher.outputs.codigos) }}
-    runs-on: xcode-27
-    timeout-minutes: 45
-    env:
-      XCODE_PATH: /Applications/Xcode_27.3.app
-      XCODE_VERSION: "27.3"
-      XCODE_BUILD: 27C47
-      SIMULATOR_DESTINATION: "platform=iOS Simulator,arch=arm64,name=iPhone 17,OS=27.2"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # "antes": the app as it is in main, with the new interface tests.
-      - if: ${{ startsWith(matrix.codigo, 'antes') }}
-        run: |
-          git fetch -q --depth 1 origin 69746cfe38f973cbdf760f34ea285abfb0ae659a
-          rm -rf IronFlow IronFlowTests
-          git checkout -q FETCH_HEAD -- IronFlow IronFlowTests
-      - run: cp ci/prova-testes/*.swift IronFlowTests/
-      - run: ci/select-xcode.sh
-      - run: xcrun simctl list devices available
-      - name: Build for testing
-        env:
-          OTIMIZADO: ${{ endsWith(matrix.codigo, 'otimizado') && 'sim' || '' }}
-        run: |
-          set -euo pipefail
-          mkdir -p build/diagnostics
-          options=()
-          if [ -n "$OTIMIZADO" ]; then options=(SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule); fi
-          ci/build-for-testing.sh "${options[@]+"${options[@]}"}" > build/saida.log 2>&1 || status=$?
-          grep -aE "(error|warning): |BUILD|TEST BUILD" build/saida.log | sort -u | cut -c1-600 | head -80 || true
-          exit "${status:-0}"
-      - run: tar -czf build/products.tgz -C "$DERIVED_DATA_PATH/Build" Products
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: products-${{ matrix.codigo }}
-          path: build/products.tgz
-          compression-level: 0
-          retention-days: 1
 
   rodar:
     name: ${{ matrix.parte.nome }} (iOS ${{ matrix.parte.ios }}, ${{ matrix.parte.codigo }})
-    needs: [escolher, compilar]
-    if: ${{ !cancelled() && needs.escolher.result == 'success' }}
+    needs: escolher
     runs-on: ${{ matrix.parte.imagem }}
     timeout-minutes: 100
     strategy:
@@ -114,11 +65,26 @@ jobs:
         env:
           DEVICE_NAME: ${{ matrix.parte.aparelho }}
         run: ci/create-simulator.sh
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          name: products-${{ matrix.parte.codigo }}
-          path: build/package
-      - run: tar -xzf build/package/products.tgz -C build/package && rm build/package/products.tgz
+      # "antes": the app as it is in main, with the new interface tests.
+      - if: ${{ startsWith(matrix.parte.codigo, 'antes') }}
+        run: |
+          git fetch -q --depth 1 origin 69746cfe38f973cbdf760f34ea285abfb0ae659a
+          rm -rf IronFlow IronFlowTests
+          git checkout -q FETCH_HEAD -- IronFlow IronFlowTests
+      - if: ${{ endsWith(matrix.parte.codigo, 'otimizado') }}
+        run: cp ci/prova-testes/*.swift IronFlowTests/
+      - name: Build for testing
+        env:
+          OTIMIZADO: ${{ endsWith(matrix.parte.codigo, 'otimizado') && 'sim' || '' }}
+        run: |
+          set -euo pipefail
+          mkdir -p build/diagnostics
+          options=()
+          if [ -n "$OTIMIZADO" ]; then options=(SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule); fi
+          ci/build-for-testing.sh "${options[@]+"${options[@]}"}" > build/saida.log 2>&1 || status=$?
+          grep -aE "(error|warning): |BUILD|TEST BUILD" build/saida.log | sort -u | cut -c1-600 | head -80 || true
+          exit "${status:-0}"
+      - run: mkdir -p build/package && mv "$DERIVED_DATA_PATH/Build/Products" build/package/Products
       - run: ci/boot-simulator.sh
       - name: Warm up simulator
         continue-on-error: true
