@@ -337,7 +337,7 @@ struct ExerciseListView: View {
     /// back from a screen over it): the icon of a base and the combination its screen opens on.
     private func readUsage() {
         do {
-            lastDone = try ExerciseLastDone.read(in: context)
+            lastDone = try PerformanceTrace.part("Aba Exercícios · última data") { try ExerciseLastDone.read(in: context) }
             hiddenKeys = try LibraryRecords.hiddenKeys(in: context)
         } catch {
             errorMessage = UserFacingError.message(for: error)

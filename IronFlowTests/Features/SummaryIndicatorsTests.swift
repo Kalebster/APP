@@ -341,6 +341,23 @@ struct SummaryIndicatorsTests {
         #expect(values[.weekTime]?.value == "1h43")
     }
 
+    @Test("PROVA kg da semana: the week's kg follow what was recorded, as the Histórico, after the exercise becomes a Graviton")
+    func weekVolumeFollowsTheRecord() throws {
+        let monday = finished("Push", at: Self.moment(2026, 10, 26, 18, 0), minutes: 40)
+        addSet(to: monday, kg: 40, reps: 10, type: .working)
+        let exercise = Exercise(name: "Puxada na placa", muscleGroup: .back, isCustom: true)
+        context.insert(exercise)
+        monday.exercises.first?.exercise = exercise
+        SessionTotals(of: monday).record(in: monday)
+        try context.save()
+        exercise.equipment = .machine
+        exercise.machineType = .graviton
+        try context.save()
+        let values = try loader().values(for: [.weekVolume], known: .init(latestWeightKg: nil, profile: nil, planGoal: 0))
+        #expect(monday.volumeKg == 400)
+        #expect(values[.weekVolume]?.value == "400")
+    }
+
     @Test("The last workout is the finished session that started last; a free one is a Treino livre")
     func lastWorkoutFromTheStore() throws {
         finished("Pernas", at: Self.moment(2026, 10, 20, 18, 0))

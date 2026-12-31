@@ -133,6 +133,26 @@ enum PerformanceTrace {
         FrameTicker.once(action)
     }
 
+    // MARK: - Review (only in the branch prova-revisao)
+
+    private static var marks: [String: ContinuousClock.Instant] = [:]
+
+    static func mark(_ name: String) {
+        guard isReporting else { return }
+        marks[name] = .now
+    }
+
+    static func markEndsAtNextFrame(_ name: String, as shown: String? = nil) {
+        guard isReporting, let start = marks.removeValue(forKey: name) else { return }
+        FrameTicker.once {
+            report("Medição|\(shown ?? name)\(nameSuffix)|\(milliseconds(start.duration(to: .now)))")
+        }
+    }
+
+    static func say(_ line: String) {
+        report(line)
+    }
+
     // MARK: - Scrolling
 
     /// Watches the frames while a scroll view of `screen` scrolls, from when it starts moving to when it

@@ -593,7 +593,10 @@ struct SessionView: View {
     /// sets show "—" and suggest the plan; the session itself is not affected.
     private func loadLastPerformances() {
         do {
-            lastPerformances = try service.lastPerformances(for: session)
+            lastPerformances = try PerformanceTrace.part("Última vez") { try service.lastPerformances(for: session) }
+            let wanted = Set(session.exercises.compactMap { $0.exercise?.id }).count
+            PerformanceTrace.say("Nota|Última vez|\(lastPerformances.count) de \(wanted) exercícios achados")
+            PerformanceTrace.markEndsAtNextFrame("Iniciar treino")
         } catch {
             lastPerformances = [:]
             sessionLogger.error("Última vez could not be read: \(String(describing: error), privacy: .private)")
@@ -1060,7 +1063,7 @@ struct SessionView: View {
         )
         let planUpdate = PlanUpdate.offer(for: session)
         do {
-            try service.finishSession(session, endingAt: end)
+            try PerformanceTrace.part("Concluir treino · gravar") { try service.finishSession(session, endingAt: end) }
             isClosed = true
             rest.stop()
             rootFeedback?.show(saved)

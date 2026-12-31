@@ -89,6 +89,9 @@ struct SessionHistoryService {
         session.updatedAt = timestamp
         SessionTotals(finished: done).record(in: session)
         try context.saveOrRollback()
+        #if DEBUG
+        ReviewProbe.note("CORRIGIU|\(session.id.uuidString)")
+        #endif
     }
 
     /// Deletes the finished session, with its performed exercises and their sets, once the person
@@ -98,8 +101,14 @@ struct SessionHistoryService {
     /// nothing deleted.
     func delete(_ session: Session) throws {
         try ensureFinished(session)
+        #if DEBUG
+        let reviewID = session.id.uuidString
+        #endif
         context.delete(session)
         try context.saveOrRollback()
+        #if DEBUG
+        ReviewProbe.note("APAGOU|\(reviewID)")
+        #endif
     }
 
     // MARK: - Private

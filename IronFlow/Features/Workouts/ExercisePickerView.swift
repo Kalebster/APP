@@ -371,7 +371,7 @@ struct ExercisePickerView: View {
     private func readTheLibrary() {
         do {
             records = try LibraryRecords.read(in: context)
-            lastDone = try ExerciseLastDone.read(in: context)
+            lastDone = try PerformanceTrace.part("Escolher exercícios · última data") { try ExerciseLastDone.read(in: context) }
         } catch {
             errorMessage = UserFacingError.message(for: error)
         }

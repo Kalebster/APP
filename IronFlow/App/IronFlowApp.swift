@@ -49,6 +49,7 @@ struct IronFlowApp: App {
             #if DEBUG
             // Test hook: ready-made data for the interface tests (`-ui-testing` and `-ui-seed`).
             UITestSeed.applyIfRequested(in: container)
+            ReviewProbe.dump(container.mainContext)
             #endif
         }
         return result

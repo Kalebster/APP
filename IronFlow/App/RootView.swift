@@ -52,7 +52,9 @@ struct RootView: View {
                 switch tab {
                 case .home: PerformanceTrace.begin(.home)
                 case .history: PerformanceTrace.begin(.history)
-                default: break
+                default:
+                    PerformanceTrace.mark("Aba \(tab)")
+                    PerformanceTrace.markEndsAtNextFrame("Aba \(tab)")
                 }
             }
             selectedTab = tab
@@ -260,7 +262,8 @@ struct RootView: View {
         // A second tap while the session screen opens starts nothing.
         guard openedSession == nil else { return }
         do {
-            openedSession = try start(SessionService(context: context))
+            PerformanceTrace.mark("Iniciar treino")
+            openedSession = try PerformanceTrace.part("Iniciar treino · gravar") { try start(SessionService(context: context)) }
         } catch SessionError.activeSessionExists {
             isSessionInProgress = true
         } catch {

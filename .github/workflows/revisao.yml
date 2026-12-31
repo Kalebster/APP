@@ -1,0 +1,255 @@
+name: Prova da revisão
+
+# Only in the branch prova-revisao, never merged: the tests of the review, its measures and the search for code nobody
+# uses. The full CI is off in this branch.
+on:
+  push:
+    branches: [prova-revisao]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: revisao-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  XCODE_PATH: /Applications/Xcode_27.3.app
+  XCODE_VERSION: "27.3"
+  XCODE_BUILD: 27C47
+  IOS_VERSION: "27.2"
+  SIMULATOR_DESTINATION: "platform=iOS Simulator,arch=arm64,name=iPhone 17,OS=27.2"
+  DERIVED_DATA_PATH: build/DerivedData
+  RESULT_BUNDLE_PATH: build/TestResults.xcresult
+  UNIT_RESULT_BUNDLE_PATH: build/UnitTestResults.xcresult
+
+jobs:
+  telas:
+    name: ${{ matrix.nome }}
+    runs-on: xcode-27
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nome: Dia de uma pessoa, provas e robô sem nada
+            parte: dia
+            testes: ReviewDayUITests ReviewProofUITests ReviewMonkeyUITests/testNothingYet
+          - nome: Robô no uso normal e com 3 anos
+            parte: robo
+            testes: ReviewMonkeyUITests/testEverydayUse ReviewMonkeyUITests/testThreeYears
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select and verify pinned Xcode
+        run: ci/select-xcode.sh
+      - name: Show environment
+        run: |
+          set -euo pipefail
+          xcodebuild -showsdks
+          xcrun simctl list devices available
+      - name: Build for testing
+        run: |
+          set -euo pipefail
+          mkdir -p build/diagnostics
+          ci/build-for-testing.sh
+      - name: Boot simulator
+        run: ci/boot-simulator.sh
+      - name: Warm up simulator
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          app="$DERIVED_DATA_PATH/Build/Products/Debug-iphonesimulator/IronFlow.app"
+          bundle_id="$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")"
+          xcrun simctl install "$SIMULATOR_UDID" "$app"
+          xcrun simctl launch "$SIMULATOR_UDID" "$bundle_id" -ui-testing
+          xcrun simctl terminate "$SIMULATOR_UDID" "$bundle_id"
+      - name: Run tests
+        id: tests
+        env:
+          TESTES: ${{ matrix.testes }}
+        run: |
+          set -euo pipefail
+          chosen=()
+          for test in $TESTES; do chosen+=("-only-testing:IronFlowUITests/$test"); done
+          xcodebuild test-without-building \
+            -project IronFlow.xcodeproj -scheme IronFlow -configuration Debug \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -derivedDataPath "$DERIVED_DATA_PATH" -resultBundlePath "$RESULT_BUNDLE_PATH" \
+            "${chosen[@]}" CODE_SIGNING_ALLOWED=NO \
+            > build/ui-test.log 2>&1 || status=$?
+          grep -aE "^(PASSO|TELA|NOMES|OBSERVACAO|RESUMO|MUDANCAS|HOJE|LINHA|LINHAS|SERIES|ULTIMA|CARGAS|EXERCICIOS|PROVA)|ROBO\|(PROBLEMA|conferido|toques|banco)|^    |error: |Test Case .*(passed|failed)|Executed" build/ui-test.log | cut -c1-900 | grep -avE "^    t = " | head -900 || true
+          exit "${status:-0}"
+      - name: Show the crashes of the app and what the app wrote
+        if: always()
+        run: |
+          ls -la /tmp/ironflow-revisao 2>/dev/null || true
+          for file in /tmp/ironflow-revisao/*.log; do echo "== $file"; grep -vE "^FEITA" "$file" | tail -40 || true; done
+          for file in ~/Library/Logs/DiagnosticReports/IronFlow*.ips; do
+            [ -f "$file" ] || continue
+            echo "== QUEDA $file"
+            python3 - "$file" <<'PY'
+          import json, sys
+          text = open(sys.argv[1]).read().split("\n", 1)[1]
+          crash = json.loads(text)
+          print(crash.get("procName"), crash.get("captureTime"), crash.get("exception"), crash.get("termination"), crash.get("asi"))
+          thread = crash["threads"][crash.get("faultingThread", 0)]
+          for frame in thread["frames"][:28]:
+              image = crash["usedImages"][frame["imageIndex"]].get("name")
+              print("  ", image, frame.get("symbol"), frame.get("sourceFile"), frame.get("sourceLine"))
+          PY
+          done
+      - name: Export screenshots
+        if: always()
+        run: ci/export-screenshots.sh | tail -5
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: fotos-${{ matrix.parte }}
+          path: build/screenshots
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: logs-${{ matrix.parte }}
+          path: build/*.log
+          retention-days: 7
+
+  medidas:
+    name: Medidas com 3 anos
+    runs-on: xcode-27
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select and verify pinned Xcode
+        run: ci/select-xcode.sh
+      - name: Show environment
+        run: |
+          set -euo pipefail
+          xcodebuild -showsdks
+          xcrun simctl list devices available
+      - name: Build for testing
+        run: |
+          set -euo pipefail
+          mkdir -p build/diagnostics
+          ci/build-for-testing.sh SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule
+      - name: Boot simulator
+        run: ci/boot-simulator.sh
+      - name: Unit tests of the review
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          xcodebuild test-without-building \
+            -project IronFlow.xcodeproj -scheme IronFlow -configuration Debug \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -derivedDataPath "$DERIVED_DATA_PATH" -resultBundlePath "$UNIT_RESULT_BUNDLE_PATH" \
+            -only-testing:IronFlowTests/ReviewProofTests -only-testing:IronFlowTests/SummaryIndicatorsTests \
+            CODE_SIGNING_ALLOWED=NO > build/unit-test.log 2>&1
+          grep -aE "MEDIDA|✘|recorded an issue|Test run" build/unit-test.log | cut -c1-500 | head -40
+      - name: Measure
+        id: tests
+        run: |
+          set -euo pipefail
+          ( while true; do
+              pid="$(pgrep -x IronFlow | head -1 || true)"
+              if [ -n "$pid" ]; then echo "$(date +%s) $(top -l 1 -pid "$pid" -stats mem | tail -1)"; fi
+              sleep 1
+            done ) > build/diagnostics/memory.log 2>/dev/null &
+          loop=$!
+          xcodebuild test-without-building \
+            -project IronFlow.xcodeproj -scheme IronFlow -configuration Debug \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -derivedDataPath "$DERIVED_DATA_PATH" -resultBundlePath "$RESULT_BUNDLE_PATH" \
+            -only-testing:IronFlowUITests/ReviewPerformanceUITests \
+            CODE_SIGNING_ALLOWED=NO > build/ui-test.log 2>&1 || status=$?
+          kill "$loop" || true
+          grep -aE "^MARCA|error: |Test Case .*(passed|failed)|Executed" build/ui-test.log | cut -c1-500 | head -80 || true
+          exit "${status:-0}"
+      - name: Show the measures
+        if: always()
+        timeout-minutes: 10
+        run: |
+          xcrun simctl spawn "$SIMULATOR_UDID" log show --last 90m --style ndjson \
+            --predicate 'subsystem == "br.com.fiolift.app" AND category == "performance"' > build/diagnostics/performance-log.ndjson
+          python3 ci/review_measures.py build/diagnostics/performance-log.ndjson
+
+  sem-uso:
+    name: Código sem uso (Periphery)
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select and verify pinned Xcode
+        run: ci/select-xcode.sh
+      - name: Install Periphery
+        run: |
+          brew install periphery || brew install peripheryapp/periphery/periphery
+          periphery version
+      - name: Show environment
+        run: |
+          xcodebuild -showsdks
+          xcrun simctl list devices available
+      - name: Build with the index
+        run: |
+          set -euo pipefail
+          mkdir -p build/diagnostics
+          ci/build-for-testing.sh COMPILER_INDEX_STORE_ENABLE=YES | tail -3
+          find build/DerivedData -maxdepth 3 -name DataStore
+      - name: Search
+        run: |
+          store="$(find build/DerivedData -maxdepth 3 -name DataStore | head -1)"
+          common=(--project IronFlow.xcodeproj --schemes IronFlow --skip-build --index-store-path "$store" --retain-swift-ui-previews --format csv --disable-update-check)
+          echo "===== COM OS TESTES CONTANDO COMO USO"
+          periphery scan "${common[@]}" > build/com-testes.csv 2> build/com-testes.err || true
+          grep -v "Review" build/com-testes.csv | sed "s#$PWD/##g" | cut -c1-260
+          tail -5 build/com-testes.err
+          echo "===== SÓ O APP"
+          periphery scan "${common[@]}" --exclude-tests > build/so-app.csv 2> build/so-app.err || true
+          grep -v "Review" build/so-app.csv | sed "s#$PWD/##g" | cut -c1-260
+          tail -5 build/so-app.err
+
+  fotos:
+    name: Fotos em ci-screenshots/revisao
+    needs: telas
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: fotos-*
+          path: fotos
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          for attempt in 1 2 3; do
+            rm -rf publish
+            git clone -q --depth 1 --branch ci-screenshots "$url" publish
+            published="$(git -C publish rev-parse HEAD)"
+            rm -rf publish/revisao
+            mkdir -p publish/revisao
+            find fotos -name '*.png' | while read -r file; do
+              name="$(basename "$file" .png | sed -E 's/_[0-9]+_[0-9A-F-]{36}$//')"
+              case "$name" in dia-*|robo-*|prova-*) cp "$file" "publish/revisao/$name.png" ;; esac
+            done
+            ls publish/revisao
+            git -C publish checkout -q --orphan next
+            git -C publish add -A
+            git -C publish -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "Screenshots from ${GITHUB_SHA:0:7} (prova-revisao)"
+            if git -C publish push -q --force-with-lease="ci-screenshots:$published" origin next:ci-screenshots; then exit 0; fi
+          done
+          exit 1

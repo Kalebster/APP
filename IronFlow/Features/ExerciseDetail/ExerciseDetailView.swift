@@ -373,7 +373,7 @@ private struct ExerciseDetailScreen: View {
     private func loadHistory() {
         guard history == nil || historyID != exercise.id else { return }
         do {
-            history = try ExerciseHistoryLoader(context: context).history(of: exercise)
+            history = try PerformanceTrace.part("Tela do exercício · histórico") { try ExerciseHistoryLoader(context: context).history(of: exercise) }
             historyID = exercise.id
         } catch {
             errorMessage = UserFacingError.message(for: error)

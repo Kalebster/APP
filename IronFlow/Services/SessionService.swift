@@ -608,6 +608,9 @@ struct SessionService {
         SessionTotals(of: session).record(in: session)
         session.recordAssistedExercises()
         try context.saveOrRollback()
+        #if DEBUG
+        ReviewProbe.note("CONCLUIU|\(session.id.uuidString)")
+        #endif
     }
 
     /// Deletes the active session and only its own data.
