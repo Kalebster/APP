@@ -56,15 +56,26 @@ struct FinishSessionSheet: View {
         }
     }
 
-    /// With the keyboard open, the whole note is in sight above the buttons: the system scrolls only to its text.
+    /// With the keyboard open, the whole note is in sight above the buttons: the system scrolls only to its text. The
+    /// note comes there when the keyboard is up and each time the room above it changes, as when the buttons shrink.
     private var finishSheet: some View {
         ScrollViewReader { scroller in
             finishContent
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
-                    withAnimation(reduceMotion ? nil : .default) {
-                        scroller.scrollTo(Self.noteID, anchor: .bottom)
-                    }
+                    showWholeNote(scroller)
                 }
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    geometry.containerSize.height - geometry.contentInsets.top - geometry.contentInsets.bottom
+                } action: { _, _ in
+                    showWholeNote(scroller)
+                }
+        }
+    }
+
+    private func showWholeNote(_ scroller: ScrollViewProxy) {
+        guard isTypingNote else { return }
+        withAnimation(reduceMotion ? nil : .default) {
+            scroller.scrollTo(Self.noteID, anchor: .bottom)
         }
     }
 

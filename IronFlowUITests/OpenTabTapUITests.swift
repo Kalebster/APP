@@ -33,9 +33,16 @@ final class OpenTabTapUITests: IronFlowUITestCase {
         let tab = app.tabBars.buttons[label]
         XCTAssertTrue(waitUntilSettled(tab), "The tab \(label) is not within reach")
         tab.tap()
-        _ = confirmationButton("Descartar", title: "Descartar as correções?", in: app)
+        let discard = confirmationButton("Descartar", title: "Descartar as correções?", in: app)
         attachScreenshot(named: "202-history-correct-tab-question", of: app)
-        cancelDialog(confirmLabel: "Descartar", in: app)
+        // Without a "Cancelar" of its own, the question closes with a touch outside it; the one of the bar is not it.
+        let keepOn = app.sheets.buttons["Cancelar"]
+        if keepOn.exists {
+            keepOn.tap()
+        } else {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap()
+        }
+        XCTAssertTrue(discard.waitForNonExistence(timeout: 10), "Question not closed")
         XCTAssertTrue(element("history.correct", in: app).exists, "The correction left with Cancelar")
         XCTAssertEqual(weight.value as? String, "105", "What was typed was lost")
 
@@ -98,7 +105,12 @@ final class OpenTabTapUITests: IronFlowUITestCase {
         XCTAssertTrue(card.label.hasPrefix("Puxada na Máquina Articulada"), "First card: \(card.label)")
         card.tap()
         let row = app.buttons.matching(identifier: "exercise.history.session").firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 20), "No session in the exercise")
+        XCTAssertTrue(app.buttons["exercise.addToWorkout"].waitForExistence(timeout: 20), "The exercise did not open")
+        // The list is lazy: its sessions are there once the end of the screen comes into sight.
+        for _ in 0..<6 where !row.exists {
+            app.swipeUp()
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "No session in the exercise")
         try bringIntoReach(row, in: app)
         row.tap()
         startCorrection(in: app)
