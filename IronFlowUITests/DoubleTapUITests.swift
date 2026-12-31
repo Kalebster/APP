@@ -134,18 +134,24 @@ final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
         return app
     }
 
-    /// The last ✓ of an exercise: its card closes and the sets below it move up, under the finger. The second tap
-    /// marks none of them; anything but a ✓ answers at once, and a little later the ✓s do again.
+    /// The last ✓ of an exercise: its card closes and the ✓ of a set below it moves up, under the finger. The second
+    /// tap marks none of them; anything but a ✓ answers at once, and a little later the ✓s do again.
     @MainActor
     func testFinishingAnExerciseMarksNoSetUnderIt() throws {
         continueAfterFailure = false
-        let app = startPush()
+        // Exercises of 3 sets, as the last time: with those the ✓ is what comes under the finger.
+        let app = launchOnTab(
+            "Treinos",
+            seed: ["workout:Push:Supino Reto (Barra)|Supino Inclinado (Halter)", "last-time:Push"],
+            extraArguments: lastingToasts + longShield
+        )
+        startWorkout(named: "Push", in: app)
         let checks = all("session.set.check", in: app)
-        for index in 0..<4 {
+        for index in 0..<2 {
             checks.element(boundBy: index).tap()
-            XCTAssertTrue(waitForProgress(index + 1, of: 14, in: app), "Progress: \(element("session.progress", in: app).label)")
+            XCTAssertTrue(waitForProgress(index + 1, of: 6, in: app), "Progress: \(element("session.progress", in: app).label)")
         }
-        let last = checks.element(boundBy: 4)
+        let last = checks.element(boundBy: 2)
         XCTAssertTrue(waitUntilSettled(last), "The last set is not in place")
         tapRepeatedly(last, times: 5)
         let done = app.buttons["session.exercise.done"]
@@ -153,14 +159,14 @@ final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
         // The closed card opens while the ✓s still wait.
         let close = app.buttons["session.exercise.close"]
         tap(done, in: app, until: { close.exists }, "The closed card did not open at once")
-        XCTAssertTrue(waitForProgress(5, of: 14, in: app), "Progress after the double tap: \(element("session.progress", in: app).label)")
+        XCTAssertTrue(waitForProgress(3, of: 6, in: app), "Progress after the double tap: \(element("session.progress", in: app).label)")
         close.tap()
         XCTAssertTrue(done.waitForExistence(timeout: 10), "The card did not close")
 
         let next = checks.element(boundBy: 0)
         XCTAssertTrue(waitUntilSettled(next), "The next set is not in place")
         tapThePlace(middle(of: next), in: app, until: {
-            element("session.progress", in: app).label.hasPrefix("6 de 14 séries")
+            element("session.progress", in: app).label.hasPrefix("4 de 6 séries")
         }, "The ✓s never answered again")
     }
 

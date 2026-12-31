@@ -109,6 +109,8 @@ jobs:
             -resultBundlePath "$RESULT_BUNDLE_PATH" \
             "${chosen[@]}" > build/test.log 2>&1 || status=$?
           grep -aE "^(PROVA|MEDIDA)|Medição|error: |✘|recorded an issue|Test run|Test [Cc]ase .*(passed|failed)|Executed" build/test.log | cut -c1-900 | head -400 || true
+          # The rest of a message of more than one line.
+          grep -aE -A8 "error: .*(letra-maior|letra-padrao|em [0-9]+ × [0-9]+)" build/test.log | cut -c1-400 | head -60 || true
           exit "${status:-0}"
       - name: Show what the app and the unit tests wrote
         if: always()

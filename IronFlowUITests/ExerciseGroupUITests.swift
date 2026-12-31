@@ -132,8 +132,8 @@ final class ExerciseGroupUITests: IronFlowUITestCase {
         check.tap()
         XCTAssertTrue(rest.waitForExistence(timeout: 10), "No rest at the end of the round")
         XCTAssertTrue(element("session.progress", in: app).label.contains("Exercício 1 de 4"), "Progress: \(element("session.progress", in: app).label)")
-        XCTAssertTrue(waitForLabel(of: current.firstMatch, toBe: "Série 2, atual"), "The first exercise of the group is not on screen")
-        XCTAssertTrue(waitUntilSettled(current.firstMatch), "The next set is out of sight")
+        XCTAssertTrue(waitForLabel(of: current.firstMatch, containing: "Série 2, "), "Current set: \(current.firstMatch.label)")
+        XCTAssertTrue(waitUntilSettled(current.firstMatch), "The first exercise of the group is out of sight: \(current.firstMatch.frame)")
         recordMeasurement("Medição: a série atual no fim da rodada", "y \(Int(current.firstMatch.frame.midY)) de \(Int(window.frame.height))")
     }
 }

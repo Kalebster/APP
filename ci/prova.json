@@ -1,62 +1,43 @@
 {
   "partes": [
     {
-      "nome": "aba e novos-1",
-      "ios": "26.5",
-      "codigo": "depois",
-      "testes": [
-        "IronFlowUITests/OpenTabTapUITests",
-        "IronFlowUITests/SessionScreenUITests/testFinishedExerciseClosesAndOpens",
-        "IronFlowUITests/WorkoutUITests/testAValueThatCannotBeSavedIsReported",
-        "IronFlowUITests/TypedValueUITests",
-        "IronFlowUITests/NewWorkoutUITests",
-        "IronFlowUITests/NoteUITests/testDraggingTheNoteAwayAsksOnceItChanged",
-        "IronFlowUITests/DoubleTapUITests/testFinishingAnExerciseMarksNoSetUnderIt",
-        "IronFlowUITests/DoubleTapUITests/testMarkingADayAsksNothing"
-      ]
-    },
-    {
-      "nome": "novos-2",
-      "ios": "26.5",
-      "codigo": "depois",
-      "testes": [
-        "IronFlowUITests/ExerciseGroupUITests/testTheRoundsOfABiSet",
-        "IronFlowUITests/SessionScreenUITests/testRemovingSetsAndExercises",
-        "IronFlowUITests/SetSwipeUITests/testSwipeWithTheLargestText",
-        "IronFlowUITests/ExerciseDetailUITests/testLargeTextKeepsTheScreenReadable",
-        "IronFlowUITests/WorkoutUITests/testTheSpaceBetweenTheSetsAnswers",
-        "IronFlowUITests/OwnRestUITests/testRestOfOneSetInTheEditor",
-        "IronFlowUITests/HistoryEditUITests/testTheFieldsOfTheCorrectionAnswerOn44Points"
-      ]
-    },
-    {
-      "nome": "unidade",
-      "ios": "26.5",
-      "codigo": "depois",
-      "testes": [
-        "IronFlowTests"
-      ]
-    },
-    {
       "nome": "aba",
       "ios": "27.2",
       "codigo": "depois",
       "testes": [
         "IronFlowUITests/OpenTabTapUITests",
         "IronFlowUITests/SessionScreenUITests/testFinishedExerciseClosesAndOpens",
-        "IronFlowUITests/WorkoutUITests/testAValueThatCannotBeSavedIsReported"
+        "IronFlowUITests/WorkoutUITests/testAValueThatCannotBeSavedIsReported",
+        "IronFlowUITests/DoubleTapUITests/testFinishingAnExerciseMarksNoSetUnderIt",
+        "IronFlowUITests/ExerciseGroupUITests/testTheRoundsOfABiSet"
       ]
     },
     {
-      "nome": "medida",
-      "ios": "27.2",
-      "codigo": "depois-otimizado",
+      "nome": "corrigidos",
+      "ios": "26.5",
+      "codigo": "depois",
       "testes": [
-        "IronFlowTests/LastTimeMeasureTests"
+        "IronFlowUITests/DoubleTapUITests/testFinishingAnExerciseMarksNoSetUnderIt",
+        "IronFlowUITests/ExerciseGroupUITests/testTheRoundsOfABiSet",
+        "IronFlowUITests/WorkoutUITests/testTheSpaceBetweenTheSetsAnswers",
+        "IronFlowUITests/HistoryEditUITests/testTheFieldsOfTheCorrectionAnswerOn44Points",
+        "IronFlowUITests/OwnRestUITests/testRestOfOneSetInTheEditor"
       ]
     },
     {
-      "nome": "novos-1",
+      "nome": "corrigidos",
+      "ios": "26.5",
+      "codigo": "antes",
+      "testes": [
+        "IronFlowUITests/DoubleTapUITests/testFinishingAnExerciseMarksNoSetUnderIt",
+        "IronFlowUITests/ExerciseGroupUITests/testTheRoundsOfABiSet",
+        "IronFlowUITests/WorkoutUITests/testTheSpaceBetweenTheSetsAnswers",
+        "IronFlowUITests/HistoryEditUITests/testTheFieldsOfTheCorrectionAnswerOn44Points",
+        "IronFlowUITests/OwnRestUITests/testRestOfOneSetInTheEditor"
+      ]
+    },
+    {
+      "nome": "aba e novos-1",
       "ios": "26.5",
       "codigo": "antes",
       "testes": [
@@ -64,22 +45,7 @@
         "IronFlowUITests/TypedValueUITests",
         "IronFlowUITests/NewWorkoutUITests",
         "IronFlowUITests/NoteUITests/testDraggingTheNoteAwayAsksOnceItChanged",
-        "IronFlowUITests/DoubleTapUITests/testFinishingAnExerciseMarksNoSetUnderIt",
         "IronFlowUITests/DoubleTapUITests/testMarkingADayAsksNothing"
-      ]
-    },
-    {
-      "nome": "novos-2",
-      "ios": "26.5",
-      "codigo": "antes",
-      "testes": [
-        "IronFlowUITests/ExerciseGroupUITests/testTheRoundsOfABiSet",
-        "IronFlowUITests/SessionScreenUITests/testRemovingSetsAndExercises",
-        "IronFlowUITests/SetSwipeUITests/testSwipeWithTheLargestText",
-        "IronFlowUITests/ExerciseDetailUITests/testLargeTextKeepsTheScreenReadable",
-        "IronFlowUITests/WorkoutUITests/testTheSpaceBetweenTheSetsAnswers",
-        "IronFlowUITests/OwnRestUITests/testRestOfOneSetInTheEditor",
-        "IronFlowUITests/HistoryEditUITests/testTheFieldsOfTheCorrectionAnswerOn44Points"
       ]
     },
     {
@@ -90,32 +56,6 @@
         "IronFlowUITests/ScreenSizeUITests/testTheSessionWithTheLargestText"
       ],
       "aparelho": "iPhone SE (3rd generation)"
-    },
-    {
-      "nome": "novos-1",
-      "ios": "27.2",
-      "codigo": "depois",
-      "testes": [
-        "IronFlowUITests/TypedValueUITests",
-        "IronFlowUITests/NewWorkoutUITests",
-        "IronFlowUITests/NoteUITests/testDraggingTheNoteAwayAsksOnceItChanged",
-        "IronFlowUITests/DoubleTapUITests/testFinishingAnExerciseMarksNoSetUnderIt",
-        "IronFlowUITests/DoubleTapUITests/testMarkingADayAsksNothing"
-      ]
-    },
-    {
-      "nome": "novos-2",
-      "ios": "27.2",
-      "codigo": "depois",
-      "testes": [
-        "IronFlowUITests/ExerciseGroupUITests/testTheRoundsOfABiSet",
-        "IronFlowUITests/SessionScreenUITests/testRemovingSetsAndExercises",
-        "IronFlowUITests/SetSwipeUITests/testSwipeWithTheLargestText",
-        "IronFlowUITests/ExerciseDetailUITests/testLargeTextKeepsTheScreenReadable",
-        "IronFlowUITests/WorkoutUITests/testTheSpaceBetweenTheSetsAnswers",
-        "IronFlowUITests/OwnRestUITests/testRestOfOneSetInTheEditor",
-        "IronFlowUITests/HistoryEditUITests/testTheFieldsOfTheCorrectionAnswerOn44Points"
-      ]
     },
     {
       "nome": "medida",
@@ -124,15 +64,6 @@
       "testes": [
         "IronFlowTests/LastTimeMeasureTests"
       ]
-    },
-    {
-      "nome": "nota inteira",
-      "ios": "27.2",
-      "codigo": "depois",
-      "testes": [
-        "IronFlowUITests/ScreenSizeUITests/testTheSessionWithTheLargestText"
-      ],
-      "aparelho": "iPhone SE (3rd generation)"
     }
   ]
 }
