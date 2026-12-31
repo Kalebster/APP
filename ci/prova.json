@@ -1,0 +1,18 @@
+{
+  "partes": [
+    {
+      "nome": "aba",
+      "ios": "27.2",
+      "testes": [
+        "IronFlowUITests/OpenTabTapUITests"
+      ]
+    },
+    {
+      "nome": "aba",
+      "ios": "26.5",
+      "testes": [
+        "IronFlowUITests/OpenTabTapUITests"
+      ]
+    }
+  ]
+}
