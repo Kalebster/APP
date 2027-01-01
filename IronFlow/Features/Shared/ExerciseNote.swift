@@ -296,6 +296,9 @@ private struct NoteLimit: ViewModifier {
             // field. On the next turn the field has taken it, and gives it back. Only this text: one typed since
             // then has its own turn, and given back before it was seen it would stay in the field.
             Task {
+                if !ProcessInfo.processInfo.arguments.contains("-prova-sem-espera") {
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
                 ProvaLog.write("note: task of \(typed.count), text \(text.count)")
                 if text == typed {
                     text = kept

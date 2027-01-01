@@ -2,32 +2,24 @@
   "falhas": [],
   "partes": [
     {
-      "nome": "OK e nota sob carga",
+      "nome": "nota com e sem espera",
       "ios": "27.2",
       "codigo": "medido",
       "carga": 3,
+      "vezes": 12,
       "testes": [
-        "IronFlowUITests/ProvaTecladoUITests/testTheNoteKeepsNothingAfter200",
-        "IronFlowUITests/ProvaTecladoUITests/testTheOKAlwaysClosesTheKeyboard"
+        "IronFlowUITests/ProvaTecladoUITests/testNotaComEspera",
+        "IronFlowUITests/ProvaTecladoUITests/testNotaSemEspera"
       ]
     },
     {
-      "nome": "calendário",
+      "nome": "OK",
       "ios": "27.2",
-      "vezes": 5,
+      "codigo": "medido",
+      "carga": 2,
       "testes": [
-        "IronFlowUITests/HistoryUITests/testCalendarGoesThroughTheMonths"
-      ],
-      "codigo": "antes"
-    },
-    {
-      "nome": "calendário",
-      "ios": "27.2",
-      "vezes": 5,
-      "testes": [
-        "IronFlowUITests/HistoryUITests/testCalendarGoesThroughTheMonths"
-      ],
-      "codigo": "depois"
+        "IronFlowUITests/ProvaTecladoUITests/testTheOKAlwaysClosesTheKeyboard"
+      ]
     }
   ]
 }

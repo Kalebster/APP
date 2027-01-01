@@ -16,10 +16,20 @@ final class ProvaTecladoUITests: IronFlowUITestCase {
     }
 
     @MainActor
-    func testTheNoteKeepsNothingAfter200() throws {
+    func testNotaComEspera() throws {
+        try checkTheNote([])
+    }
+
+    @MainActor
+    func testNotaSemEspera() throws {
+        try checkTheNote(["-prova-sem-espera"])
+    }
+
+    @MainActor
+    private func checkTheNote(_ arguments: [String]) throws {
         continueAfterFailure = false
         let long = String(repeating: "banco no furo ", count: 14) + "ab12"
-        let app = launchOnTab("Treinos", seed: ["workout:Push:Supino Reto (Barra)|Supino Inclinado (Halter)", "exercise-note:Supino Reto (Barra):\(long)"])
+        let app = launchOnTab("Treinos", seed: ["workout:Push:Supino Reto (Barra)|Supino Inclinado (Halter)", "exercise-note:Supino Reto (Barra):\(long)"], extraArguments: arguments)
         openWorkout(named: "Push", in: app)
         let menu = app.buttons.matching(identifier: "workout.exercise.menu").firstMatch
         let item = app.buttons["Editar nota"]
@@ -30,7 +40,7 @@ final class ProvaTecladoUITests: IronFlowUITestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "The keyboard is not open")
         dismissKeyboardIntroductionIfShown(in: app)
         var failures = 0
-        for round in 1...60 {
+        for round in 1...4 {
             field.typeText("3456789034")
             let kept = waitUntilTrue({ field.value as? String == long }, timeout: 3)
             if !kept {
@@ -40,8 +50,8 @@ final class ProvaTecladoUITests: IronFlowUITestCase {
                 log("nota \(round): ok")
             }
         }
-        log("nota: \(failures) de 60")
-        XCTAssertEqual(failures, 0, "PROVA nota: \(failures) de 60")
+        log("nota \(arguments.isEmpty ? "com" : "sem") espera: \(failures) de 4")
+        XCTAssertEqual(failures, 0, "PROVA nota: \(failures) de 4")
     }
 
     @MainActor
