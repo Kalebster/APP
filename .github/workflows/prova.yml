@@ -75,8 +75,8 @@ jobs:
                           if name.endswith(".mp4") and item.get("video"):
                               subprocess.run("sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null", shell=True, check=True)
                               subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", os.path.join(root, name)])
-                              start, length, rate = item["video"]
-                              subprocess.run(["ffmpeg", "-v", "error", "-ss", str(start), "-t", str(length), "-i", os.path.join(root, name), "-vf", f"fps={rate},scale=300:-1,tile=8x3", os.path.join(target, "quadros-%02d.png")])
+                              for part, (start, length, rate) in enumerate(item["video"]):
+                                  subprocess.run(["ffmpeg", "-v", "error", "-ss", str(start), "-t", str(length), "-i", os.path.join(root, name), "-vf", f"fps={rate},scale=300:-1,tile=8x3", os.path.join(target, f"quadros-{part}-%02d.png")])
                           if item.get("so_registro"): continue
                           source = os.path.join(root, name)
                           if os.path.exists(source):
