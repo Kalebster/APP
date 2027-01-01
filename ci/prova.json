@@ -10,6 +10,24 @@
         "IronFlowUITests/ProvaTecladoUITests/testTheNoteKeepsNothingAfter200",
         "IronFlowUITests/ProvaTecladoUITests/testTheOKAlwaysClosesTheKeyboard"
       ]
+    },
+    {
+      "nome": "calendário",
+      "ios": "27.2",
+      "vezes": 5,
+      "testes": [
+        "IronFlowUITests/HistoryUITests/testCalendarGoesThroughTheMonths"
+      ],
+      "codigo": "antes"
+    },
+    {
+      "nome": "calendário",
+      "ios": "27.2",
+      "vezes": 5,
+      "testes": [
+        "IronFlowUITests/HistoryUITests/testCalendarGoesThroughTheMonths"
+      ],
+      "codigo": "depois"
     }
   ]
 }

@@ -17,6 +17,15 @@ final class TypedValueUITests: IronFlowUITestCase {
         field.typeAndWait(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + text, toHold: text)
     }
 
+    /// Whether the screen shows `field`, its text over its fill, and not a single color.
+    @MainActor
+    private func isDrawn(_ field: XCUIElement, in app: XCUIApplication) -> Bool {
+        guard let bytes = screenPixels(of: app, in: field.frame) else { return false }
+        let reds = stride(from: 0, to: bytes.count, by: 4).map { bytes[$0] }
+        guard let darkest = reds.min(), let brightest = reds.max() else { return false }
+        return brightest - darkest > 24
+    }
+
     /// The app goes to the background and comes back, with the field in use ready for more.
     @MainActor
     private func leaveAndComeBack(typing field: XCUIElement, in app: XCUIApplication) {
@@ -24,6 +33,9 @@ final class TypedValueUITests: IronFlowUITestCase {
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 20), "The app did not go to the background")
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20), "The app did not come back")
+        // On the screen too: already running, the simulator showed it black for 19 s, and no tap reached it
+        // (run 53098251283).
+        XCTAssertTrue(waitUntilTrue({ isDrawn(field, in: app) }, timeout: 20), "The screen of the app did not come back")
         // At the end of the text, where the typing goes on.
         field.tapAndWaitForKeyboardFocus(at: CGVector(dx: 0.9, dy: 0.5))
     }

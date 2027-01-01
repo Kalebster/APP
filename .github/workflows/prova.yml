@@ -166,11 +166,11 @@ jobs:
           for _ in $(seq 1 "$CARGA"); do yes > /dev/null & done
           chosen=()
           for test in $TESTES; do chosen+=("-only-testing:$test"); done
+          if [ "$VEZES" -gt 1 ]; then chosen+=(-test-iterations "$VEZES"); fi
           xcodebuild test-without-building \
             -xctestrun build/package/Products/*.xctestrun \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
             -resultBundlePath "$RESULT_BUNDLE_PATH" \
-            -test-iterations "$VEZES" \
             "${chosen[@]}" > build/test.log 2>&1 || status=$?
           grep -aE "^(PROVA|MEDIDA)|Medição|error: |✘|recorded an issue|Test run|Test [Cc]ase .*(passed|failed)|Executed" build/test.log | cut -c1-900 | head -400 || true
           # The rest of a message of more than one line.
@@ -230,7 +230,10 @@ jobs:
               name="$(basename "$file" .png | sed -E 's/_[0-9]+_[0-9A-F-]{36}$//')"
               part="$(echo "$file" | cut -d/ -f2)"
               mkdir -p "publish/$GITHUB_REF_NAME/$part"
-              cp "$file" "publish/$GITHUB_REF_NAME/$part/$name.png"
+              # A test repeated takes the same picture again.
+              target="publish/$GITHUB_REF_NAME/$part/$name"; number=2
+              while [ -e "$target.png" ]; do target="publish/$GITHUB_REF_NAME/$part/$name-$number"; number=$((number + 1)); done
+              cp "$file" "$target.png"
             done
             ls "publish/$GITHUB_REF_NAME"
             git -C publish checkout -q --orphan next
