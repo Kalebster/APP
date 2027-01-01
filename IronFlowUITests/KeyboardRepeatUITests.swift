@@ -82,8 +82,7 @@ final class KeyboardRepeatUITests: IronFlowUITestCase {
             measures.append("\(time)ª: antes \(before.maxY), folga \(top - opened.maxY) e \(top - typed.maxY), OK em \(ok.frame), teclado em \(keyboard.frame.minY)")
             XCTAssertLessThanOrEqual(opened.maxY, top, "\(name), \(time)ª vez: the OK covers the field as the keyboard opens")
             XCTAssertLessThanOrEqual(typed.maxY, top, "\(name), \(time)ª vez: the OK covers the field after a number")
-            ok.tap()
-            XCTAssertTrue(keyboard.waitForNonExistence(timeout: 10), "\(name), \(time)ª vez: keyboard still shown")
+            closeKeyboardAtAnyTextSize(in: app)
         }
         recordMeasurement("Medição: \(times) aberturas do teclado, \(name)", measures.joined(separator: "\n"))
     }

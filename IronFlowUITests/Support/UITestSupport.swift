@@ -460,6 +460,15 @@ extension XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Keyboard still shown")
     }
 
+    /// Closes the keyboard with its OK at the largest text, where a touch held shows the OK larger and, as in iOS, does
+    /// nothing else. On a slow machine the app took the end of a tap late and read it as one (run 53098251283, in the
+    /// video of the failure), so there the OK is tapped again.
+    @MainActor
+    func closeKeyboardAtAnyTextSize(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let keyboard = app.keyboards.firstMatch
+        tap(app.buttons["OK"], in: app, until: { !keyboard.exists }, "Keyboard still shown", file: file, line: line)
+    }
+
     /// VoiceOver reads each field once: nothing but the text field carries its identifier (a tap gesture, or a touch
     /// area around the field, could add an element of its own, named like the field).
     @MainActor
