@@ -1,24 +1,37 @@
 {
   "partes": [
     {
-      "nome": "um elemento por campo",
-      "ios": "26.5",
-      "codigo": "depois",
+      "nome": "fotos de hoje",
+      "ios": "27.2",
+      "codigo": "antes",
       "testes": [
-        "IronFlowUITests/HistoryEditUITests/testTheFieldsOfTheCorrectionAnswerOn44Points",
-        "IronFlowUITests/HistoryEditUITests/testInvalidFieldsTurnRedAndCancelAsksToDiscard"
+        "IronFlowUITests/WorkoutsScreenUITests/testRecentWorkoutsShowOnlyTheLastThree",
+        "IronFlowUITests/BMRCalculatorUITests/testCalculatorWithSavedChoices",
+        "IronFlowUITests/HistoryUITests/testCalendarGoesThroughTheMonths",
+        "IronFlowUITests/HistoryEditUITests/testCorrectChangesTheSetsAndTheTotals",
+        "IronFlowUITests/HistoryEditUITests/testInvalidFieldsTurnRedAndCancelAsksToDiscard",
+        "IronFlowUITests/NoteUITests/testNoteOfASessionSurvivesAndIsCorrected",
+        "IronFlowUITests/OpenTabTapUITests/testTheHistoricoTabAsksBeforeLosingACorrection",
+        "IronFlowUITests/ExerciseDetailUITests/testLargeTextKeepsTheScreenReadable",
+        "IronFlowUITests/NoteUITests/testDraggingTheNoteAwayAsksOnceItChanged",
+        "IronFlowUITests/SessionUITests/testTheSetRowFitsOnTheScreenWithTheLargestText"
       ]
     },
     {
-      "nome": "um elemento por campo",
+      "nome": "fotos de hoje",
       "ios": "27.2",
       "codigo": "depois",
       "testes": [
-        "IronFlowUITests/HistoryEditUITests/testTheFieldsOfTheCorrectionAnswerOn44Points",
-        "IronFlowUITests/WorkoutUITests/testATapNearTheEdgeOfASetFieldFocusesIt",
-        "IronFlowUITests/WorkoutUITests/testTheSpaceBetweenTheSetsAnswers",
-        "IronFlowUITests/WorkoutUITests/testATapNearTheEdgeOfTheNextFieldKeepsTheTypedValue",
-        "IronFlowUITests/OwnRestUITests/testRestOfOneSetInTheEditor"
+        "IronFlowUITests/WorkoutsScreenUITests/testRecentWorkoutsShowOnlyTheLastThree",
+        "IronFlowUITests/BMRCalculatorUITests/testCalculatorWithSavedChoices",
+        "IronFlowUITests/HistoryUITests/testCalendarGoesThroughTheMonths",
+        "IronFlowUITests/HistoryEditUITests/testCorrectChangesTheSetsAndTheTotals",
+        "IronFlowUITests/HistoryEditUITests/testInvalidFieldsTurnRedAndCancelAsksToDiscard",
+        "IronFlowUITests/NoteUITests/testNoteOfASessionSurvivesAndIsCorrected",
+        "IronFlowUITests/OpenTabTapUITests/testTheHistoricoTabAsksBeforeLosingACorrection",
+        "IronFlowUITests/ExerciseDetailUITests/testLargeTextKeepsTheScreenReadable",
+        "IronFlowUITests/NoteUITests/testDraggingTheNoteAwayAsksOnceItChanged",
+        "IronFlowUITests/SessionUITests/testTheSetRowFitsOnTheScreenWithTheLargestText"
       ]
     }
   ]

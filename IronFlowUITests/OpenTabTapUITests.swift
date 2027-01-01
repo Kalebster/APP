@@ -28,13 +28,16 @@ final class OpenTabTapUITests: IronFlowUITestCase {
     }
 
     /// Taps the open tab `label` and answers the question with "Cancelar" and then, tapped again, with "Descartar".
+    /// `screenshot` names the picture of the question, taken in one of the tests only.
     @MainActor
-    private func expectTheOpenTabToAsk(_ label: String, keeping weight: XCUIElement, in app: XCUIApplication) {
+    private func expectTheOpenTabToAsk(_ label: String, keeping weight: XCUIElement, screenshot: String? = nil, in app: XCUIApplication) {
         let tab = app.tabBars.buttons[label]
         XCTAssertTrue(waitUntilSettled(tab), "The tab \(label) is not within reach")
         tab.tap()
         let discard = confirmationButton("Descartar", title: "Descartar as correções?", in: app)
-        attachScreenshot(named: "202-history-correct-tab-question", of: app)
+        if let screenshot {
+            attachScreenshot(named: screenshot, of: app)
+        }
         // Without a "Cancelar" of its own, the question closes with a touch outside it; the one of the bar is not it.
         let keepOn = app.sheets.buttons["Cancelar"]
         if keepOn.exists {
@@ -80,7 +83,7 @@ final class OpenTabTapUITests: IronFlowUITestCase {
         openTab("Histórico", in: app)
         XCTAssertFalse(app.buttons["Descartar"].exists, "Coming back asked")
         XCTAssertEqual(weight.value as? String, "105", "Another tab lost what was typed")
-        expectTheOpenTabToAsk("Histórico", keeping: weight, in: app)
+        expectTheOpenTabToAsk("Histórico", keeping: weight, screenshot: "202-history-correct-tab-question", in: app)
         XCTAssertTrue(waitUntilTrue({ filter.exists && filter.isHittable }, timeout: 10), "Descartar did not go on to the list")
         XCTAssertEqual(session.label, before, "Something was saved")
 
