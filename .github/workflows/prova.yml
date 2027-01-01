@@ -156,6 +156,7 @@ jobs:
           sleep 5
           xcrun simctl terminate "$SIMULATOR_UDID" "$bundle_id"
       - name: Run tests
+        timeout-minutes: 55
         env:
           TESTES: ${{ matrix.parte.testes }}
           VEZES: ${{ matrix.parte.vezes || 1 }}
@@ -167,6 +168,26 @@ jobs:
           chosen=()
           for test in $TESTES; do chosen+=("-only-testing:$test"); done
           if [ "$VEZES" -gt 1 ]; then chosen+=(-test-iterations "$VEZES"); fi
+          # Over 90 s with nothing new from the app: where the app and the test are.
+          (
+            seen=0
+            while sleep 15; do
+              changed="$(stat -f %m /tmp/ironflow-prova/app.log 2>/dev/null || echo 0)"
+              if [ "$changed" -gt 0 ] && [ "$changed" != "$seen" ] && [ $(( $(date +%s) - changed )) -gt 90 ]; then
+                seen="$changed"
+                echo "== parado desde $changed, agora $(date +%s)" >> build/parado.log
+                tail -2 /tmp/ironflow-prova/app.log >> build/parado.log
+                for name in IronFlow.app/IronFlow IronFlowUITests-Runner.app; do
+                  pid="$(pgrep -f "$name" | head -1 || true)"
+                  echo "-- $name ${pid:-sem processo}" >> build/parado.log
+                  [ -n "$pid" ] || continue
+                  ps -o pid,stat,%cpu,time -p "$pid" >> build/parado.log || true
+                  sample "$pid" 2 -file build/sample.txt > /dev/null 2>&1 || true
+                  sed -n '/Call graph/,/Total number/p' build/sample.txt | head -90 | cut -c1-210 >> build/parado.log || true
+                done
+              fi
+            done
+          ) &
           xcodebuild test-without-building \
             -xctestrun build/package/Products/*.xctestrun \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
@@ -183,7 +204,8 @@ jobs:
             [ -f "$file" ] || continue
             echo "== $file"; head -6000 "$file" | cut -c1-3000
           done
-          tail -15 build/test.log | cut -c1-300
+          echo "== parado"; cat build/parado.log 2>/dev/null || echo "nunca parou"
+          echo "== teste"; tail -25 build/test.log | cut -c1-300
       - name: Export screenshots
         if: always()
         run: ci/export-screenshots.sh | tail -3
