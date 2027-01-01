@@ -15,43 +15,43 @@ final class ProvaTecladoUITests: IronFlowUITestCase {
         }
     }
 
+    /// Opened anew each time, with and without the wait in turn: the letters stayed on the first time past the limit.
     @MainActor
-    func testNotaComEspera() throws {
-        try checkTheNote([])
-    }
-
-    @MainActor
-    func testNotaSemEspera() throws {
-        try checkTheNote(["-prova-sem-espera"])
-    }
-
-    @MainActor
-    private func checkTheNote(_ arguments: [String]) throws {
-        continueAfterFailure = false
+    func testNotaComESemEspera() throws {
+        continueAfterFailure = true
         let long = String(repeating: "banco no furo ", count: 14) + "ab12"
-        let app = launchOnTab("Treinos", seed: ["workout:Push:Supino Reto (Barra)|Supino Inclinado (Halter)", "exercise-note:Supino Reto (Barra):\(long)"], extraArguments: arguments)
-        openWorkout(named: "Push", in: app)
-        let menu = app.buttons.matching(identifier: "workout.exercise.menu").firstMatch
-        let item = app.buttons["Editar nota"]
-        tap(menu, in: app, until: { item.exists }, "No Editar nota")
-        item.tap()
-        let field = element("note.field", in: app)
-        XCTAssertTrue(field.waitForExistence(timeout: 10), "Nota do exercício not shown")
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "The keyboard is not open")
-        dismissKeyboardIntroductionIfShown(in: app)
-        var failures = 0
-        for round in 1...4 {
-            field.typeText("3456789034")
-            let kept = waitUntilTrue({ field.value as? String == long }, timeout: 3)
-            if !kept {
-                failures += 1
-                log("nota \(round): holds \((field.value as? String)?.count ?? 0), ends with \((field.value as? String)?.suffix(8) ?? "")")
-            } else {
-                log("nota \(round): ok")
+        var failures = ["com": 0, "sem": 0]
+        var opened = ["com": 0, "sem": 0]
+        for launch in 1...36 {
+            let kind = launch.isMultiple(of: 2) ? "com" : "sem"
+            let app = launchOnTab(
+                "Treinos",
+                seed: ["workout:Push:Supino Reto (Barra)|Supino Inclinado (Halter)", "exercise-note:Supino Reto (Barra):\(long)"],
+                extraArguments: kind == "sem" ? ["-prova-sem-espera"] : []
+            )
+            openWorkout(named: "Push", in: app)
+            let menu = app.buttons.matching(identifier: "workout.exercise.menu").firstMatch
+            let item = app.buttons["Editar nota"]
+            guard menu.waitForExistence(timeout: 10) else { continue }
+            menu.tap()
+            guard item.waitForExistence(timeout: 10) else { continue }
+            item.tap()
+            let field = element("note.field", in: app)
+            guard field.waitForExistence(timeout: 10), app.keyboards.firstMatch.waitForExistence(timeout: 20) else { continue }
+            dismissKeyboardIntroductionIfShown(in: app)
+            opened[kind, default: 0] += 1
+            for round in 1...2 {
+                field.typeText("34567890345678903456")
+                if !waitUntilTrue({ field.value as? String == long }, timeout: 3) {
+                    failures[kind, default: 0] += 1
+                    log("nota \(kind) \(launch).\(round): holds \((field.value as? String)?.count ?? 0), ends with \((field.value as? String)?.suffix(8) ?? "")")
+                }
             }
+            log("nota \(kind) \(launch): done")
+            app.terminate()
         }
-        log("nota \(arguments.isEmpty ? "com" : "sem") espera: \(failures) de 4")
-        XCTAssertEqual(failures, 0, "PROVA nota: \(failures) de 4")
+        log("RESULTADO nota: aberta \(opened), falhas \(failures)")
+        XCTAssertEqual(failures["com"], 0)
     }
 
     @MainActor

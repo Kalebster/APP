@@ -64,6 +64,8 @@ private struct KeyboardOK: ViewModifier {
         .glassEffect(.regular.interactive(), in: Capsule())
         .accessibilityShowsLargeContentViewer()
         .accessibilityIdentifier("keyboard.ok")
+        .onAppear { ProvaLog.write("OK: appears") }
+        .onDisappear { ProvaLog.write("OK: leaves") }
         // The system's margin: 16, or 20 on the widest iPhones.
         .scenePadding(.trailing)
     }

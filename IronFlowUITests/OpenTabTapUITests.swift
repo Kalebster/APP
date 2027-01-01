@@ -80,7 +80,10 @@ final class OpenTabTapUITests: IronFlowUITestCase {
         XCTAssertFalse(app.buttons["Descartar"].exists, "Another tab asked")
         // The tab open there is another one: its own tap is not held.
         app.tabBars.buttons["Ajustes"].tap()
-        openTab("Histórico", in: app)
+        // One tap: on a slow machine `openTab` makes another, and the tab, open by then, asks (run 53098251283).
+        let historyTab = app.tabBars.buttons["Histórico"]
+        historyTab.tap()
+        XCTAssertTrue(waitUntilSelected(historyTab, timeout: 30), "The tab Histórico did not open")
         XCTAssertFalse(app.buttons["Descartar"].exists, "Coming back asked")
         XCTAssertEqual(weight.value as? String, "105", "Another tab lost what was typed")
         expectTheOpenTabToAsk("Histórico", keeping: weight, screenshot: "202-history-correct-tab-question", in: app)

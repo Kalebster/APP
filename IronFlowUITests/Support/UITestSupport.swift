@@ -249,7 +249,7 @@ extension XCTestCase {
     }
 
     @MainActor
-    private func waitUntilSelected(_ tab: XCUIElement, timeout: TimeInterval) -> Bool {
+    func waitUntilSelected(_ tab: XCUIElement, timeout: TimeInterval) -> Bool {
         let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: tab)
         return XCTWaiter().wait(for: [selected], timeout: timeout) == .completed
     }
