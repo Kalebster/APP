@@ -292,9 +292,11 @@ private struct NoteLimit: ViewModifier {
             kept = NoteRules.typed(typed, over: kept, limit: limit)
             guard kept != typed else { return }
             // Not right here: iOS 26 would see the same text as before the letter, and leave the letter in the
-            // field. On the next turn the field has taken it, and gives it back. Only this text: one typed since
-            // then has its own turn, and given back before it was seen it would stay in the field.
+            // field. And not between one letter and the next: iOS 27.2 left in the field, without a word, the ones
+            // typed while it gave one back. So only once the typing stops for a moment, and only this text: one
+            // typed since then has its own turn.
             Task {
+                try? await Task.sleep(for: .milliseconds(100))
                 if text == typed {
                     text = kept
                 }
