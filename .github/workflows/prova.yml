@@ -70,6 +70,8 @@ jobs:
                       for index, kept in enumerate(test.get("attachments", [])):
                           name = kept["exportedFileName"]
                           print(item["teste"], index, name, kept.get("timestamp"), kept.get("isAssociatedWithFailure"))
+                          if name.endswith(".txt") and index < 3: print(open(os.path.join(root, name), errors="replace").read()[:6000])
+                          if item.get("so_registro"): continue
                           source = os.path.join(root, name)
                           if os.path.exists(source):
                               shutil.copy(source, os.path.join(target, f"{index:02d}-" + re.sub(r"[^A-Za-z0-9._-]", "_", name)[-90:]))
@@ -95,6 +97,7 @@ jobs:
   rodar:
     name: ${{ matrix.parte.nome }} (iOS ${{ matrix.parte.ios }}, ${{ matrix.parte.codigo }})
     needs: escolher
+    if: ${{ needs.escolher.outputs.partes != '[]' }}
     runs-on: ${{ matrix.parte.imagem }}
     timeout-minutes: 100
     strategy:

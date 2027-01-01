@@ -1,32 +1,11 @@
 {
-  "falhas": [],
-  "partes": [
+  "falhas": [
     {
-      "nome": "nota com e sem espera, carga 3",
-      "ios": "27.2",
-      "codigo": "medido",
-      "carga": 3,
-      "testes": [
-        "IronFlowUITests/ProvaTecladoUITests/testNotaComESemEspera"
-      ]
-    },
-    {
-      "nome": "nota com e sem espera, carga 2",
-      "ios": "27.2",
-      "codigo": "medido",
-      "carga": 2,
-      "testes": [
-        "IronFlowUITests/ProvaTecladoUITests/testNotaComESemEspera"
-      ]
-    },
-    {
-      "nome": "nota com e sem espera, carga 3",
-      "ios": "26.5",
-      "codigo": "medido",
-      "carga": 3,
-      "testes": [
-        "IronFlowUITests/ProvaTecladoUITests/testNotaComESemEspera"
-      ]
+      "run": "53114988898",
+      "artefato": "fotos-medido-1",
+      "teste": "testNotaComESemEspera",
+      "so_registro": true
     }
-  ]
+  ],
+  "partes": []
 }
