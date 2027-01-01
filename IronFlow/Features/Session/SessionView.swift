@@ -281,7 +281,8 @@ struct SessionView: View {
     /// What the screen does as the field in use, the app's phase, the exercises, the next set and the rest change.
     private func withReactions(_ list: some View, nextSet: String?) -> some View {
         list
-            .onChange(of: focusedField) { previous, _ in
+            .onChange(of: focusedField) { previous, now in
+                ProvaLog.write("focus: \(previous == nil ? "none" : "field") > \(now == nil ? "none" : "field")")
                 if let previous {
                     commit(previous.logID)
                 }

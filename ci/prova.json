@@ -1,31 +1,14 @@
 {
-  "falhas": [
-    {
-      "run": "53098251283",
-      "artefato": "screenshots-ui-1",
-      "teste": "testAMaximumHalfTyped"
-    },
-    {
-      "run": "53098251283",
-      "artefato": "screenshots-ui-4",
-      "teste": "testTheOKStaysBelowTheFieldInTheSession"
-    },
-    {
-      "run": "53098251283",
-      "artefato": "screenshots-ui-2",
-      "teste": "testNoteOfAnExerciseStopsAt200"
-    }
-  ],
+  "falhas": [],
   "partes": [
     {
-      "nome": "falhas de teclado",
+      "nome": "OK e nota sob carga",
       "ios": "27.2",
-      "codigo": "depois",
-      "vezes": 15,
+      "codigo": "medido",
+      "carga": 3,
       "testes": [
-        "IronFlowUITests/TypedValueUITests/testAMaximumHalfTypedLeavesTheMinimumWhenTheAppLeaves",
-        "IronFlowUITests/KeyboardUITests/testTheOKStaysBelowTheFieldInTheSessionWithTheLargestText",
-        "IronFlowUITests/NoteUITests/testNoteOfAnExerciseStopsAt200Letters"
+        "IronFlowUITests/ProvaTecladoUITests/testTheNoteKeepsNothingAfter200",
+        "IronFlowUITests/ProvaTecladoUITests/testTheOKAlwaysClosesTheKeyboard"
       ]
     }
   ]

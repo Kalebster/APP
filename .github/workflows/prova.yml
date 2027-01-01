@@ -74,6 +74,7 @@ jobs:
                           if os.path.exists(source):
                               shutil.copy(source, os.path.join(target, f"{index:02d}-" + re.sub(r"[^A-Za-z0-9._-]", "_", name)[-90:]))
           PY
+          [ -d escolhidos ] || exit 0
           find escolhidos -type f | xargs ls -la
           url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           for attempt in 1 2 3; do
@@ -82,7 +83,7 @@ jobs:
             published="$(git -C publish rev-parse HEAD)"
             rm -rf "publish/$GITHUB_REF_NAME/falhas"
             mkdir -p "publish/$GITHUB_REF_NAME"
-            cp -R escolhidos "publish/$GITHUB_REF_NAME/falhas"
+            [ -d escolhidos ] && cp -R escolhidos "publish/$GITHUB_REF_NAME/falhas"
             git -C publish checkout -q --orphan next
             git -C publish add -A
             git -C publish -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
@@ -158,8 +159,11 @@ jobs:
         env:
           TESTES: ${{ matrix.parte.testes }}
           VEZES: ${{ matrix.parte.vezes || 1 }}
+          CARGA: ${{ matrix.parte.carga || 0 }}
         run: |
           set -euo pipefail
+          # A busy machine, as the CI's can be.
+          for _ in $(seq 1 "$CARGA"); do yes > /dev/null & done
           chosen=()
           for test in $TESTES; do chosen+=("-only-testing:$test"); done
           xcodebuild test-without-building \
@@ -177,7 +181,7 @@ jobs:
         run: |
           for file in /tmp/ironflow-prova/*.log; do
             [ -f "$file" ] || continue
-            echo "== $file"; head -700 "$file" | cut -c1-3000
+            echo "== $file"; head -6000 "$file" | cut -c1-3000
           done
           tail -15 build/test.log | cut -c1-300
       - name: Export screenshots

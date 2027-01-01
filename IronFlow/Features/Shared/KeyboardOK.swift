@@ -50,7 +50,10 @@ private struct KeyboardOK: ViewModifier {
 
     /// Like the system's bars, it does not grow with the text: a long press shows it larger.
     private var button: some View {
-        Button(action: onOK) {
+        Button {
+            ProvaLog.write("OK: action")
+            onOK()
+        } label: {
             Text("OK")
                 .font(.system(size: KeyboardOKMetrics.textSize))
                 .foregroundStyle(.tint)
