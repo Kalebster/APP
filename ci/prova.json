@@ -1,37 +1,17 @@
 {
+  "falha": {
+    "run": "53098251283",
+    "artefato": "screenshots-ui-1",
+    "teste": "testAMaximumHalfTyped"
+  },
   "partes": [
     {
-      "nome": "fotos de hoje",
-      "ios": "27.2",
-      "codigo": "antes",
-      "testes": [
-        "IronFlowUITests/WorkoutsScreenUITests/testRecentWorkoutsShowOnlyTheLastThree",
-        "IronFlowUITests/BMRCalculatorUITests/testCalculatorWithSavedChoices",
-        "IronFlowUITests/HistoryUITests/testCalendarGoesThroughTheMonths",
-        "IronFlowUITests/HistoryEditUITests/testCorrectChangesTheSetsAndTheTotals",
-        "IronFlowUITests/HistoryEditUITests/testInvalidFieldsTurnRedAndCancelAsksToDiscard",
-        "IronFlowUITests/NoteUITests/testNoteOfASessionSurvivesAndIsCorrected",
-        "IronFlowUITests/OpenTabTapUITests/testTheHistoricoTabAsksBeforeLosingACorrection",
-        "IronFlowUITests/ExerciseDetailUITests/testLargeTextKeepsTheScreenReadable",
-        "IronFlowUITests/NoteUITests/testDraggingTheNoteAwayAsksOnceItChanged",
-        "IronFlowUITests/SessionUITests/testTheSetRowFitsOnTheScreenWithTheLargestText"
-      ]
-    },
-    {
-      "nome": "fotos de hoje",
+      "nome": "foco do campo",
       "ios": "27.2",
       "codigo": "depois",
+      "vezes": 15,
       "testes": [
-        "IronFlowUITests/WorkoutsScreenUITests/testRecentWorkoutsShowOnlyTheLastThree",
-        "IronFlowUITests/BMRCalculatorUITests/testCalculatorWithSavedChoices",
-        "IronFlowUITests/HistoryUITests/testCalendarGoesThroughTheMonths",
-        "IronFlowUITests/HistoryEditUITests/testCorrectChangesTheSetsAndTheTotals",
-        "IronFlowUITests/HistoryEditUITests/testInvalidFieldsTurnRedAndCancelAsksToDiscard",
-        "IronFlowUITests/NoteUITests/testNoteOfASessionSurvivesAndIsCorrected",
-        "IronFlowUITests/OpenTabTapUITests/testTheHistoricoTabAsksBeforeLosingACorrection",
-        "IronFlowUITests/ExerciseDetailUITests/testLargeTextKeepsTheScreenReadable",
-        "IronFlowUITests/NoteUITests/testDraggingTheNoteAwayAsksOnceItChanged",
-        "IronFlowUITests/SessionUITests/testTheSetRowFitsOnTheScreenWithTheLargestText"
+        "IronFlowUITests/TypedValueUITests/testAMaximumHalfTypedLeavesTheMinimumWhenTheAppLeaves"
       ]
     }
   ]

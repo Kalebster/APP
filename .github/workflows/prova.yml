@@ -39,6 +39,47 @@ jobs:
           print("partes=" + json.dumps(parts))
           PY
 
+  # What the CI kept of a test that failed: the screen at the end, its elements and the video.
+  falha:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: ler
+        run: python3 -c 'import json; f=json.load(open("ci/prova.json"))["falha"]; print("run=%s\nartefato=%s\nteste=%s" % (f["run"], f["artefato"], f["teste"]))' >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: ${{ steps.ler.outputs.artefato }}
+          path: guardado
+          run-id: ${{ steps.ler.outputs.run }}
+          github-token: ${{ github.token }}
+      - env:
+          TESTE: ${{ steps.ler.outputs.teste }}
+        run: |
+          python3 - <<'PY'
+          import json, os, shutil
+          os.makedirs("escolhidos", exist_ok=True)
+          for root, _, files in os.walk("guardado"):
+              if "manifest.json" not in files: continue
+              for test in json.load(open(os.path.join(root, "manifest.json"))):
+                  if os.environ["TESTE"] not in test.get("testIdentifier", ""): continue
+                  for item in test.get("attachments", []):
+                      name = item["exportedFileName"]
+                      print(name, item.get("timestamp"), item.get("isAssociatedWithFailure"))
+                      if os.path.exists(os.path.join(root, name)): shutil.copy(os.path.join(root, name), "escolhidos")
+          PY
+          ls -la escolhidos
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: fotos-falha
+          path: escolhidos
+          retention-days: 7
+
   rodar:
     name: ${{ matrix.parte.nome }} (iOS ${{ matrix.parte.ios }}, ${{ matrix.parte.codigo }})
     needs: escolher
@@ -105,6 +146,7 @@ jobs:
       - name: Run tests
         env:
           TESTES: ${{ matrix.parte.testes }}
+          VEZES: ${{ matrix.parte.vezes || 1 }}
         run: |
           set -euo pipefail
           chosen=()
@@ -113,6 +155,7 @@ jobs:
             -xctestrun build/package/Products/*.xctestrun \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
             -resultBundlePath "$RESULT_BUNDLE_PATH" \
+            -test-iterations "$VEZES" \
             "${chosen[@]}" > build/test.log 2>&1 || status=$?
           grep -aE "^(PROVA|MEDIDA)|Medição|error: |✘|recorded an issue|Test run|Test [Cc]ase .*(passed|failed)|Executed" build/test.log | cut -c1-900 | head -400 || true
           # The rest of a message of more than one line.
@@ -126,8 +169,6 @@ jobs:
             echo "== $file"; head -700 "$file" | cut -c1-3000
           done
           tail -15 build/test.log | cut -c1-300
-          echo "== passos de testTheFieldsOfTheCorrectionAnswerOn44Points"
-          sed -n "/testTheFieldsOfTheCorrectionAnswerOn44Points.' started/,/testTheFieldsOfTheCorrectionAnswerOn44Points.' \(passed\|failed\)/p" build/test.log | cut -c1-220 | head -400
       - name: Export screenshots
         if: always()
         run: ci/export-screenshots.sh | tail -3
@@ -141,7 +182,7 @@ jobs:
 
   fotos:
     name: Fotos em ci-screenshots/prova-correcoes
-    needs: rodar
+    needs: [falha, rodar]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -164,6 +205,12 @@ jobs:
             published="$(git -C publish rev-parse HEAD)"
             rm -rf "publish/$GITHUB_REF_NAME"
             mkdir -p "publish/$GITHUB_REF_NAME"
+            # Texts and videos of the tests that failed too, as they are.
+            find fotos -type f \( -name '*.txt' -o -name '*.mp4' -o -name '*.mov' \) | while read -r file; do
+              part="$(echo "$file" | cut -d/ -f2)"
+              mkdir -p "publish/$GITHUB_REF_NAME/$part"
+              cp "$file" "publish/$GITHUB_REF_NAME/$part/"
+            done
             find fotos -name '*.png' | while read -r file; do
               name="$(basename "$file" .png | sed -E 's/_[0-9]+_[0-9A-F-]{36}$//')"
               part="$(echo "$file" | cut -d/ -f2)"
