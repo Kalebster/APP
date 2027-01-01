@@ -4,7 +4,12 @@
       "run": "53114988898",
       "artefato": "fotos-medido-1",
       "teste": "testNotaComESemEspera",
-      "so_registro": true
+      "so_registro": true,
+      "video": [
+        722,
+        48,
+        1
+      ]
     }
   ],
   "partes": []

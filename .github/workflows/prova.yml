@@ -70,7 +70,13 @@ jobs:
                       for index, kept in enumerate(test.get("attachments", [])):
                           name = kept["exportedFileName"]
                           print(item["teste"], index, name, kept.get("timestamp"), kept.get("isAssociatedWithFailure"))
-                          if name.endswith(".txt") and index < 3: print(open(os.path.join(root, name), errors="replace").read()[:6000])
+                          if name.endswith(".txt") and index < 5:
+                              print("\n".join(line[:900] for line in open(os.path.join(root, name), errors="replace").read().splitlines() if "note." in line or "Keyboard" in line or "Alert" in line))
+                          if name.endswith(".mp4") and item.get("video"):
+                              subprocess.run("sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null", shell=True, check=True)
+                              subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", os.path.join(root, name)])
+                              start, length, rate = item["video"]
+                              subprocess.run(["ffmpeg", "-v", "error", "-ss", str(start), "-t", str(length), "-i", os.path.join(root, name), "-vf", f"fps={rate},scale=300:-1,tile=8x3", os.path.join(target, "quadros-%02d.png")])
                           if item.get("so_registro"): continue
                           source = os.path.join(root, name)
                           if os.path.exists(source):
