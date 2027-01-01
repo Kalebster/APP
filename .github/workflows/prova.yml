@@ -126,6 +126,8 @@ jobs:
             echo "== $file"; head -700 "$file" | cut -c1-3000
           done
           tail -15 build/test.log | cut -c1-300
+          echo "== passos de testTheFieldsOfTheCorrectionAnswerOn44Points"
+          sed -n "/testTheFieldsOfTheCorrectionAnswerOn44Points.' started/,/testTheFieldsOfTheCorrectionAnswerOn44Points.' \(passed\|failed\)/p" build/test.log | cut -c1-220 | head -400
       - name: Export screenshots
         if: always()
         run: ci/export-screenshots.sh | tail -3

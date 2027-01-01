@@ -2,11 +2,11 @@
   "partes": [
     {
       "nome": "um elemento por campo",
-      "ios": "27.2",
-      "codigo": "defeito",
+      "ios": "26.5",
+      "codigo": "depois",
       "testes": [
-        "IronFlowUITests/WorkoutUITests/testATapNearTheEdgeOfASetFieldFocusesIt",
-        "IronFlowUITests/HistoryEditUITests/testTheFieldsOfTheCorrectionAnswerOn44Points"
+        "IronFlowUITests/HistoryEditUITests/testTheFieldsOfTheCorrectionAnswerOn44Points",
+        "IronFlowUITests/HistoryEditUITests/testInvalidFieldsTurnRedAndCancelAsksToDiscard"
       ]
     },
     {
@@ -14,32 +14,11 @@
       "ios": "27.2",
       "codigo": "depois",
       "testes": [
-        "IronFlowUITests/WorkoutUITests/testATapNearTheEdgeOfASetFieldFocusesIt",
         "IronFlowUITests/HistoryEditUITests/testTheFieldsOfTheCorrectionAnswerOn44Points",
+        "IronFlowUITests/WorkoutUITests/testATapNearTheEdgeOfASetFieldFocusesIt",
         "IronFlowUITests/WorkoutUITests/testTheSpaceBetweenTheSetsAnswers",
         "IronFlowUITests/WorkoutUITests/testATapNearTheEdgeOfTheNextFieldKeepsTheTypedValue",
-        "IronFlowUITests/OwnRestUITests"
-      ]
-    },
-    {
-      "nome": "um elemento por campo",
-      "ios": "26.5",
-      "codigo": "defeito",
-      "testes": [
-        "IronFlowUITests/WorkoutUITests/testATapNearTheEdgeOfASetFieldFocusesIt",
-        "IronFlowUITests/HistoryEditUITests/testTheFieldsOfTheCorrectionAnswerOn44Points"
-      ]
-    },
-    {
-      "nome": "um elemento por campo",
-      "ios": "26.5",
-      "codigo": "depois",
-      "testes": [
-        "IronFlowUITests/WorkoutUITests/testATapNearTheEdgeOfASetFieldFocusesIt",
-        "IronFlowUITests/HistoryEditUITests/testTheFieldsOfTheCorrectionAnswerOn44Points",
-        "IronFlowUITests/WorkoutUITests/testTheSpaceBetweenTheSetsAnswers",
-        "IronFlowUITests/WorkoutUITests/testATapNearTheEdgeOfTheNextFieldKeepsTheTypedValue",
-        "IronFlowUITests/OwnRestUITests"
+        "IronFlowUITests/OwnRestUITests/testRestOfOneSetInTheEditor"
       ]
     }
   ]
