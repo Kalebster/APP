@@ -7,8 +7,8 @@ import SwiftUI
 struct WorkoutListView: View {
     /// Starts a session from a workout (▶) or a free one ("Treino livre").
     let sessionActions: SessionActions
-    /// A workout whose editor opens as soon as the tab shows it (created from the Exercícios tab); set back to
-    /// `nil` once opened.
+    /// A workout just created by "Criar treino novo" elsewhere, whose editor opens here; set back to `nil` once
+    /// opened. What is open in the tab closes first (`makeRoomForTheRequestedWorkout`).
     @Binding var requestedWorkout: Workout?
     /// Opens the Histórico tab ("Ver tudo").
     let onShowHistory: @MainActor () -> Void
@@ -31,6 +31,11 @@ struct WorkoutListView: View {
     /// Workout created in the name sheet, opened once the sheet is dismissed.
     @State private var createdWorkout: Workout?
     @State private var openedWorkout: Workout?
+    /// The session of "Treinos recentes" open.
+    @State private var openedSession: Session?
+    /// Changed to show the tab from its first screen, with nothing open over it.
+    @State private var stackID = UUID()
+    @State private var openCorrection = OpenCorrection()
     @State private var renamingWorkout: Workout?
     @State private var pendingDeletion: PendingDeletion?
     @State private var errorMessage: String?
@@ -50,6 +55,11 @@ struct WorkoutListView: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("tab.workouts.root")
                 .navigationTitle("Treinos")
+        }
+        .environment(openCorrection)
+        .id(stackID)
+        .onChange(of: requestedWorkout?.id) {
+            makeRoomForTheRequestedWorkout()
         }
         .sheet(isPresented: $isCreating, onDismiss: openCreatedWorkout) {
             WorkoutNameSheet(title: "Novo treino", saveTitle: "Criar treino") { name in
@@ -96,6 +106,7 @@ struct WorkoutListView: View {
         .statusBarBackground()
         .screenBackground()
         .toolbar(.hidden, for: .navigationBar)
+        // Only while this first screen is the one shown.
         .task(id: requestedWorkout?.id) {
             guard let workout = requestedWorkout else { return }
             requestedWorkout = nil
@@ -107,11 +118,24 @@ struct WorkoutListView: View {
         .navigationDestination(isPresented: $isShowingPlan) {
             WeeklyPlanView(backTitle: "Treinos")
         }
-        .navigationDestination(for: Session.self) { session in
+        .navigationDestination(item: $openedSession) { session in
             HistorySessionScreen(session: session)
         }
         .errorAlert($errorMessage)
         .updatingCurrentDate($now)
+    }
+
+    /// A new workout to open with something else open in this tab (the editor of another workout, with an exercise
+    /// over it or not): the tab goes back to its first screen, which opens the new editor. An editor saves what was
+    /// typed as it closes, and says what it could not save. A correction with changes stays, never lost by this:
+    /// the new editor opens once it ends.
+    private func makeRoomForTheRequestedWorkout() {
+        guard requestedWorkout != nil, !openCorrection.hasChanges,
+              openedWorkout != nil || openedSession != nil || isShowingPlan else { return }
+        openedWorkout = nil
+        openedSession = nil
+        isShowingPlan = false
+        stackID = UUID()
     }
 
     // MARK: - Sections
@@ -225,7 +249,9 @@ struct WorkoutListView: View {
                             .frame(height: 1)
                             .accessibilityHidden(true)
                     }
-                    NavigationLink(value: session) {
+                    Button {
+                        openedSession = session
+                    } label: {
                         RecentSessionRow(session: session)
                     }
                     .buttonStyle(.plain)

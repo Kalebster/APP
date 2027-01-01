@@ -14,6 +14,7 @@ struct SessionCorrectionForm: View {
     /// The session's calendar, in the time zone it started in: the day chosen is a day of that calendar.
     let calendar: Calendar
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focus: Field?
     @State private var typeSheet: TypeSheetTarget?
     @State private var position = ScrollPosition()
@@ -102,7 +103,7 @@ struct SessionCorrectionForm: View {
         // The container is already without the insets (the bar, the keyboard and its margin).
         let furthest = geometry.contentSize.height - geometry.containerSize.height
         guard hidden > 0.5, hidden < Self.largeTitleHeight - 0.5, furthest >= Self.largeTitleHeight else { return }
-        withAnimation {
+        withAnimation(reduceMotion ? nil : .default) {
             position.scrollTo(y: Self.largeTitleHeight)
         }
     }
@@ -382,8 +383,8 @@ private struct CorrectionTimingCard: View {
         .frame(width: durationWidth, height: durationHeight)
         .background(Theme.Colors.setFieldBackground, in: shape)
         .overlay(shape.strokeBorder(isValid ? Theme.Colors.cardBorder : Theme.Colors.failureSet, lineWidth: isValid ? 1 : 2))
-        .contentShape(Rectangle())
-        .onTapGesture {
+        // 44 points of touch, within its row.
+        .answersAround(above: max(0, 44 - durationHeight) / 2, below: max(0, 44 - durationHeight) / 2) {
             focus.wrappedValue = .duration
         }
         .accessibilityLabel(Text("Duração em minutos"))
@@ -500,9 +501,9 @@ private struct CorrectionSetField: View {
         .frame(maxWidth: .infinity, minHeight: height)
         .background(Theme.Colors.setFieldBackground, in: shape)
         .overlay(shape.strokeBorder(isValid ? Theme.Colors.cardBorder : Theme.Colors.failureSet, lineWidth: isValid ? 1 : 2))
-        // The whole fill gives the field the focus, not only the text in its middle.
-        .contentShape(Rectangle())
-        .onTapGesture {
+        // The whole fill gives the field the focus, not only the text in its middle, on 44 points of touch: half of
+        // the 6 between the rows, above and below.
+        .answersAround(above: max(0, 44 - height) / 2, below: max(0, 44 - height) / 2) {
             focus.wrappedValue = field
         }
         .accessibilityLabel(label)

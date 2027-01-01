@@ -105,8 +105,7 @@ final class ScreenSizeUITests: IronFlowUITestCase {
         try check.look(at: "descanso")
         try check.close(app.buttons["rest.cancel"], "Descanso")
         try check.lookAtTheKeyboard(of: "editor", in: app.textFields.matching(identifier: "workout.set.max").element(boundBy: 1), main: nil)
-        app.buttons["OK"].tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Keyboard still shown")
+        closeKeyboardAtAnyTextSize(in: app)
 
         try check.open(app.buttons["workout.addExercises"], showing: app.buttons["picker.add"], "Seletor")
         try check.look(at: "seletor")
@@ -141,8 +140,7 @@ final class ScreenSizeUITests: IronFlowUITestCase {
         try check.look(at: "treino-tipo-da-serie")
         try check.close(app.buttons["setType.warmup"], "Tipo da série")
         try check.lookAtTheKeyboard(of: "treino", in: app.textFields.matching(identifier: "session.set.reps").element(boundBy: 1), main: app.buttons["session.finish"])
-        app.buttons["OK"].tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Keyboard still shown")
+        closeKeyboardAtAnyTextSize(in: app)
 
         try check.open(app.buttons.matching(identifier: "session.set.check").firstMatch, showing: app.buttons["restAlert.decline"], "Aviso do descanso")
         try check.look(at: "aviso-do-descanso")
@@ -155,7 +153,7 @@ final class ScreenSizeUITests: IronFlowUITestCase {
 
         try check.open(app.buttons["session.finish"], showing: app.buttons["finish.save"], "Concluir treino?")
         try check.look(at: "concluir")
-        try check.lookAtTheKeyboard(of: "concluir", in: app.textViews["finish.note"], main: app.buttons["finish.save"])
+        try check.lookAtTheKeyboard(of: "concluir", in: app.textViews["finish.note"], whole: true, main: app.buttons["finish.save"])
         try check.close(app.buttons["finish.save"], "Concluir treino?")
         check.finish("Treino em andamento")
     }
@@ -257,11 +255,9 @@ final class ScreenSizeUITests: IronFlowUITestCase {
         try check.lookAtTheKeyboard(
             of: "corrigir", in: app.textFields.matching(identifier: "history.correct.reps").element(boundBy: 1), main: app.buttons["history.correct.save"]
         )
-        app.buttons["OK"].tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Keyboard still shown")
+        closeKeyboardAtAnyTextSize(in: app)
         try check.lookAtTheKeyboard(of: "corrigir-nota", in: app.textFields["history.correct.note"], atTheEnd: true, main: app.buttons["history.correct.save"])
-        app.buttons["OK"].tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Keyboard still shown")
+        closeKeyboardAtAnyTextSize(in: app)
         try check.look(at: "corrigir")
         // At the end of the list. The bar of the iPhone Duo left with the title, and "Salvar" was cut beside it.
         XCTAssertTrue(app.buttons["history.correct.cancel"].isHittable, "\"Cancelar\" left with the list")

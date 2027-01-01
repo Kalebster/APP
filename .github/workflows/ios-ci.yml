@@ -3,8 +3,10 @@ name: iOS CI
 # Every push to any branch runs the full CI, so a branch has a result from its first push; only
 # ci-screenshots and ci-prototipo (images published by this workflow and by "Referências do protótipo",
 # no code) are left out. There is no pull_request
-# trigger: a pull request shows the result of the push run of its head commit, and main runs again
-# on every merge. Started by hand, it is the full CI too, unless tests are typed: then it is the short
+# trigger: a pull request shows the result of the push run of its head commit. On every merge, main runs again,
+# unless a commit of the pull request with exactly the same files already passed the full CI (see the job
+# same-files); the message of the merge must not carry the "[skip ci]" of the commits it joins, or GitHub runs
+# nothing on main. Started by hand, it is the full CI too, unless tests are typed: then it is the short
 # diagnostic run (see the job ui-tests), which never counts as the green CI of a stage. With "tamanhos", it is
 # instead the run of the iPhone sizes the full CI leaves out, of the iPhone Duo and of the icon on the Home Screen
 # (see the job ui-sizes): once in a stage that touches sizes, before the TestFlight and before the launch.
@@ -70,6 +72,35 @@ env:
   UNIT_RESULT_BUNDLE_PATH: build/UnitTestResults.xcresult
 
 jobs:
+  # Only on main, after a merge: the full CI of the pull request already tested exactly these files? Then no other test
+  # runs, and publish-main-screenshots makes its screenshots those of main. With any difference, doubt or failure,
+  # everything runs (ci/same_files.py); the run summary says which and why. Started by hand, main always runs
+  # everything. The two extra permissions, to read, stay in this job.
+  same-files:
+    name: Os arquivos do main já passaram no PR?
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      commit: ${{ steps.check.outputs.commit }}
+      branch: ${{ steps.check.outputs.branch }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compare with the pull request
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ci/same_files.py
+
   # The interface tests, split in 4 parts that run at the same time, each on its own machine.
   # ci/ui-test-shards.json puts every test in exactly one part, balanced by the time each test took in
   # recent runs. Every machine builds for itself: the build (about 2 minutes) is shorter than booting the
@@ -79,7 +110,8 @@ jobs:
   # those tests, and the other jobs do not run.
   ui-tests:
     name: ${{ matrix.part == 'diagnostico' && 'Diagnóstico — rodada curta (não vale como CI da etapa)' || format('UI tests {0}/4 (iPhone 17)', matrix.part) }}
-    if: ${{ !inputs.tamanhos }}
+    needs: same-files
+    if: ${{ !cancelled() && !inputs.tamanhos && !needs.same-files.outputs.commit }}
     runs-on: xcode-27
     # A part is expected to take about 60 minutes, more when a test fails (with the 5 minutes of the simulator
     # log). 90 leave room for a slow machine plus the log, so the results are still uploaded. The
@@ -138,6 +170,21 @@ jobs:
       - name: Build for testing
         id: build_for_testing
         run: ci/build-for-testing.sh
+
+      # The same package as that of unit-and-release, for when that job had no machine or did not finish: without
+      # it, ios-26 failed for the package missing, not for the app.
+      - name: Package the app and the tests
+        if: ${{ matrix.part == '1' }}
+        run: tar -czf build/products.tgz -C "$DERIVED_DATA_PATH/Build" Products
+
+      - name: Upload the app and the tests
+        if: ${{ matrix.part == '1' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: products-ui-1
+          path: build/products.tgz
+          compression-level: 0
+          retention-days: 7
 
       - name: Boot simulator
         id: simulator
@@ -310,8 +357,8 @@ jobs:
   # the other jobs share the machines as those end.
   ui-sizes:
     name: ${{ inputs.testes && format('UI tests {0} (não roda na rodada curta)', matrix.size) || format('UI tests {0} ({1})', matrix.size, matrix.device) }}
-    needs: unit-and-release
-    if: ${{ !cancelled() && !inputs.testes }}
+    needs: [same-files, unit-and-release]
+    if: ${{ !cancelled() && !inputs.testes && !needs.same-files.outputs.commit }}
     runs-on: ${{ matrix.image || 'xcode-27' }}
     # Build, simulator, 3 to 10 minutes of warm-up and about 80 minutes of tests: some 95 minutes; 130
     # leave room for a slow machine.
@@ -521,8 +568,8 @@ jobs:
   # takes the machine of a longer one.
   performance:
     name: ${{ inputs.testes && 'Desempenho com 3 anos (não roda na rodada curta)' || 'Desempenho com 3 anos (iPhone 17)' }}
-    needs: ui-tests
-    if: ${{ !cancelled() && !inputs.testes && !inputs.tamanhos }}
+    needs: [same-files, ui-tests]
+    if: ${{ !cancelled() && !inputs.testes && !inputs.tamanhos && !needs.same-files.outputs.commit }}
     runs-on: xcode-27
     # Build, simulator, the 3 years written at the first launch, the test and the migration: about 30
     # minutes with the optimized build; 60 leave room for a slow machine.
@@ -689,7 +736,8 @@ jobs:
   # the result of the full run on the same commit.
   unit-and-release:
     name: ${{ inputs.testes && 'Unit tests and Release (não roda na rodada curta)' || 'Unit tests and Release' }}
-    if: ${{ !inputs.testes && !inputs.tamanhos }}
+    needs: same-files
+    if: ${{ !cancelled() && !inputs.testes && !inputs.tamanhos && !needs.same-files.outputs.commit }}
     runs-on: xcode-27
     # Green runs of these steps took 8 to 14 minutes on one machine.
     timeout-minutes: 45
@@ -734,7 +782,8 @@ jobs:
           name: products
           path: build/products.tgz
           compression-level: 0
-          retention-days: 1
+          # As the screenshots: ios-26 may be run again some days later, when GitHub had no machine for it.
+          retention-days: 7
 
       - name: Boot simulator
         id: simulator
@@ -863,12 +912,16 @@ jobs:
             echo "| Texto que só existe com os ganchos de teste | No Debug (controle) | No Release |"
             echo "|---|---|---|"
           } >> "$GITHUB_STEP_SUMMARY"
-          # Every launch argument the test hooks read, each only inside #if DEBUG, and texts of the hooks' code.
+          # Every launch argument the test hooks read, each only inside #if DEBUG, and texts of the hooks' code. In
+          # Release, a text of up to 15 bytes goes into the code itself, where this search does not see it: the
+          # hooks of -ui-now, -ui-perf and -ui-perf-empty are found by the longer texts they log.
           for marker in "-simulate-persistence-failure" "-ui-testing" "-ui-seed" "-ui-store" "-ui-store-new" \
             "-ui-notifications" "-ui-notification-answer" "-ui-rest-ready-seconds" "-ui-tap-shield-seconds" "-ui-toast-seconds" "-ui-now" \
             "-ui-perf-empty" "-ui-perf" "-ui-app-icon" \
             "-ui-delete-tapped-session" "interface-test-touches" "br.com.fiolift.app.ui-testing" "UI test seed failed" "UITestSeed" \
-            "The test hook could not delete the session" "The app has no icon"; do
+            "The test hook could not delete the session" "The app has no icon" \
+            "The test clock starts at the moment asked for" "The test hook logs how long each moment takes" \
+            "The test hook logs the moments without ready-made data"; do
             in_debug=não
             in_release=não
             if grep -qF -- "$marker" build/diagnostics/debug-app-text.txt; then in_debug=sim; fi
@@ -983,8 +1036,8 @@ jobs:
   # Their screenshots carry "-ios26" in the name. ui-tests-complete does not count them.
   ios-26:
     name: ${{ inputs.testes && 'iOS 26.5 (não roda na rodada curta)' || 'iOS 26.5, com o app do Xcode 27 (iPhone 17)' }}
-    needs: unit-and-release
-    if: ${{ !cancelled() && !inputs.testes && !inputs.tamanhos }}
+    needs: [same-files, unit-and-release]
+    if: ${{ !cancelled() && !inputs.testes && !inputs.tamanhos && !needs.same-files.outputs.commit }}
     runs-on: macos-26
     # Download, build, simulator, about 3 minutes of unit tests and 40 to 58 of interface tests: 55 to 75 minutes; 100
     # leave room for a slow machine and for the simulator's log when a test fails.
@@ -1021,9 +1074,18 @@ jobs:
           xcrun simctl list devices available
 
       - name: Download the app and the tests
+        id: download
+        continue-on-error: true
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: products
+          path: build/package
+
+      - name: Download those of the interface tests
+        if: ${{ steps.download.outcome != 'success' }}
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: products-ui-1
           path: build/package
 
       # Fails unless the app came from Xcode 27 and still asks for iOS 26.0.
@@ -1203,8 +1265,8 @@ jobs:
   # run, where it is skipped.
   ui-tests-complete:
     name: ${{ inputs.testes && 'Interface tests complete (não roda na rodada curta)' || 'Interface tests complete' }}
-    needs: [ui-tests, unit-and-release]
-    if: ${{ !cancelled() && !inputs.testes && !inputs.tamanhos }}
+    needs: [same-files, ui-tests, unit-and-release]
+    if: ${{ !cancelled() && !inputs.testes && !inputs.tamanhos && !needs.same-files.outputs.commit }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
 
@@ -1229,7 +1291,13 @@ jobs:
           name: ui-tests-enumerated
           path: enumerated
 
+      # The check of main after a merge must refuse everything but the exact case.
+      - name: Test the check of main
+        if: ${{ !cancelled() }}
+        run: python3 ci/test_same_files.py
+
       - name: Check every interface test ran once and passed
+        if: ${{ !cancelled() }}
         run: python3 ci/ui_tests.py complete --executed executed --enumerated enumerated/ui-tests-enumerated.json
 
   # Publishes the screenshots of a green push run, and the screens that changed since main, to the "ci-screenshots"
@@ -1288,6 +1356,52 @@ jobs:
               --branch "$GITHUB_REF_NAME$SUFFIX" --commit "$GITHUB_SHA" \
               --run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
               --date "$(date -u '+%Y-%m-%d %H:%M')" --xcode "$XCODE_VERSION" --ios "$IOS_VERSION" > publish.log
+            git -C publish checkout -q --orphan next
+            git -C publish add -A
+            git -C publish -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "Screenshots from ${GITHUB_SHA:0:7} ($GITHUB_REF_NAME)"
+            if git -C publish push -q --force-with-lease="ci-screenshots:$published" origin next:ci-screenshots; then
+              tee -a "$GITHUB_STEP_SUMMARY" < publish.log
+              exit 0
+            fi
+            echo "Attempt $attempt refused."
+          done
+          echo "::error::The screenshots could not be published."
+          exit 1
+
+  # After a merge whose files the pull request already tested (same-files): its screenshots become those of main, what
+  # the next comparisons start from. The folder is checked again: it must be that of the commit found.
+  publish-main-screenshots:
+    name: Fotos do PR como as do main
+    needs: same-files
+    if: ${{ needs.same-files.outputs.commit != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # As in publish-screenshots: the push is refused when another run published meanwhile.
+      - name: Publish to ci-screenshots branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTED_COMMIT: ${{ needs.same-files.outputs.commit }}
+          TESTED_BRANCH: ${{ needs.same-files.outputs.branch }}
+        run: |
+          set -euo pipefail
+          url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          for attempt in 1 2 3; do
+            rm -rf publish
+            git clone -q --depth 1 --branch ci-screenshots "$url" publish
+            published="$(git -C publish rev-parse HEAD)"
+            python3 ci/screenshots.py promote --branch-copy publish --branch "$TESTED_BRANCH" \
+              --tested "$TESTED_COMMIT" --commit "$GITHUB_SHA" --date "$(date -u '+%Y-%m-%d %H:%M')" > publish.log
             git -C publish checkout -q --orphan next
             git -C publish add -A
             git -C publish -c user.name="github-actions[bot]" \

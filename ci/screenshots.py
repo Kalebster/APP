@@ -12,7 +12,9 @@ the ci-screenshots branch, which holds only images:
   title INFO            prints which main the comparison starts from ("main 95ef42c, iOS 26.5");
   summary COMPARISON    adds the list of a job's comparison to the run summary;
   publish               puts the screenshots and the comparisons of a run in a copy of the branch, and prints
-                        what goes to the run summary.
+                        what goes to the run summary;
+  promote               makes those of a branch the ones of main, after a merge whose files the branch already
+                        tested (ci/same_files.py).
 
 The comparison itself is ci/compare_screenshots.swift. Only the standard library is used.
 """
@@ -111,12 +113,14 @@ def write(path, lines):
 
 
 def about(info):
+    tested = info.get("tested")
     return [
         f"- Branch: `{info['branch']}`",
         f"- Commit: `{info['commit']}`",
         f"- Xcode {info['xcode']}, iOS {info['ios']}",
         f"- Execução: {info['run']}",
         f"- Data (UTC): {info['date']}",
+        *([f"- Fotos da rodada do commit `{tested['commit'][:7]}` da branch `{tested['branch']}`, que tem os mesmos arquivos"] if tested else []),
         "",
     ]
 
@@ -185,6 +189,16 @@ def publish(arguments):
             lines += [f"## {screen['name']}", "", f"![{screen['name']}]({screen['name']}.jpg)", ""]
     write(os.path.join(folder, COMPARISON_FOLDER, "README.md"), lines)
 
+    write_index(root)
+
+    text = [f"## Telas que mudaram desde o {title}", ""] + lists(comparison)
+    if gone:
+        text += [f"Telas do main que esta rodada não tem: {', '.join(gone)}.", ""]
+    print("\n".join(text))
+
+
+def write_index(root):
+    """The list of the folders, at the root of the branch."""
     lines = ["# Screenshots do CI", "", "Só imagens. Cada pasta tem os screenshots da última rodada verde da branch e, em `comparacao`, as telas que mudaram desde o main.", ""]
     lines += ["| Pasta | Commit | iOS | Telas | Mudaram | Data (UTC) | Execução |", "|---|---|---|---|---|---|---|"]
     for name in sorted((entry for entry in os.listdir(root) if os.path.exists(os.path.join(root, entry, INFO))), key=lambda entry: (entry != "main", entry)):
@@ -195,10 +209,32 @@ def publish(arguments):
         )
     write(os.path.join(root, "README.md"), lines)
 
-    text = [f"## Telas que mudaram desde o {title}", ""] + lists(comparison)
-    if gone:
-        text += [f"Telas do main que esta rodada não tem: {', '.join(gone)}.", ""]
-    print("\n".join(text))
+
+def promote(arguments):
+    """The folder of `branch` becomes main's, with the commit of main in its pages. It must be the one of `tested`, the
+    commit of the branch that has the files of main."""
+    root = arguments.branch_copy
+    source, target = (os.path.join(root, folder_of(name)) for name in (arguments.branch, "main"))
+    old = read_json(os.path.join(source, INFO), None)
+    if not old or old["branch"] != arguments.branch or old["commit"] != arguments.tested:
+        raise SystemExit(f"::error::The folder of {arguments.branch} does not hold the screenshots of {arguments.tested[:7]}.")
+    found = screens_of(source)
+    if len(found) != old["screens"]:
+        raise SystemExit(f"::error::The folder of {arguments.branch} has {len(found)} screenshots, not the {old['screens']} published.")
+    info = {**old, "branch": "main", "commit": arguments.commit, "date": arguments.date, "tested": {"branch": old["branch"], "commit": old["commit"]}}
+    shutil.rmtree(target, ignore_errors=True)
+    shutil.copytree(source, target)
+    with open(os.path.join(target, INFO), "w") as f:
+        json.dump(info, f, indent=2, ensure_ascii=False)
+    for page, title in (("README.md", "# Screenshots de "), (os.path.join(COMPARISON_FOLDER, "README.md"), "# ")):
+        path = os.path.join(target, page)
+        with open(path) as f:
+            text = f.read()
+        text = text.replace("\n".join(about(old)), "\n".join(about(info)), 1).replace(title + old["branch"], title + "main", 1)
+        with open(path, "w") as f:
+            f.write(text)
+    write_index(root)
+    print(f"{len(found)} telas do commit {old['commit'][:7]} de {old['branch']} passaram a ser as do main ({arguments.commit[:7]}).")
 
 
 def main():
@@ -214,6 +250,9 @@ def main():
     command = commands.add_parser("publish")
     for name in ("screenshots", "comparisons", "branch-copy", "branches", "branch", "commit", "run", "date", "xcode", "ios"):
         command.add_argument(f"--{name}", required=True)
+    command = commands.add_parser("promote")
+    for name in ("branch-copy", "branch", "tested", "commit", "date"):
+        command.add_argument(f"--{name}", required=True)
     arguments = parser.parse_args()
     if arguments.command == "names":
         print("\n".join(sorted(screens_of(arguments.folder), key=order)))
@@ -221,6 +260,8 @@ def main():
         print(title_of(read_json(arguments.info, None)))
     elif arguments.command == "summary":
         summary(arguments)
+    elif arguments.command == "promote":
+        promote(arguments)
     else:
         publish(arguments)
 

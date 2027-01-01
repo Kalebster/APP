@@ -24,6 +24,7 @@ struct SessionView: View {
 
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Shows "Treino salvo" and "Treino descartado" once the screen has closed.
     @Environment(RootFeedback.self) private var rootFeedback: RootFeedback?
     /// The notice of the last change on this screen ("Série removida").
@@ -45,6 +46,8 @@ struct SessionView: View {
     @State private var lastPerformances: [UUID: [PreviousSet]] = [:]
     /// Finished exercises opened again, by performed exercise id; the others stay closed.
     @State private var openedFinished: Set<UUID> = []
+    /// The ✓s take no touch for a moment after a ✓ moves the rows of the list.
+    @State private var checkPause = CheckPause()
     /// Rests that reached zero on screen, for the vibration.
     @State private var restsEnded = 0
     /// The rest that just reached zero: the bar shows "Pronto" for 2,5 s.
@@ -285,11 +288,14 @@ struct SessionView: View {
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase != .active {
-                    commitAll()
+                    storeTypedOnLeavingTheApp()
                 }
             }
             .task(id: exerciseIDs) {
                 loadLastPerformances()
+            }
+            .background {
+                CheckPauseTimer(pause: checkPause)
             }
             // The session changed during the rest: its notice is written again with the next set.
             .onChange(of: nextSet, initial: true) { _, text in
@@ -564,13 +570,40 @@ struct SessionView: View {
     private func commit(_ logID: UUID) -> Bool {
         guard let draft = drafts.removeValue(forKey: logID), let log = setLog(id: logID) else { return true }
         do {
-            let values = try SessionFormatting.values(of: draft)
-            guard values.weightKg != log.weightKg || values.reps != log.reps else { return true }
-            try service.updateSetValues(log, weightKg: values.weightKg, reps: values.reps)
+            try store(draft, in: log)
             return true
         } catch {
             errorMessage = UserFacingError.message(for: error)
             return false
+        }
+    }
+
+    private func store(_ draft: SetDraft, in log: SetLog) throws {
+        let values = try SessionFormatting.values(of: draft)
+        guard values.weightKg != log.weightKg || values.reps != log.reps else { return }
+        try service.updateSetValues(log, weightKg: values.weightKg, reps: values.reps)
+    }
+
+    /// Saves what is typed in these sets and leaves each field as it is, so "82," still goes on to "82,5". Stops
+    /// at the first value that is not valid.
+    private func storeTyped(in logs: [SetLog]) throws {
+        for log in logs {
+            if let draft = drafts[log.id] {
+                try store(draft, in: log)
+            }
+        }
+    }
+
+    /// The app leaves the screen, and may be closed there: each value that is valid is saved.
+    private func storeTypedOnLeavingTheApp() {
+        for log in session.exercises.flatMap(\.setLogs) {
+            do {
+                try storeTyped(in: [log])
+            } catch {
+                // Not finished yet, or not saved: it stays in its field, which saves it again, and says what is
+                // wrong, when it is left.
+                sessionLogger.info("A typed set was not saved on leaving the app: \(String(describing: error), privacy: .private)")
+            }
         }
     }
 
@@ -608,8 +641,9 @@ struct SessionView: View {
     }
 
     /// Starts the rest after the set `setID`, just checked, as `RestRule` says; no rest ("Sem timer", the
-    /// middle of a round, every set done) ends one already running. In the middle of a round, the screen goes
-    /// to the next exercise of the group. The first rest offers the notice.
+    /// middle of a round, every set done) ends one already running. In a group, the screen goes to the exercise
+    /// of the next set: the next one of the round or, at its end, the first again. As the list moves, no ✓ answers
+    /// for a moment. The first rest offers the notice.
     private func startRest(after setID: UUID) {
         readyRest = nil
         let exercises = session.orderedExercises
@@ -621,8 +655,9 @@ struct SessionView: View {
             setID: setID
         )
         if let index = outline.exercises.firstIndex(where: { $0.sets.contains { $0.id == setID } }),
-           outline.isRoundOpen(at: index), let next = outline.next(inTheGroupOf: index) {
+           let next = outline.next(inTheGroupOf: index), next.exercise != index {
             scrollTarget = outline.exercises[next.exercise].sets[next.set].id
+            checkPause.start()
         }
         if rest.timer.isRunning(for: session.id), rest.shouldOfferAlert {
             rest.markOfferShown()
@@ -676,8 +711,10 @@ struct SessionView: View {
     // MARK: - Actions
 
     /// Checks a set or unchecks it. Checking records what is typed, and the suggestion for a field left
-    /// empty (the values in gray), and starts the rest.
+    /// empty (the values in gray), and starts the rest. When the exercise ends and its card closes, the rows below
+    /// move up: for a moment no ✓ answers, so the second tap of a double tap marks nothing there.
     private func toggle(_ log: SetLog, of performed: SessionExercise, suggestion: SetSuggestion) {
+        guard !checkPause.isOn else { return }
         PerformanceTrace.measureToNextFrame(.check)
         do {
             if log.isCompleted {
@@ -703,6 +740,9 @@ struct SessionView: View {
                 focusedField = nil
             }
             startRest(after: log.id)
+            if SessionProgress.isFinished(performed.setLogs), !openedFinished.contains(performed.id) {
+                checkPause.start()
+            }
             if session.exercises.allSatisfy({ $0.setLogs.allSatisfy(\.isCompleted) }) {
                 toast = ToastMessage(String(localized: "Todas as séries feitas. Toque em Concluir."))
             }
@@ -711,19 +751,29 @@ struct SessionView: View {
         }
     }
 
+    /// The new set copies the last one, so what is typed in the exercise is saved first; with a value that is not
+    /// valid, no set is added.
     private func addSet(to performed: SessionExercise) {
         do {
+            try storeTyped(in: performed.setLogs)
             try service.addSetCopyingLast(to: performed)
         } catch {
             errorMessage = UserFacingError.message(for: error)
         }
     }
 
-    /// Opens the set type sheet of a set; what is typed is saved first.
+    /// Opens the set type sheet of a set; what is typed is saved first. A value that is not valid stays in its
+    /// field with the usual error, and the sheet does not open.
     private func openTypeSheet(for log: SetLog) {
-        focusedField = nil
         openSwipe = nil
-        commit(log.id)
+        do {
+            try storeTyped(in: session.exercises.flatMap(\.setLogs))
+        } catch {
+            errorMessage = UserFacingError.message(for: error)
+            return
+        }
+        commitAll()
+        focusedField = nil
         guard let rest = ownRest(of: log) else { return }
         typeSheet = TypeSheetTarget(
             type: log.setType,
@@ -793,7 +843,7 @@ struct SessionView: View {
 
     /// Opens a finished exercise, or closes it again.
     private func openOrClose(_ performed: SessionExercise) {
-        withAnimation(.snappy) {
+        withAnimation(reduceMotion ? nil : .snappy) {
             if openedFinished.contains(performed.id) {
                 openedFinished.remove(performed.id)
             } else {
@@ -958,6 +1008,13 @@ struct SessionView: View {
         openedFinished.remove(performed.id)
         do {
             try service.removeExercise(performed)
+            // The rest one of its sets started ends with it, as when that set is removed.
+            for id in logIDs {
+                rest.stop(startedBy: id)
+            }
+            if let setID = readyRest?.setID, logIDs.contains(setID) {
+                readyRest = nil
+            }
             toast = ToastMessage(String(localized: "Exercício removido do treino"))
         } catch {
             errorMessage = UserFacingError.message(for: error)

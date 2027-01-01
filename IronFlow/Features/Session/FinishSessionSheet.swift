@@ -1,4 +1,6 @@
+import Combine
 import SwiftUI
+import UIKit
 
 /// "Concluir treino?", before anything is saved: the sets done out of all of them, the duration and the
 /// load lifted, and the sets that will not be saved. For a session left open it also asks for the end,
@@ -25,8 +27,12 @@ struct FinishSessionSheet: View {
     @State private var noteError: String?
     /// The end of a session left open; the time of the last record until another is chosen.
     @State private var end = SessionEnd.lastCompletedSet
+    /// Whether the note is being typed, with the keyboard open.
+    @State private var isTypingNote = false
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .subheadline) private var segmentHeight: CGFloat = 38
+    @ScaledMetric(relativeTo: .caption2) private var optionalSize: CGFloat = 11
 
     init(
         summary: SessionFinishSummary,
@@ -50,7 +56,32 @@ struct FinishSessionSheet: View {
         }
     }
 
+    /// With the keyboard open, the whole note is in sight above the buttons: the system scrolls only to its text. The
+    /// note comes there when the keyboard is up and each time the room above it changes, as when the buttons shrink.
     private var finishSheet: some View {
+        ScrollViewReader { scroller in
+            finishContent
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                    showWholeNote(scroller)
+                }
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    geometry.containerSize.height - geometry.contentInsets.top - geometry.contentInsets.bottom
+                } action: { _, _ in
+                    showWholeNote(scroller)
+                }
+        }
+    }
+
+    private func showWholeNote(_ scroller: ScrollViewProxy) {
+        guard isTypingNote else { return }
+        withAnimation(reduceMotion ? nil : .default) {
+            scroller.scrollTo(Self.noteID, anchor: .bottom)
+        }
+    }
+
+    private static let noteID = "finish.note"
+
+    private var finishContent: some View {
         FittedSheet {
             VStack(alignment: .leading, spacing: 14) {
                 SheetHeader(Text("Concluir treino?"))
@@ -68,6 +99,7 @@ struct FinishSessionSheet: View {
                     endChoice(suggestedEnd)
                 }
                 noteField
+                    .id(Self.noteID)
             }
             .sheetContentPadding()
         } bottom: {
@@ -81,6 +113,8 @@ struct FinishSessionSheet: View {
                 continueButton(kind: .secondary)
             }
             .sheetButtonBar()
+            // With the keyboard open, at the largest text sizes, the buttons left no room for the note.
+            .dynamicTypeSize(...(isTypingNote ? DynamicTypeSize.accessibility1 : .accessibility5))
         }
         // A second after the last key; each key starts it again.
         .task(id: note) {
@@ -117,7 +151,8 @@ struct FinishSessionSheet: View {
     /// "Nota do treino" and "opcional", over its field.
     private var noteField: some View {
         VStack(alignment: .leading, spacing: 2) {
-            let optional = Text("opcional").fontWeight(.regular).foregroundStyle(Theme.Colors.secondaryText)
+            // In its own font: a size set on the whole text does not change that of a part.
+            let optional = Text("opcional").font(.system(size: optionalSize)).foregroundStyle(Theme.Colors.secondaryText)
             Text("Nota do treino \(optional)")
                 .scaledFont(13, weight: .semibold)
                 .foregroundStyle(Theme.Colors.brightText)
@@ -129,7 +164,8 @@ struct FinishSessionSheet: View {
                 lines: 2,
                 limit: NoteRules.sessionLimit,
                 opensKeyboard: false,
-                identifier: "finish.note"
+                identifier: "finish.note",
+                isTyping: $isTypingNote
             )
             if let noteError {
                 Text(verbatim: noteError)

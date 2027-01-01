@@ -303,7 +303,7 @@ final class ScreenCheck {
     ///
     /// The field of a note, of many lines at the largest text size, is tapped `atTheEnd`: the system keeps in sight the
     /// line being typed, and the others may stay under the keyboard.
-    func lookAtTheKeyboard(of screen: String, in field: XCUIElement, atTheEnd: Bool = false, main: XCUIElement?, file: StaticString = #filePath, line: UInt = #line) throws {
+    func lookAtTheKeyboard(of screen: String, in field: XCUIElement, atTheEnd: Bool = false, whole: Bool = false, main: XCUIElement?, file: StaticString = #filePath, line: UInt = #line) throws {
         let keyboard = app.keyboards.firstMatch
         if !keyboard.exists {
             XCTAssertTrue(try reach(field, atTheEnd: atTheEnd), "\(screen): no field", file: file, line: line)
@@ -339,6 +339,13 @@ final class ScreenCheck {
                 "Medição: \(screen) com o teclado aberto\(textSize)",
                 "conteúdo à vista de \(Self.number(area.minY)) a \(Self.number(min(area.maxY, top))) (\(Self.number(min(area.maxY, top) - area.minY)) de \(Self.number(reading.screen.height)))"
             )
+        }
+        if whole {
+            let start = reading.scroller?.minY ?? reading.screen.minY
+            let end = min(top, main.map { $0.exists ? $0.frame.minY : top } ?? top)
+            if inUse.minY < start - 1 || inUse.maxY > end + 1 {
+                note(screen, "com o teclado aberto, o campo não aparece inteiro: de \(Self.number(inUse.minY)) a \(Self.number(inUse.maxY)), à vista de \(Self.number(start)) a \(Self.number(end))")
+            }
         }
         if let main, !(try reach(main)) {
             note(screen, "com o teclado aberto, o botão principal não fica ao alcance")

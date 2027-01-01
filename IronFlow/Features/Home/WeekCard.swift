@@ -259,7 +259,8 @@ private struct WeekDayCell: View {
                 .accessibilityLabel(day.accessibilityText)
                 .accessibilityIdentifier(identifier)
         } else {
-            Button(action: onTap) {
+            // Marked, the day asks to be unmarked: the second tap of a double tap would open that question.
+            VanishingButton(action: onTap) {
                 content
             }
             .buttonStyle(.plain)

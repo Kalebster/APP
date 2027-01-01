@@ -215,6 +215,21 @@ final class HistoryEditUITests: IronFlowUITestCase {
         XCTAssertEqual(element("history.detail.volume", in: app).label, "Volume: 8.100 kg de volume")
     }
 
+    /// The fields answer on 44 points, 3 above and below those of the sets, 5 around the duration, and VoiceOver still
+    /// reads each one once.
+    @MainActor
+    func testTheFieldsOfTheCorrectionAnswerOn44Points() throws {
+        continueAfterFailure = false
+        let app = launchOnHistory()
+        openPernas(in: app)
+        startCorrection(in: app)
+        XCTAssertTrue(app.textFields["history.correct.weight"].firstMatch.waitForExistence(timeout: 10), "Sets not shown")
+        assertOneElementPerField(["history.correct.duration", "history.correct.weight", "history.correct.reps"], in: app)
+        assertAnswers(on: 44, app.textFields["history.correct.duration"], in: app)
+        assertAnswers(on: 44, app.textFields.matching(identifier: "history.correct.weight").element(boundBy: 1), in: app)
+        assertAnswers(on: 44, app.textFields.matching(identifier: "history.correct.reps").element(boundBy: 1), in: app)
+    }
+
     // MARK: - Apagar
 
     @MainActor

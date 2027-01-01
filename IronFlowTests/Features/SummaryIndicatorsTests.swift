@@ -52,7 +52,7 @@ struct SummaryIndicatorsTests {
 
     @Test("Kg na semana and Tempo na semana")
     func weekTexts() {
-        #expect(SummaryIndicators.weekVolume(kg: 14_250) == IndicatorValue(value: "14.250", unit: nil, caption: "kg na semana", line: "Só séries válidas e de falha", spoken: "14.250 kg na semana"))
+        #expect(SummaryIndicators.weekVolume(kg: 14_250) == IndicatorValue(value: "14.250", unit: nil, caption: "kg na semana", line: "Sem aquecimento e preparatória", spoken: "14.250 kg na semana"))
         #expect(SummaryIndicators.weekVolume(kg: 0).value == "0")
         #expect(SummaryIndicators.weekVolume(kg: 1_399.6).value == "1.400")
 
@@ -187,7 +187,7 @@ struct SummaryIndicatorsTests {
         #expect(SummaryMetric.bmr.cardAction(month: 10) == .calculateBMR)
         #expect(SummaryMetric.monthWorkouts.cardAction(month: 10) == .explain("Treinos concluídos em outubro"))
         #expect(SummaryMetric.streak.cardAction(month: 10) == .explain("Semanas seguidas em que você bateu a meta da programação"))
-        #expect(SummaryMetric.weekVolume.cardAction(month: 10) == .explain("Soma das séries válidas e de falha desta semana"))
+        #expect(SummaryMetric.weekVolume.cardAction(month: 10) == .explain("Soma das séries desta semana, sem aquecimento e preparatória"))
         #expect(SummaryMetric.weekTime.cardAction(month: 10) == .explain("Tempo dos treinos concluídos nesta semana"))
         #expect(SummaryMetric.lastWorkout.cardAction(month: 10) == .explain("O último treino concluído"))
         #expect(SummaryMetric.weightChange.cardAction(month: 10) == .explain("Calculado com os seus registros de peso"))
@@ -333,12 +333,33 @@ struct SummaryIndicatorsTests {
         let inProgress = Session(startedAt: Self.moment(2026, 10, 27, 8, 0), workoutNameSnapshot: "Aberto")
         context.insert(inProgress)
         addSet(to: inProgress, kg: 300, reps: 10, type: .working)
+        // Finishing a session records its totals.
+        for session in [monday, sunday, lastWeek] {
+            SessionTotals(of: session).record(in: session)
+        }
         try context.save()
 
         let values = try loader().values(for: [.weekVolume, .weekTime], known: .init(latestWeightKg: nil, profile: nil, planGoal: 0))
         // 100 × 10 + 80 × 5 + 20 × 12.
         #expect(values[.weekVolume]?.value == "1.640")
         #expect(values[.weekTime]?.value == "1h43")
+    }
+
+    @Test("The kg of the week are those the workouts recorded, as the Histórico, even after the exercise becomes a Graviton")
+    func weekVolumeFollowsTheRecord() throws {
+        let monday = finished("Push", at: Self.moment(2026, 10, 26, 18, 0), minutes: 40)
+        addSet(to: monday, kg: 40, reps: 10, type: .working)
+        let exercise = Exercise(name: "Puxada na placa", muscleGroup: .back, isCustom: true)
+        context.insert(exercise)
+        monday.exercises.first?.exercise = exercise
+        SessionTotals(of: monday).record(in: monday)
+        exercise.equipment = .machine
+        exercise.machineType = .graviton
+        try context.save()
+
+        let values = try loader().values(for: [.weekVolume], known: .init(latestWeightKg: nil, profile: nil, planGoal: 0))
+        #expect(monday.volumeKg == 400)
+        #expect(values[.weekVolume]?.value == "400")
     }
 
     @Test("The last workout is the finished session that started last; a free one is a Treino livre")

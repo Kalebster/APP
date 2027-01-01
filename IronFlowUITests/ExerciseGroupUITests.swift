@@ -113,12 +113,27 @@ final class ExerciseGroupUITests: IronFlowUITestCase {
         XCTAssertFalse(rest.waitForExistence(timeout: 2), "A rest started in the middle of the round")
         attachScreenshot(named: "197-session-biset-round", of: app)
 
-        // Its set 1: the round ends, the rest starts and set 2 of Supino Reto comes next.
+        // Its set 1: the round ends, the rest starts and set 2 of Supino Reto comes next, in sight again: here the
+        // list was dragged up until the first exercise left the screen.
+        let window = app.windows.firstMatch
+        for _ in 0..<4 where current.firstMatch.frame.minY > window.frame.height * 0.35 {
+            let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+            start.press(
+                forDuration: 0.05,
+                thenDragTo: start.withOffset(CGVector(dx: 0, dy: window.frame.height * 0.3 - current.firstMatch.frame.minY)),
+                withVelocity: .slow,
+                thenHoldForDuration: 0.3
+            )
+        }
+        XCTAssertTrue(waitUntilSettled(current.firstMatch), "The list did not stop moving")
         let row = current.firstMatch.frame.midY
         let checks = app.buttons.matching(identifier: "session.set.check").allElementsBoundByIndex
         let check = try XCTUnwrap(checks.first { abs($0.frame.midY - row) < 10 }, "No ✓ on the current set")
         check.tap()
         XCTAssertTrue(rest.waitForExistence(timeout: 10), "No rest at the end of the round")
         XCTAssertTrue(element("session.progress", in: app).label.contains("Exercício 1 de 4"), "Progress: \(element("session.progress", in: app).label)")
+        XCTAssertTrue(waitForLabel(of: current.firstMatch, containing: "Série 2, "), "Current set: \(current.firstMatch.label)")
+        XCTAssertTrue(waitUntilSettled(current.firstMatch), "The first exercise of the group is out of sight: \(current.firstMatch.frame)")
+        recordMeasurement("Medição: a série atual no fim da rodada", "y \(Int(current.firstMatch.frame.midY)) de \(Int(window.frame.height))")
     }
 }

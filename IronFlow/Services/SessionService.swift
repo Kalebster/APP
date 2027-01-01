@@ -437,30 +437,45 @@ struct SessionService {
         return SessionReplacement(performed: added, keepsDoneSets: true)
     }
 
-    /// How many finished sessions "Última vez" reads at a time.
+    /// How many of the latest finished sessions "Última vez" reads at once, before looking for an exercise.
     nonisolated static var lastPerformanceBatchSize: Int { 20 }
 
-    /// "Última vez" for the exercises of `session`: the sets done the last time each one was performed,
-    /// by exercise id (see `LastPerformance.previousSets`). The finished sessions are read
-    /// `lastPerformanceBatchSize` at a time, the most recently started first, and only while an exercise
-    /// is still missing, so a long history is not read when the last workouts already have every exercise.
-    func lastPerformances(for session: Session) throws -> [UUID: [PreviousSet]] {
+    /// "Última vez" for the exercises of `session`: the sets done the last time each one was performed, by
+    /// exercise id (see `LastPerformance.previousSets`). The latest sessions, read at once, almost always have every
+    /// exercise; the store finds the last session of each one missing there, so a long history is never read whole,
+    /// even for an exercise never done.
+    func lastPerformances(for session: Session, latest: Int = lastPerformanceBatchSize) throws -> [UUID: [PreviousSet]] {
         let exerciseIDs = Set(session.exercises.compactMap { $0.exercise?.id })
         guard !exerciseIDs.isEmpty else { return [:] }
-        var found: [UUID: [PreviousSet]] = [:]
         var descriptor = Self.finishedSessionsDescriptor
-        descriptor.fetchLimit = Self.lastPerformanceBatchSize
-        var offset = 0
-        while found.count < exerciseIDs.count {
-            descriptor.fetchOffset = offset
-            let batch = try context.fetch(descriptor)
-            let missing = exerciseIDs.subtracting(found.keys)
-            // A batch is newer than the next one, so what it finds is the last time.
-            found.merge(LastPerformance.previousSets(for: missing, in: batch, excluding: session.id)) { kept, _ in kept }
-            guard batch.count == Self.lastPerformanceBatchSize else { break }
-            offset += batch.count
+        descriptor.fetchLimit = latest
+        let sessions = try context.fetch(descriptor)
+        var found = LastPerformance.previousSets(for: exerciseIDs, in: sessions, excluding: session.id)
+        // Fewer than asked for: that was the whole history.
+        guard sessions.count == latest else { return found }
+        for exerciseID in exerciseIDs.subtracting(found.keys) {
+            found[exerciseID] = try lastPerformance(of: exerciseID, excluding: session.id)
         }
         return found
+    }
+
+    /// The sets done the last time an exercise was performed; `nil` when it never was. Almost always in the last
+    /// finished session that has it; one with none of its sets done sends the search to the one before.
+    private func lastPerformance(of exerciseID: UUID, excluding sessionID: UUID) throws -> [PreviousSet]? {
+        var descriptor = Self.finishedSessionsDescriptor
+        descriptor.predicate = #Predicate { session in
+            session.endedAt != nil && session.id != sessionID && session.exercises.contains { $0.exercise?.id == exerciseID }
+        }
+        descriptor.fetchLimit = 1
+        var offset = 0
+        while true {
+            descriptor.fetchOffset = offset
+            guard let last = try context.fetch(descriptor).first else { return nil }
+            if let sets = LastPerformance.previousSets(for: [exerciseID], in: [last], excluding: sessionID)[exerciseID] {
+                return sets
+            }
+            offset += 1
+        }
     }
 
     /// Changes the type of a set of the active session, done or not. Changes only the session, never

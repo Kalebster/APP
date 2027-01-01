@@ -11,6 +11,8 @@ struct HistoryMonthCard: View {
     let calendar: Calendar
     let onToggle: @MainActor () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         VStack(spacing: 0) {
             head
@@ -50,7 +52,7 @@ struct HistoryMonthCard: View {
                 AppIcon(.chevronDown, size: 14)
                     .foregroundStyle(Theme.Colors.dimText)
                     .rotationEffect(.degrees(isOpen ? 180 : 0))
-                    .animation(.easeInOut(duration: 0.2), value: isOpen)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: isOpen)
             }
             .padding(.vertical, 12)
             .padding(.horizontal, 14)

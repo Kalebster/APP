@@ -87,8 +87,7 @@ final class KeyboardUITests: IronFlowUITestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10), "The field lost the focus after a number")
         field.typeText(XCUIKeyboardKey.delete.rawValue)
 
-        ok.tap()
-        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 10), "Keyboard still shown")
+        closeKeyboardAtAnyTextSize(in: app)
         let same = fields.matching(NSPredicate(format: "label == %@", label))
         let after = same.allElementsBoundByIndex.last { $0.isHittable }?.frame ?? .zero
         recordMeasurement(

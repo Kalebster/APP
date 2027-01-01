@@ -10,7 +10,7 @@ import Foundation
 /// from it (`SessionExercise.plannedExerciseID`) with a set done, unless the plan has another exercise
 /// there now than when the session started (`startExerciseID`):
 /// - another exercise than that one is a swap ("Substituir exercício"): the planned sets done with it take
-///   the loads done, and its sets added after the swap the planned sets left;
+///   the loads done, its sets added after the swap the planned sets left, and those still left no load;
 /// - otherwise each set done with another load than its planned set had at the start, and than it has now,
 ///   is a new load, and the sets done that came from no planned set (copied, or added with "+ série") are
 ///   extra sets.
@@ -248,21 +248,20 @@ struct PlanUpdate: Identifiable, Equatable {
 
     /// The loads of a swap: each planned set done with the exercise that came in takes its load; the sets
     /// done with it that came from no planned set (added after the swap) take the planned sets left, in
-    /// order, so the plan keeps no load of the exercise that left where today's could go.
+    /// order. The planned sets still left stay without a load: theirs was for the exercise that left.
     static func swapLoads(_ sets: [PerformedItem.LoggedSet], plan: [PlannedItem.PlannedLoad]) -> [SetLoad] {
         let planned = Set(plan.map(\.id))
-        var loads: [SetLoad] = []
-        var used = Set<UUID>()
+        var loads: [UUID: SetLoad] = [:]
         for set in sets where set.isCompleted {
-            guard let id = set.plannedSetID, planned.contains(id), used.insert(id).inserted else { continue }
-            loads.append(SetLoad(plannedSetID: id, weightKg: set.weightKg))
+            guard let id = set.plannedSetID, planned.contains(id), loads[id] == nil else { continue }
+            loads[id] = SetLoad(plannedSetID: id, weightKg: set.weightKg)
         }
-        var left = plan.map(\.id).filter { !used.contains($0) }.makeIterator()
+        var left = plan.map(\.id).filter { loads[$0] == nil }.makeIterator()
         for set in sets where set.isCompleted && set.plannedSetID == nil {
             guard let id = left.next() else { break }
-            loads.append(SetLoad(plannedSetID: id, weightKg: set.weightKg))
+            loads[id] = SetLoad(plannedSetID: id, weightKg: set.weightKg)
         }
-        return loads
+        return plan.map { loads[$0.id] ?? SetLoad(plannedSetID: $0.id, weightKg: nil) }
     }
 
     // MARK: - Texts

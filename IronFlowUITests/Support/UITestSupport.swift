@@ -1,4 +1,5 @@
 import CoreGraphics
+import UIKit
 import XCTest
 
 /// Highest brightness (0...1) a pixel of the app's background may have for the app to count as dark.
@@ -248,7 +249,7 @@ extension XCTestCase {
     }
 
     @MainActor
-    private func waitUntilSelected(_ tab: XCUIElement, timeout: TimeInterval) -> Bool {
+    func waitUntilSelected(_ tab: XCUIElement, timeout: TimeInterval) -> Bool {
         let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: tab)
         return XCTWaiter().wait(for: [selected], timeout: timeout) == .completed
     }
@@ -282,7 +283,9 @@ extension XCTestCase {
     @MainActor
     func waitForLabel(of element: XCUIElement, containing text: String) -> Bool {
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", text), object: element)
-        return XCTWaiter().wait(for: [expectation], timeout: 10) == .completed
+        // On a slow machine one reading alone took 9,3 s, and the time ended with the next one under way: what the
+        // screen shows then still counts.
+        return XCTWaiter().wait(for: [expectation], timeout: 10) == .completed || (element.exists && element.label.contains(text))
     }
 
     /// Waits for the notice at the top of the screen to read `text`, looking every tenth of a second. Every
@@ -338,7 +341,8 @@ extension XCTestCase {
     @MainActor
     func waitForLabel(of element: XCUIElement, toBe label: String, timeout: TimeInterval = 10) -> Bool {
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: element)
-        return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
+        // As in `waitForLabel(of:containing:)`: what the screen shows when the time ends still counts.
+        return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed || (element.exists && element.label == label)
     }
 
     /// The button `label` of the confirmation whose title starts with `title`, once that confirmation is
@@ -447,6 +451,54 @@ extension XCTestCase {
         XCTAssertTrue(XCTWaiter().wait(for: [focused], timeout: 10) == .completed, "A tap beside the text did not focus the field", file: file, line: line)
     }
 
+    /// Ends typing with the keyboard's OK, which saves the field.
+    @MainActor
+    func tapOK(in app: XCUIApplication) {
+        let ok = app.buttons["OK"]
+        XCTAssertTrue(ok.waitForExistence(timeout: 10), "Keyboard OK not shown")
+        ok.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Keyboard still shown")
+    }
+
+    /// Closes the keyboard with its OK at the largest text, where a touch held shows the OK larger and, as in iOS, does
+    /// nothing else. On a slow machine the app took the end of a tap late and read it as one (run 53098251283, in the
+    /// video of the failure), so there the OK is tapped again.
+    @MainActor
+    func closeKeyboardAtAnyTextSize(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let keyboard = app.keyboards.firstMatch
+        tap(app.buttons["OK"], in: app, until: { !keyboard.exists }, "Keyboard still shown", file: file, line: line)
+    }
+
+    /// VoiceOver reads each field once: nothing but the text field carries its identifier (a tap gesture, or a touch
+    /// area around the field, could add an element of its own, named like the field).
+    @MainActor
+    func assertOneElementPerField(_ identifiers: [String], in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        for identifier in identifiers {
+            let all = app.descendants(matching: .any).matching(identifier: identifier).count
+            let fields = app.textFields.matching(identifier: identifier).count
+            XCTAssertEqual(all, fields, "\(identifier): another element with the field's name", file: file, line: line)
+        }
+    }
+
+    /// Checks that a field answers on at least `height` points, more than the ones it is drawn on: its area on the
+    /// screen has them, and a tap on the first and on the last gives it the keyboard focus.
+    @MainActor
+    func assertAnswers(on height: CGFloat, _ field: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        for isTop in [true, false] {
+            XCTAssertTrue(waitUntilSettled(field), "The field is not in place", file: file, line: line)
+            let area = field.frame
+            XCTAssertGreaterThanOrEqual(area.height, height - 0.5, "The field answers on \(area)", file: file, line: line)
+            let y = isTop ? area.minY + 1 : area.maxY - 1
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: area.midX, dy: y)).tap()
+            let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
+            XCTAssertTrue(XCTWaiter().wait(for: [focused], timeout: 10) == .completed, "A tap at \(y) did not focus the field at \(area)", file: file, line: line)
+            if isTop {
+                tapOK(in: app)
+            }
+        }
+        tapOK(in: app)
+    }
+
     @MainActor
     func scrollToBottom(in app: XCUIApplication) {
         for _ in 0..<3 {
@@ -510,7 +562,9 @@ extension XCTestCase {
                 if attempt > 1, done() {
                     return true
                 }
-                guard Date() < deadline else {
+                // As in `waitUntilSettled`: past the deadline, an element that was in place in every reading so far still
+                // gets the readings that are missing. On a slow machine each one took 5 to 16 s.
+                guard Date() < deadline || ((1..<3).contains(frames.count) && frames.allSatisfy { $0 == frames[0] }) else {
                     XCTFail("\(failure) (\(element.description) not within reach and in place)", file: file, line: line)
                     return false
                 }
@@ -781,6 +835,21 @@ extension XCTestCase {
         option.tap()
         confirmationButton("Descartar treino", title: "Descartar treino?", in: app).tap()
         XCTAssertTrue(element("session.name", in: app).waitForNonExistence(timeout: 10), "Session screen not closed")
+    }
+
+    /// Whether a text of 13 points semibold is whole at the largest text size: the room it takes on screen, `frame`,
+    /// is no less than the text needs, in one line or in the lines it wraps in. A text cut with "…" reads the same
+    /// to the tests as a whole one.
+    @MainActor
+    func isWholeWithTheLargestText(_ text: String, in frame: CGRect) -> Bool {
+        let largest = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
+        let size = UIFontMetrics(forTextStyle: .footnote).scaledValue(for: 13, compatibleWith: largest)
+        let font = UIFont.systemFont(ofSize: size, weight: .semibold)
+        let needed = NSAttributedString(string: text, attributes: [.font: font]).size().width
+        let lines = max(1, (frame.height / font.lineHeight + 0.05).rounded(.down))
+        recordMeasurement("Medição: \(text), com o maior texto", "precisa de \(Int(needed)), tem \(Int(frame.width)) em \(Int(lines)) linha(s)")
+        // A line that wraps leaves its space out.
+        return frame.width * lines >= needed - size / 3
     }
 
     // MARK: - Screenshots and measurements

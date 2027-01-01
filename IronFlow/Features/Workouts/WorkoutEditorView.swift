@@ -1,5 +1,8 @@
+import OSLog
 import SwiftData
 import SwiftUI
+
+private let editorLogger = Logger(subsystem: AppLog.subsystem, category: "workout-editor")
 
 /// A planned workout, created or edited on one screen: every exercise with its planned sets, edited in
 /// place. The number of a set shows its type and opens the set type sheet, with the rest after it;
@@ -8,7 +11,7 @@ import SwiftUI
 ///
 /// Every change is saved right away. A typed value is saved when its field loses focus, with the
 /// keyboard's OK, when the screen closes, when the workout starts or when the app leaves the
-/// foreground; never at each key. The sets are rows of a list, which creates and reuses rows as they
+/// foreground, which leaves it in its field as it was; never at each key. The sets are rows of a list, which creates and reuses rows as they
 /// scroll: typed values are kept here (`drafts`), never in a row, so one that scrolls out of sight is
 /// still saved.
 struct WorkoutEditorView: View {
@@ -21,6 +24,7 @@ struct WorkoutEditorView: View {
     @Environment(\.scenePhase) private var scenePhase
     /// With VoiceOver, exercises are reordered with the arrows of "Ordenar exercícios", not by holding them.
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Shows the notices ("Nome salvo"), and a failure once this screen has closed.
     @Environment(RootFeedback.self) private var rootFeedback: RootFeedback?
     @Environment(RepeatedTapShield.self) private var tapShield: RepeatedTapShield?
@@ -101,6 +105,9 @@ struct WorkoutEditorView: View {
         WorkoutService(context: context)
     }
 
+    /// How the rows move as the exercises change places; at once with "Reduzir movimento".
+    private var motion: Animation? { reduceMotion ? nil : .default }
+
     var body: some View {
         if isDeleted {
             Theme.Colors.screenBackground.ignoresSafeArea()
@@ -162,7 +169,7 @@ struct WorkoutEditorView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active {
-                commitAll()
+                storeTypedOnLeavingTheApp()
             }
         }
         .onChange(of: items.count) { _, count in
@@ -297,7 +304,7 @@ struct WorkoutEditorView: View {
             Spacer(minLength: 8)
             if isOrdering || lift != nil {
                 Button {
-                    withAnimation {
+                    withAnimation(motion) {
                         finishOrdering()
                     }
                 } label: {
@@ -436,6 +443,8 @@ struct WorkoutEditorView: View {
                 PlannedSetRow(
                     number: index + 1,
                     plannedSet: plannedSet,
+                    isBelowRestLine: index > 0 && sets[index - 1].restSeconds != nil,
+                    isLast: index == sets.count - 1,
                     text: { (field: PlannedSetField) -> Binding<String> in text(of: field, in: plannedSet) },
                     focusedField: $focusedField,
                     onChooseType: { openTypeSheet(for: plannedSet) },
@@ -679,6 +688,40 @@ struct WorkoutEditorView: View {
         return succeeded
     }
 
+    /// Saves every typed value or, with one that is not valid, none: each stays in its field, and the problem is
+    /// reported.
+    private func commitAllIfValid() -> Bool {
+        do {
+            for (field, typed) in drafts {
+                if let plannedSet = plannedSet(withID: field.setID) {
+                    _ = try PlannedSetEditing.outcome(editing: field.kind, text: typed, stored: PlannedSetValues(plannedSet))
+                }
+            }
+        } catch {
+            errorMessage = UserFacingError.message(for: error)
+            return false
+        }
+        return commitAll()
+    }
+
+    /// The app leaves the screen, and may be closed there: what is typed is saved and stays in its field as it is,
+    /// so "82," still goes on to "82,5". One end of a range that would move the other is probably half typed: it
+    /// only stays.
+    private func storeTypedOnLeavingTheApp() {
+        for (field, typed) in drafts {
+            guard let plannedSet = plannedSet(withID: field.setID) else { continue }
+            let stored = PlannedSetValues(plannedSet)
+            do {
+                let outcome = try PlannedSetEditing.outcome(editing: field.kind, text: typed, stored: stored)
+                guard outcome.values != stored, !outcome.rangeWasAdjusted else { continue }
+                try service.updatePlannedSet(plannedSet, values: outcome.values)
+            } catch {
+                // Not finished yet, or not saved: the field saves it again, and says what is wrong, when it is left.
+                editorLogger.info("A typed set was not saved on leaving the app: \(String(describing: error), privacy: .private)")
+            }
+        }
+    }
+
     // MARK: - Actions
 
     /// "‹ Treinos": closes the screen once every typed value is saved; a value that cannot be saved
@@ -702,7 +745,7 @@ struct WorkoutEditorView: View {
     private func startOrdering() {
         focusedField = nil
         commitAll()
-        withAnimation {
+        withAnimation(motion) {
             isOrdering = true
         }
     }
@@ -728,7 +771,7 @@ struct WorkoutEditorView: View {
         focusedField = nil
         commitAll()
         do {
-            let hasJoined = try withAnimation { try service.joinWithNext(item) }
+            let hasJoined = try withAnimation(motion) { try service.joinWithNext(item) }
             guard hasJoined else { return }
             let items = workout.orderedExercises
             guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
@@ -748,7 +791,7 @@ struct WorkoutEditorView: View {
         focusedField = nil
         commitAll()
         do {
-            let hasLeft = try withAnimation { try service.leaveGroup(item) }
+            let hasLeft = try withAnimation(motion) { try service.leaveGroup(item) }
             guard hasLeft else { return }
             rootFeedback?.show(String(localized: "Separado do grupo"))
         } catch {
@@ -767,10 +810,11 @@ struct WorkoutEditorView: View {
 
     // MARK: - Sets
 
+    /// Opens the set type sheet of a set; what is typed is saved first. With a value that is not valid, the sheet
+    /// does not open.
     private func openTypeSheet(for plannedSet: PlannedSet) {
-        guard let rest = ownRest(of: plannedSet) else { return }
+        guard let rest = ownRest(of: plannedSet), commitAllIfValid() else { return }
         focusedField = nil
-        commitAll()
         typeSheet = TypeSheetTarget(
             type: plannedSet.setType,
             canRemove: (plannedSet.workoutExercise?.plannedSets.count ?? 0) > 1,
@@ -940,7 +984,7 @@ struct WorkoutEditorView: View {
     private func moveExercise(at index: Int, by offset: Int) {
         // As in a drag: the exercise goes before the one at the destination, counted before it moves.
         let destination = offset < 0 ? index - 1 : index + 2
-        withAnimation {
+        withAnimation(motion) {
             moveExercises(from: IndexSet(integer: index), to: destination)
         }
     }

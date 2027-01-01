@@ -230,7 +230,6 @@ struct ExerciseChart: Equatable {
     }
 
     let metric: ExerciseMetric
-    let period: ExercisePeriod
     let points: [Point]
     /// The start of the period (a day's start) and today, the moment the screen opened (or the last
     /// session, should it be later).
@@ -246,7 +245,6 @@ struct ExerciseChart: Equatable {
 
     init(history: ExerciseHistory, metric: ExerciseMetric, period: ExercisePeriod, today: Date, calendar: Calendar) {
         self.metric = metric
-        self.period = period
         let todayStart = calendar.startOfDay(for: today)
         let start: Date
         if let days = period.days {

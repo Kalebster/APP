@@ -73,7 +73,7 @@ enum SummaryMetric: String, CaseIterable, Identifiable, Sendable {
         case .bmr: .calculateBMR
         case .monthWorkouts: .explain(SummaryIndicators.monthWorkoutsExplanation(month: month))
         case .streak: .explain(String(localized: "Semanas seguidas em que você bateu a meta da programação"))
-        case .weekVolume: .explain(String(localized: "Soma das séries válidas e de falha desta semana"))
+        case .weekVolume: .explain(String(localized: "Soma das séries desta semana, sem aquecimento e preparatória"))
         case .weekTime: .explain(String(localized: "Tempo dos treinos concluídos nesta semana"))
         case .lastWorkout: .explain(String(localized: "O último treino concluído"))
         case .weightChange: .explain(String(localized: "Calculado com os seus registros de peso"))
