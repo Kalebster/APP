@@ -33,9 +33,6 @@ final class OpenTabTapUITests: IronFlowUITestCase {
         let tab = app.tabBars.buttons[label]
         XCTAssertTrue(waitUntilSettled(tab), "The tab \(label) is not within reach")
         tab.tap()
-        // Only in the branch prova-correcoes: what the tap left on screen.
-        _ = element(labelStartingWith: "Descartar as correções?", in: app).waitForExistence(timeout: 4)
-        attachScreenshot(named: "999-depois-do-toque-\(label)", of: app)
         let discard = confirmationButton("Descartar", title: "Descartar as correções?", in: app)
         attachScreenshot(named: "202-history-correct-tab-question", of: app)
         // Without a "Cancelar" of its own, the question closes with a touch outside it; the one of the bar is not it.

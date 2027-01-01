@@ -657,7 +657,7 @@ struct SessionView: View {
         if let index = outline.exercises.firstIndex(where: { $0.sets.contains { $0.id == setID } }),
            let next = outline.next(inTheGroupOf: index), next.exercise != index {
             scrollTarget = outline.exercises[next.exercise].sets[next.set].id
-            if !ProcessInfo.processInfo.arguments.contains("-prova-sem-pausa") { checkPause.start() }
+            checkPause.start()
         }
         if rest.timer.isRunning(for: session.id), rest.shouldOfferAlert {
             rest.markOfferShown()

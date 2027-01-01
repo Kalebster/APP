@@ -170,6 +170,29 @@ final class DoubleTapUITests: IronFlowUITestCase, CountsByPeriod {
         }, "The ✓s never answered again")
     }
 
+    /// A ✓ of a bi-set takes the list to the other exercise: the next taps of a double tap neither unmark it nor mark
+    /// another set. A little later the ✓s answer again.
+    @MainActor
+    func testASetOfABiSetIsMarkedOnce() throws {
+        continueAfterFailure = false
+        let app = launchOnTab(
+            "Treinos",
+            seed: [push, "set-types:Push", "rest:Push:300", "group:Push:1-2"],
+            extraArguments: lastingToasts + longShield
+        )
+        startWorkout(named: "Push", in: app)
+        let checks = all("session.set.check", in: app)
+        XCTAssertTrue(waitUntilSettled(checks.element(boundBy: 0)), "The first set is not in place")
+        tapRepeatedly(checks.element(boundBy: 0), times: 5)
+        XCTAssertTrue(waitForProgress(1, of: 14, in: app), "Progress after the double tap: \(element("session.progress", in: app).label)")
+
+        let current = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "session.set.type", "atual")).firstMatch
+        XCTAssertTrue(waitUntilSettled(current), "The set of the other exercise is out of sight")
+        tapThePlace(CGPoint(x: checks.element(boundBy: 0).frame.midX, y: current.frame.midY), in: app, until: {
+            element("session.progress", in: app).label.hasPrefix("2 de 14 séries")
+        }, "The ✓s never answered again")
+    }
+
     /// A day of "Sua semana" marked by the first tap: the second one does not ask to unmark it. A little later the
     /// same day asks.
     @MainActor

@@ -1,25 +1,45 @@
 {
   "partes": [
     {
-      "nome": "biset com e sem a pausa",
-      "ios": "26.5",
-      "codigo": "depois",
+      "nome": "um elemento por campo",
+      "ios": "27.2",
+      "codigo": "defeito",
       "testes": [
-        "IronFlowUITests/ExerciseGroupUITests/testProva5SemPausa",
-        "IronFlowUITests/ExerciseGroupUITests/testProva6SemPausa",
-        "IronFlowUITests/ExerciseGroupUITests/testProva5ComPausa",
-        "IronFlowUITests/ExerciseGroupUITests/testProva6ComPausa"
+        "IronFlowUITests/WorkoutUITests/testATapNearTheEdgeOfASetFieldFocusesIt",
+        "IronFlowUITests/HistoryEditUITests/testTheFieldsOfTheCorrectionAnswerOn44Points"
       ]
     },
     {
-      "nome": "biset com e sem a pausa",
+      "nome": "um elemento por campo",
       "ios": "27.2",
       "codigo": "depois",
       "testes": [
-        "IronFlowUITests/ExerciseGroupUITests/testProva5SemPausa",
-        "IronFlowUITests/ExerciseGroupUITests/testProva6SemPausa",
-        "IronFlowUITests/ExerciseGroupUITests/testProva5ComPausa",
-        "IronFlowUITests/ExerciseGroupUITests/testProva6ComPausa"
+        "IronFlowUITests/WorkoutUITests/testATapNearTheEdgeOfASetFieldFocusesIt",
+        "IronFlowUITests/HistoryEditUITests/testTheFieldsOfTheCorrectionAnswerOn44Points",
+        "IronFlowUITests/WorkoutUITests/testTheSpaceBetweenTheSetsAnswers",
+        "IronFlowUITests/WorkoutUITests/testATapNearTheEdgeOfTheNextFieldKeepsTheTypedValue",
+        "IronFlowUITests/OwnRestUITests"
+      ]
+    },
+    {
+      "nome": "um elemento por campo",
+      "ios": "26.5",
+      "codigo": "defeito",
+      "testes": [
+        "IronFlowUITests/WorkoutUITests/testATapNearTheEdgeOfASetFieldFocusesIt",
+        "IronFlowUITests/HistoryEditUITests/testTheFieldsOfTheCorrectionAnswerOn44Points"
+      ]
+    },
+    {
+      "nome": "um elemento por campo",
+      "ios": "26.5",
+      "codigo": "depois",
+      "testes": [
+        "IronFlowUITests/WorkoutUITests/testATapNearTheEdgeOfASetFieldFocusesIt",
+        "IronFlowUITests/HistoryEditUITests/testTheFieldsOfTheCorrectionAnswerOn44Points",
+        "IronFlowUITests/WorkoutUITests/testTheSpaceBetweenTheSetsAnswers",
+        "IronFlowUITests/WorkoutUITests/testATapNearTheEdgeOfTheNextFieldKeepsTheTypedValue",
+        "IronFlowUITests/OwnRestUITests"
       ]
     }
   ]

@@ -38,11 +38,7 @@ private struct OpenTabTapReader: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: Controller, context: Context) {
         tap.controller = controller
-        controller.answerer.onTap = {
-            provaAba("onTap called")
-            onTap()
-        }
-        provaAba("update isHeld \(isHeld) window \(controller.viewIfLoaded?.window != nil) tabs \(String(describing: controller.tabBarController.map { String(reflecting: type(of: $0)) })) nav \(String(describing: controller.navigationController.map { String(reflecting: type(of: $0)) }))")
+        controller.answerer.onTap = onTap
         controller.isHeld = isHeld
     }
 
@@ -69,7 +65,6 @@ private struct OpenTabTapReader: UIViewControllerRepresentable {
         }
 
         private func takeOver() {
-            provaAba("takeOver window \(viewIfLoaded?.window != nil) tabs \(tabBarController != nil)")
             guard viewIfLoaded?.window != nil, let tabs = tabBarController, tabs.delegate !== answerer else { return }
             // Never one of these after another: only SwiftUI's own is given back.
             if let other = tabs.delegate as? TabBarAnswerer {
@@ -79,22 +74,9 @@ private struct OpenTabTapReader: UIViewControllerRepresentable {
             }
             tabs.delegate = answerer
             self.tabs = tabs
-            ProvaPops.start()
-            provaAba("took over from \(String(describing: answerer.system.map { String(reflecting: type(of: $0)) })) of \(NSStringFromClass(type(of: tabs)))")
-            provaAba("tabBar \(NSStringFromClass(type(of: tabs.tabBar))) its delegate \(String(describing: tabs.tabBar.delegate.map { String(reflecting: type(of: $0)) })) selected \(String(describing: tabs.selectedViewController.map { String(reflecting: type(of: $0)) })) tab \(String(describing: tabs.selectedTab))")
-            if let system = answerer.system { provaAba("methods of the delegate: " + ProvaPops.methods(of: object_getClass(system)!)) }
-            provaAba("methods of the tab controller: " + ProvaPops.methods(of: type(of: tabs)))
-            for seconds in [1.0, 4, 8] {
-                Task { @MainActor [weak tabs, weak self] in
-                    try? await Task.sleep(for: .seconds(seconds))
-                    guard let tabs, let self else { return }
-                    provaAba("after \(seconds) s the delegate is ours: \(tabs.delegate === self.answerer)")
-                }
-            }
         }
 
         private func giveBack() {
-            provaAba("giveBack")
             guard let tabs, tabs.delegate === answerer else { return }
             tabs.delegate = answerer.systemDelegate
         }
@@ -111,12 +93,6 @@ private final class TabBarAnswerer: SystemDelegateStandIn, UITabBarControllerDel
     ]
 
     nonisolated override func responds(to selector: Selector!) -> Bool {
-        let answer = provaResponds(to: selector)
-        provaAba("responds \(NSStringFromSelector(selector)) \(answer)")
-        return answer
-    }
-
-    nonisolated private func provaResponds(to selector: Selector!) -> Bool {
         guard Self.ownQuestions.contains(selector) else {
             return super.responds(to: selector)
         }
@@ -126,7 +102,6 @@ private final class TabBarAnswerer: SystemDelegateStandIn, UITabBarControllerDel
     }
 
     func tabBarController(_ tabs: UITabBarController, shouldSelect screen: UIViewController) -> Bool {
-        provaAba("shouldSelect asked, same \(screen === tabs.selectedViewController)")
         guard screen !== tabs.selectedViewController else {
             onTap()
             return false
@@ -135,76 +110,10 @@ private final class TabBarAnswerer: SystemDelegateStandIn, UITabBarControllerDel
     }
 
     func tabBarController(_ tabs: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
-        provaAba("shouldSelectTab asked, same \(tab === tabs.selectedTab)")
         guard tab !== tabs.selectedTab else {
             onTap()
             return false
         }
         return systemDelegate?.tabBarController?(tabs, shouldSelectTab: tab) ?? true
-    }
-}
-
-/// Only in the branch prova-correcoes.
-nonisolated func provaAba(_ text: String) {
-    let url = URL(filePath: "/tmp/ironflow-prova/aba.log")
-    try? FileManager.default.createDirectory(atPath: "/tmp/ironflow-prova", withIntermediateDirectories: true)
-    let before = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
-    try? (before + "\(Date().timeIntervalSince1970) " + text + "\n").write(to: url, atomically: true, encoding: .utf8)
-}
-
-/// Only in the branch prova-correcoes: who takes the tab back to its first screen.
-@MainActor
-enum ProvaPops {
-    private static var started = false
-
-    static func methods(of type: AnyClass) -> String {
-        var count: UInt32 = 0
-        guard let list = class_copyMethodList(type, &count) else { return "-" }
-        defer { free(list) }
-        return (0..<Int(count)).map { NSStringFromSelector(method_getName(list[$0])) }.joined(separator: " ")
-    }
-
-    static func start() {
-        guard !started else { return }
-        started = true
-        for (original, other) in [
-            (#selector(UINavigationController.popToRootViewController(animated:)), #selector(UINavigationController.provaPopToRoot(animated:))),
-            (#selector(UINavigationController.popToViewController(_:animated:)), #selector(UINavigationController.provaPop(to:animated:))),
-            (#selector(UINavigationController.popViewController(animated:)), #selector(UINavigationController.provaPop(animated:))),
-            (#selector(UINavigationController.setViewControllers(_:animated:)), #selector(UINavigationController.provaSet(_:animated:))),
-        ] {
-            guard let first = class_getInstanceMethod(UINavigationController.self, original),
-                  let second = class_getInstanceMethod(UINavigationController.self, other) else { continue }
-            method_exchangeImplementations(first, second)
-        }
-    }
-
-    static func stack(_ name: String) {
-        provaAba(name)
-        for line in Thread.callStackSymbols.dropFirst(2).prefix(32) {
-            provaAba("    " + line.split(separator: " ", omittingEmptySubsequences: true).dropFirst().filter { !$0.hasPrefix("0x") }.joined(separator: " "))
-        }
-    }
-}
-
-extension UINavigationController {
-    @objc func provaPopToRoot(animated: Bool) -> [UIViewController]? {
-        ProvaPops.stack("popToRoot")
-        return provaPopToRoot(animated: animated)
-    }
-
-    @objc func provaPop(to screen: UIViewController, animated: Bool) -> [UIViewController]? {
-        ProvaPops.stack("popTo")
-        return provaPop(to: screen, animated: animated)
-    }
-
-    @objc func provaPop(animated: Bool) -> UIViewController? {
-        ProvaPops.stack("pop")
-        return provaPop(animated: animated)
-    }
-
-    @objc func provaSet(_ screens: [UIViewController], animated: Bool) {
-        ProvaPops.stack("set \(viewControllers.count) -> \(screens.count)")
-        provaSet(screens, animated: animated)
     }
 }

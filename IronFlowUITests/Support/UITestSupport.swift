@@ -460,6 +460,17 @@ extension XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Keyboard still shown")
     }
 
+    /// VoiceOver reads each field once: nothing but the text field carries its identifier (a tap gesture, or a touch
+    /// area around the field, could add an element of its own, named like the field).
+    @MainActor
+    func assertOneElementPerField(_ identifiers: [String], in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        for identifier in identifiers {
+            let all = app.descendants(matching: .any).matching(identifier: identifier).count
+            let fields = app.textFields.matching(identifier: identifier).count
+            XCTAssertEqual(all, fields, "\(identifier): another element with the field's name", file: file, line: line)
+        }
+    }
+
     /// Checks that a field answers on at least `height` points, more than the ones it is drawn on: its area on the
     /// screen has them, and a tap on the first and on the last gives it the keyboard focus.
     @MainActor

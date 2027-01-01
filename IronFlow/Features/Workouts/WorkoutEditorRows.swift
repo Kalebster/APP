@@ -417,11 +417,7 @@ struct PlannedSetRow: View {
             // The whole fill answers: a tap beside the text (the padding, above and below it) gives the
             // field the focus. A rectangle, as in the session's fields: with the fill's rounded shape,
             // the last 4 points on the right gave the focus to the next field (measured).
-            .contentShape(Rectangle())
-            .onTapGesture {
-                focusedField.wrappedValue = field
-            }
-            // In one line only: in two, the fields are taller than 44.
+            // The space around it too, in one line only: in two, the fields are taller than 44.
             .answersAround(
                 above: dynamicTypeSize.isAccessibilitySize ? 0 : spaceAbove,
                 below: dynamicTypeSize.isAccessibilitySize || plannedSet.restSeconds != nil ? 0 : 4

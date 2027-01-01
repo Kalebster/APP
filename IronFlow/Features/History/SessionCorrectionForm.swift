@@ -383,10 +383,6 @@ private struct CorrectionTimingCard: View {
         .frame(width: durationWidth, height: durationHeight)
         .background(Theme.Colors.setFieldBackground, in: shape)
         .overlay(shape.strokeBorder(isValid ? Theme.Colors.cardBorder : Theme.Colors.failureSet, lineWidth: isValid ? 1 : 2))
-        .contentShape(Rectangle())
-        .onTapGesture {
-            focus.wrappedValue = .duration
-        }
         // 44 points of touch, within its row.
         .answersAround(above: max(0, 44 - durationHeight) / 2, below: max(0, 44 - durationHeight) / 2) {
             focus.wrappedValue = .duration
@@ -505,12 +501,8 @@ private struct CorrectionSetField: View {
         .frame(maxWidth: .infinity, minHeight: height)
         .background(Theme.Colors.setFieldBackground, in: shape)
         .overlay(shape.strokeBorder(isValid ? Theme.Colors.cardBorder : Theme.Colors.failureSet, lineWidth: isValid ? 1 : 2))
-        // The whole fill gives the field the focus, not only the text in its middle.
-        .contentShape(Rectangle())
-        .onTapGesture {
-            focus.wrappedValue = field
-        }
-        // 44 points of touch: half of the 6 between the rows, above and below.
+        // The whole fill gives the field the focus, not only the text in its middle, on 44 points of touch: half of
+        // the 6 between the rows, above and below.
         .answersAround(above: max(0, 44 - height) / 2, below: max(0, 44 - height) / 2) {
             focus.wrappedValue = field
         }

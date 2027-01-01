@@ -71,6 +71,12 @@ jobs:
           git fetch -q --depth 1 origin 69746cfe38f973cbdf760f34ea285abfb0ae659a
           rm -rf IronFlow IronFlowTests
           git checkout -q FETCH_HEAD -- IronFlow IronFlowTests
+      # "defeito": the app of ef15bee, whose touch areas add an element to each field.
+      - if: ${{ matrix.parte.codigo == 'defeito' }}
+        run: |
+          git fetch -q --depth 1 origin ef15beec7de5d04193b5baa0825cc7cefda3aef1
+          rm -rf IronFlow
+          git checkout -q FETCH_HEAD -- IronFlow
       - if: ${{ endsWith(matrix.parte.codigo, 'otimizado') }}
         run: cp ci/prova-testes/*.swift IronFlowTests/
       - name: Build for testing
