@@ -87,8 +87,9 @@ final class KeyboardUITests: IronFlowUITestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10), "The field lost the focus after a number")
         field.typeText(XCUIKeyboardKey.delete.rawValue)
 
-        ok.tap()
-        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 10), "Keyboard still shown")
+        // At the largest text, a touch held shows the OK larger and, as in iOS, does nothing else. On a slow machine the
+        // app took the end of a tap late and read it as one (run 53098251283, in the video of the failure).
+        tap(ok, in: app, until: { !keyboard.exists }, "Keyboard still shown")
         let same = fields.matching(NSPredicate(format: "label == %@", label))
         let after = same.allElementsBoundByIndex.last { $0.isHittable }?.frame ?? .zero
         recordMeasurement(
