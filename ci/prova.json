@@ -1,17 +1,31 @@
 {
-  "falha": {
-    "run": "53098251283",
-    "artefato": "screenshots-ui-1",
-    "teste": "testAMaximumHalfTyped"
-  },
+  "falhas": [
+    {
+      "run": "53098251283",
+      "artefato": "screenshots-ui-1",
+      "teste": "testAMaximumHalfTyped"
+    },
+    {
+      "run": "53098251283",
+      "artefato": "screenshots-ui-4",
+      "teste": "testTheOKStaysBelowTheFieldInTheSession"
+    },
+    {
+      "run": "53098251283",
+      "artefato": "screenshots-ui-2",
+      "teste": "testNoteOfAnExerciseStopsAt200"
+    }
+  ],
   "partes": [
     {
-      "nome": "foco do campo",
+      "nome": "falhas de teclado",
       "ios": "27.2",
       "codigo": "depois",
       "vezes": 15,
       "testes": [
-        "IronFlowUITests/TypedValueUITests/testAMaximumHalfTypedLeavesTheMinimumWhenTheAppLeaves"
+        "IronFlowUITests/TypedValueUITests/testAMaximumHalfTypedLeavesTheMinimumWhenTheAppLeaves",
+        "IronFlowUITests/KeyboardUITests/testTheOKStaysBelowTheFieldInTheSessionWithTheLargestText",
+        "IronFlowUITests/NoteUITests/testNoteOfAnExerciseStopsAt200Letters"
       ]
     }
   ]
