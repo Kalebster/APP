@@ -6,7 +6,7 @@ extension View {
     /// on top answers.
     ///
     /// The field itself grows and gives the room back, as the buttons do. A clear view behind it, even hidden from
-    /// accessibility, made iOS 27 show VoiceOver a second element with the field's name.
+    /// accessibility, made the system show VoiceOver a second element with the field's name.
     func answersAround(above: CGFloat, below: CGFloat, action: @escaping @MainActor () -> Void) -> some View {
         padding(.top, above)
             .padding(.bottom, below)
